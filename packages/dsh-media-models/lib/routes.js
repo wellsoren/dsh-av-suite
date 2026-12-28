@@ -5,7 +5,9 @@
  * on localhost, LAN, Desktop, and behind reverse proxies with --trusted-host).
  *
  * Security invariants:
- * - Never accepts or returns raw API keys.
+ * - Saved-profile tests strictly ignore any raw apiKey field and always resolve from ctx.credentials.
+ * - Draft tests (no profileId) may include a one-shot in-memory apiKey for probing only
+ *   (same pattern as DSH remote.llm.discoverModels); it is never stored, logged, or returned.
  * - Never exposes credentials.set/unset (the UI uses DSH standard ctx.remote.credentials).
  */
 import { redactSecret } from './errors.js'
@@ -49,26 +51,35 @@ export function createMediaModelsRoutes({ service, logger }) {
       methods: ['POST'],
       requestBody: 'buffered',
       fetch: async (request) => {
+        let draftApiKey
         try {
           const body = await readJsonBody(request)
-          // Strictly whitelist fields; never accept raw secret/apiKey/token fields.
+          // Strictly whitelist fields.
           const payload = {
             mode: body.mode === 'transcribe' ? 'transcribe' : 'models',
             signal: request.signal,
           }
           if (typeof body.profileId === 'string' && body.profileId.trim()) {
+            // Saved profiles always resolve credentials from DSH storage; ignore any raw apiKey.
             payload.profileId = body.profileId.trim()
           } else {
             if (typeof body.baseURL === 'string') payload.baseURL = body.baseURL
             if (typeof body.model === 'string') payload.model = body.model
             if (typeof body.adapter === 'string') payload.adapter = body.adapter
             if (typeof body.credentialRef === 'string') payload.credentialRef = body.credentialRef
+            if (typeof body.apiKey === 'string') {
+              const trimmedKey = body.apiKey.trim()
+              if (trimmedKey && trimmedKey.length <= 4096) {
+                draftApiKey = trimmedKey
+                payload.apiKey = trimmedKey
+              }
+            }
           }
           const result = await service.testConnection(payload)
           return jsonResponse(result, 200)
         } catch (err) {
           const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500
-          const message = redactSecret(err)
+          const message = redactSecret(err, draftApiKey)
           logger?.warn?.(`dsh-media-models test-connection error: ${message}`)
           return jsonResponse({ ok: false, category: 'invalid_request', latencyMs: 0, message }, status)
         }

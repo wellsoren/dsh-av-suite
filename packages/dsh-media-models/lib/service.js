@@ -164,7 +164,7 @@ export function createMediaModelsCore({ getConfig, credentials, fetchImpl, toCre
 
   /**
    * Test connectivity for either a saved profileId or unsaved draft fields.
-   * Never accepts or returns raw secret values.
+   * For draft checks, accepts an optional one-shot in-memory apiKey (never stored, logged, or returned).
    */
   async function testConnection(request = {}) {
     const mode = request.mode === 'transcribe' ? 'transcribe' : 'models'
@@ -173,6 +173,7 @@ export function createMediaModelsCore({ getConfig, credentials, fetchImpl, toCre
     let adapter = 'openai-compatible-asr'
     let credentialRef
     let profileId
+    let draftApiKey
 
     if (typeof request.profileId === 'string' && request.profileId.trim()) {
       profileId = request.profileId.trim()
@@ -200,6 +201,10 @@ export function createMediaModelsCore({ getConfig, credentials, fetchImpl, toCre
       credentialRef = typeof request.credentialRef === 'string' && request.credentialRef.trim()
         ? request.credentialRef.trim()
         : undefined
+      if (typeof request.apiKey === 'string') {
+        const trimmedKey = request.apiKey.trim()
+        if (trimmedKey && trimmedKey.length <= 4096) draftApiKey = trimmedKey
+      }
     }
 
     if (!SUPPORTED_ASR_ADAPTERS.includes(adapter)) {
@@ -224,19 +229,29 @@ export function createMediaModelsCore({ getConfig, credentials, fetchImpl, toCre
     }
 
     let apiKey
-    try {
-      apiKey = await resolveCredentialForCall(credentials, credentialRef, profileId ?? '(draft)', toCredentialRef)
-    } catch (err) {
-      return {
-        ok: false,
-        mode,
-        category: err?.category ?? 'config',
-        latencyMs: 0,
-        message: err?.message ?? 'Credential missing',
+    let usedDraftKey = false
+    if (!profileId && draftApiKey) {
+      apiKey = draftApiKey
+      usedDraftKey = true
+    } else {
+      try {
+        apiKey = await resolveCredentialForCall(credentials, credentialRef, profileId ?? '(draft)', toCredentialRef)
+      } catch (err) {
+        const baseMsg = err?.message ?? 'Credential missing'
+        const message = !profileId && credentialRef && err?.code === 'media/credential-missing'
+          ? `${baseMsg}. Paste an API key in the form above to test before saving, or save the credential first.`
+          : baseMsg
+        return {
+          ok: false,
+          mode,
+          category: err?.category ?? 'config',
+          latencyMs: 0,
+          message,
+        }
       }
     }
 
-    return testOpenAiAsrConnection({
+    const result = await testOpenAiAsrConnection({
       baseURL: urlCheck.normalized,
       model,
       apiKey,
@@ -245,6 +260,7 @@ export function createMediaModelsCore({ getConfig, credentials, fetchImpl, toCre
       timeoutMs: request.timeoutMs ?? 15_000,
       fetchImpl,
     })
+    return usedDraftKey ? { ...result, usedDraftKey: true } : result
   }
 
   return {
@@ -256,4 +272,3 @@ export function createMediaModelsCore({ getConfig, credentials, fetchImpl, toCre
     testConnection,
   }
 }
-

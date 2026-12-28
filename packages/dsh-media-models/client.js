@@ -126,9 +126,11 @@ window.__ModuleLoader__.load({
       'form.baseURLHint': '允许 https:// 或本机/内网 http://（如 http://127.0.0.1:8000/v1），不要在 URL 中嵌入密钥。',
       'form.model': '厂商模型 ID',
       'form.credentialRef': '凭据引用名（环境变量名）',
-      'form.credentialRefHint': '留空表示端点不需要鉴权；例如 SILICONFLOW_COM_API_KEY。',
+      'form.credentialRefHint': '留空表示端点不需要鉴权；例如 MY_ASR_API_KEY。',
       'form.apiKeyOptional': '同时写入/替换密钥（可选，只写不回显）',
       'form.apiKeyPlaceholder': '留空则保持现有密钥不变',
+      'form.apiKeyNoRefHint': '未填写凭据引用名，测试和保存时均按免鉴权端点处理。',
+      'form.apiKeyDraftProbeHint': '点击“测试连接”/“音频探针”时会使用上方临时密钥（不落盘），测试通过后请点击“保存”。',
       'form.maxSeconds': '单次时长上限（秒，可选）',
       'form.maxBytes': '单文件字节上限（Bytes，可选）',
       'form.enabled': '启用此模型',
@@ -152,6 +154,7 @@ window.__ModuleLoader__.load({
       'test.latency': '耗时',
       'test.http': 'HTTP',
       'test.requestId': '请求 ID',
+      'test.draftKeyNote': '（使用表单临时密钥，尚未保存）',
     }
 
     const en = {
@@ -204,9 +207,11 @@ window.__ModuleLoader__.load({
       'form.baseURLHint': 'Allows https:// or local/LAN http:// (e.g. http://127.0.0.1:8000/v1). Never embed secrets in the URL.',
       'form.model': 'Vendor Model ID',
       'form.credentialRef': 'Credential Reference (env var name)',
-      'form.credentialRefHint': 'Leave blank for unauthenticated endpoints; e.g. SILICONFLOW_COM_API_KEY.',
+      'form.credentialRefHint': 'Leave blank for unauthenticated endpoints; e.g. MY_ASR_API_KEY.',
       'form.apiKeyOptional': 'Write / Replace API Key (optional, write-only)',
       'form.apiKeyPlaceholder': 'Leave blank to keep existing stored key',
+      'form.apiKeyNoRefHint': 'No credential ref set; tests and requests run without Authorization.',
+      'form.apiKeyDraftProbeHint': 'Test Connection / Audio Probe will use this unsaved key in-memory; click Save to persist.',
       'form.maxSeconds': 'Max Duration (seconds, optional)',
       'form.maxBytes': 'Max File Size (bytes, optional)',
       'form.enabled': 'Enable this profile',
@@ -230,6 +235,7 @@ window.__ModuleLoader__.load({
       'test.latency': 'Latency',
       'test.http': 'HTTP',
       'test.requestId': 'Request ID',
+      'test.draftKeyNote': '(used unsaved draft key)',
     }
 
     const CSS = `
@@ -881,11 +887,14 @@ window.__ModuleLoader__.load({
           setTestingKey(`draft:${mode}`)
           setDraftTestResult(null)
           try {
+            const ref = form.credentialRef.trim()
+            const draftKey = ref && form.apiKeyWrite ? form.apiKeyWrite.trim() : ''
             const result = await callTestConnection({
               baseURL: form.baseURL.trim(),
               model: form.model.trim(),
               adapter: form.adapter,
-              credentialRef: form.credentialRef.trim() || undefined,
+              credentialRef: ref || undefined,
+              ...(draftKey ? { apiKey: draftKey } : {}),
               mode,
             })
             if (mountedRef.current) setDraftTestResult(result)
@@ -958,6 +967,7 @@ window.__ModuleLoader__.load({
           if (typeof result.latencyMs === 'number') meta.push(`${t('test.latency')} ${result.latencyMs}ms`)
           if (result.category) meta.push(result.category)
           if (result.requestId) meta.push(`${t('test.requestId')}: ${result.requestId}`)
+          if (result.usedDraftKey) meta.push(t('test.draftKeyNote'))
           return h(
             'div',
             { className: cls },
@@ -1209,10 +1219,15 @@ window.__ModuleLoader__.load({
                         type: 'password',
                         autoComplete: 'new-password',
                         disabled: !form.credentialRef.trim(),
-                        value: form.apiKeyWrite,
+                        value: form.credentialRef.trim() ? form.apiKeyWrite : '',
                         placeholder: t('form.apiKeyPlaceholder'),
                         onChange: (e) => setForm({ ...form, apiKeyWrite: e.target.value }),
                       }),
+                      h(
+                        'span',
+                        { className: 'mm-hint' },
+                        form.credentialRef.trim() ? t('form.apiKeyDraftProbeHint') : t('form.apiKeyNoRefHint'),
+                      ),
                     ),
                     h(
                       'div',
