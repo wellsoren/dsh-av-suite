@@ -29,6 +29,7 @@ export function taskPaths(outputRoot, taskId) {
     audioWav: join(dir, 'audio.wav'),
     chunksDir: join(dir, 'chunks'),
     manifestJson: join(dir, 'chunks', 'manifest.json'),
+    pausesJson: join(dir, 'chunks', 'pauses.json'),
     uploadDir: join(dir, 'chunks', 'upload'),
     asrDir: join(dir, 'asr'),
     asrPrimaryDir: join(dir, 'asr', 'primary'),

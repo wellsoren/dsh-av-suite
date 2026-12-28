@@ -311,6 +311,118 @@ export async function sliceWavChunk(srcWavPath, outWavPath, startSec, endSec) {
 }
 
 /**
+ * Detect speech boundaries and silence pauses from a PCM16 WAV master using streaming reads
+ * (bounded memory even for multi-hour recordings; zero ffprobe dependency).
+ *
+ * @param {string} wavPath
+ * @param {{ frameSec?: number, minPauseSec?: number }} [opts]
+ * @returns {Promise<{
+ *   durationSeconds: number,
+ *   speechStartSec: number,
+ *   speechEndSec: number,
+ *   threshold: number,
+ *   pauses: Array<{ startSec: number, endSec: number, midSec: number, durationSec: number }>,
+ * }>}
+ */
+export async function detectSpeechPauses(wavPath, opts = {}) {
+  const header = await parseWavHeader(wavPath)
+  const frameSec = opts.frameSec ?? 0.05
+  const minPauseSec = opts.minPauseSec ?? 0.24
+  const frameBytes = Math.max(
+    header.blockAlign,
+    Math.floor((frameSec * header.byteRate) / header.blockAlign) * header.blockAlign,
+  )
+  const batchFrames = 200 // ~10s per read call for fast streaming I/O
+  const batchBytes = frameBytes * batchFrames
+  const rmsValues = []
+
+  const fh = await open(wavPath, 'r')
+  try {
+    const buf = Buffer.alloc(batchBytes)
+    let pos = 0
+    while (pos < header.dataSize) {
+      const toRead = Math.min(batchBytes, header.dataSize - pos)
+      const { bytesRead } = await fh.read(buf, 0, toRead, header.dataOffset + pos)
+      if (bytesRead <= 0) break
+      for (let off = 0; off + header.blockAlign <= bytesRead; off += frameBytes) {
+        const end = Math.min(bytesRead, off + frameBytes)
+        let sumSq = 0
+        let count = 0
+        for (let i = off; i + 1 < end; i += 2) {
+          const sample = buf.readInt16LE(i) / 32768
+          sumSq += sample * sample
+          count += 1
+        }
+        rmsValues.push(count > 0 ? Math.sqrt(sumSq / count) : 0)
+      }
+      pos += bytesRead
+    }
+  } finally {
+    await fh.close()
+  }
+
+  const totalFrames = rmsValues.length
+  if (totalFrames === 0) {
+    return {
+      durationSeconds: header.durationSeconds,
+      speechStartSec: 0,
+      speechEndSec: header.durationSeconds,
+      threshold: 0.012,
+      pauses: [],
+    }
+  }
+
+  // Adaptive silence threshold from non-zero frame distribution (handles quiet & loud recordings)
+  const sorted = rmsValues.filter((v) => v > 0.0005).sort((a, b) => a - b)
+  let threshold = 0.012
+  if (sorted.length >= 20) {
+    const p20 = sorted[Math.floor(sorted.length * 0.2)]
+    const p75 = sorted[Math.floor(sorted.length * 0.75)]
+    threshold = Math.max(0.006, Math.min(0.035, Math.max(p20 * 1.4, p75 * 0.16)))
+  }
+
+  const frameDuration = frameBytes / header.byteRate
+  let firstSpeech = 0
+  while (firstSpeech < totalFrames && rmsValues[firstSpeech] < threshold) firstSpeech += 1
+  let lastSpeech = totalFrames - 1
+  while (lastSpeech > firstSpeech && rmsValues[lastSpeech] < threshold) lastSpeech -= 1
+
+  const speechStartSec = firstSpeech >= totalFrames ? 0 : Number((firstSpeech * frameDuration).toFixed(3))
+  const speechEndSec = firstSpeech >= totalFrames
+    ? header.durationSeconds
+    : Number(Math.min(header.durationSeconds, (lastSpeech + 1) * frameDuration).toFixed(3))
+
+  const pauses = []
+  let runStart = -1
+  for (let i = firstSpeech; i <= lastSpeech; i += 1) {
+    if (rmsValues[i] < threshold) {
+      if (runStart === -1) runStart = i
+    } else if (runStart !== -1) {
+      const dur = (i - runStart) * frameDuration
+      if (dur >= minPauseSec) {
+        const startSec = Number((runStart * frameDuration).toFixed(3))
+        const endSec = Number((i * frameDuration).toFixed(3))
+        pauses.push({
+          startSec,
+          endSec,
+          midSec: Number(((startSec + endSec) / 2).toFixed(3)),
+          durationSec: Number(dur.toFixed(3)),
+        })
+      }
+      runStart = -1
+    }
+  }
+
+  return {
+    durationSeconds: Number(header.durationSeconds.toFixed(3)),
+    speechStartSec,
+    speechEndSec,
+    threshold: Number(threshold.toFixed(5)),
+    pauses,
+  }
+}
+
+/**
  * Create a tiny valid PCM16 mono WAV file (useful for unit tests and diagnostics).
  */
 export function buildPcm16WavBuffer({ durationSec = 1, sampleRate = 16000, fillFn } = {}) {

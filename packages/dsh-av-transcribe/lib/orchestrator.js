@@ -12,7 +12,7 @@
  * - Standalone format retry for already-confirmed tasks
  */
 import { randomBytes } from 'node:crypto'
-import { copyFile, lstat, mkdir, readFile, realpath, rm, stat } from 'node:fs/promises'
+import { copyFile, lstat, mkdir, readdir, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { snapshotAvConfig, validateStaticConfig } from './config.js'
 import { checkFfmpegCapabilities, encodeUploadChunk, extractAudioToWav } from './ffmpeg.js'
@@ -45,7 +45,8 @@ import {
   splitTextUnits,
 } from './text-guard.js'
 import { formatIsoInTimeZone, generateTaskId } from './time.js'
-import { parseWavHeader, planChunksFromWav, planResplitChunk, sliceWavChunk } from './wav.js'
+import { buildTaskTimeline } from './timeline.js'
+import { detectSpeechPauses, parseWavHeader, planChunksFromWav, planResplitChunk, sliceWavChunk } from './wav.js'
 
 const PROOFREAD_SYSTEM = [
   '你是严谨的中文/多语语音转写文本校对助手。',
@@ -117,6 +118,30 @@ export function createOrchestrator({
 }) {
   function readConfig() {
     return snapshotAvConfig(getConfig())
+  }
+
+  async function readChunkRecords(dir) {
+    if (!(await fileExists(dir))) return []
+    const files = await readdir(dir, { withFileTypes: true }).catch(() => [])
+    const records = []
+    for (const f of files) {
+      if (!f.isFile() || !f.name.endsWith('.json')) continue
+      const rec = await readJsonIfExists(join(dir, f.name)).catch(() => null)
+      if (rec && rec.chunkId) records.push(rec)
+    }
+    return records
+  }
+
+  function flattenManifestChunks(manifest) {
+    const out = []
+    if (Array.isArray(manifest?.chunks)) out.push(...manifest.chunks)
+    const byParent = manifest?.childrenByParent
+    if (byParent && typeof byParent === 'object') {
+      for (const children of Object.values(byParent)) {
+        if (Array.isArray(children)) out.push(...children)
+      }
+    }
+    return out
   }
 
   async function readTextIfExists(filePath) {
@@ -281,8 +306,10 @@ export function createOrchestrator({
     cfg,
     signal,
     attemptLog,
+    noVerboseJsonProfiles,
   }) {
     let lastError = null
+    let wantVerboseJson = !(noVerboseJsonProfiles?.has(profileId))
     for (let attempt = 1; attempt <= cfg.asr.maxAttemptsPerProfile; attempt += 1) {
       const startedAt = Date.now()
       try {
@@ -291,6 +318,7 @@ export function createOrchestrator({
           audioPath: uploadPath,
           language,
           prompt,
+          ...(wantVerboseJson ? { responseFormat: 'verbose_json' } : {}),
           signal,
           timeoutMs: cfg.asr.requestTimeoutMs,
         })
@@ -301,12 +329,37 @@ export function createOrchestrator({
           ok: true,
           durationMs: Date.now() - startedAt,
           model: result.model,
+          ...(Array.isArray(result.segments) ? { segmentCount: result.segments.length } : {}),
           ...(result.requestId ? { requestId: result.requestId } : {}),
         })
         return { ok: true, result }
       } catch (err) {
         if (err?.category === 'aborted' || err?.name === 'AbortError' || signal?.aborted) {
           throw err
+        }
+        // Plan B graceful fallback: if an endpoint rejects response_format=verbose_json (e.g. HTTP 400/422),
+        // remember it for this task and immediately retry once with the plain OpenAI-compatible request.
+        if (
+          wantVerboseJson &&
+          (err?.httpStatus === 400 || err?.httpStatus === 422) &&
+          err?.category === 'invalid_request'
+        ) {
+          wantVerboseJson = false
+          noVerboseJsonProfiles?.add(profileId)
+          attemptLog.push({
+            chunkId: chunk.id,
+            profileId,
+            attempt,
+            ok: false,
+            fallbackFromVerboseJson: true,
+            durationMs: Date.now() - startedAt,
+            code: err?.code ?? 'media/request-failed',
+            category: err.category,
+            httpStatus: err.httpStatus,
+            message: 'verbose_json rejected by endpoint; falling back to plain JSON response',
+          })
+          attempt -= 1
+          continue
         }
         lastError = err
         attemptLog.push({
@@ -390,6 +443,7 @@ export function createOrchestrator({
     maxResplitDepth = 3,
     attemptLog,
     manifest,
+    noVerboseJsonProfiles,
   }) {
     const outDir = track === 'primary' ? paths.asrPrimaryDir : paths.asrCompareDir
     const checkpointPath = join(outDir, `${chunk.id}.json`)
@@ -416,6 +470,7 @@ export function createOrchestrator({
           maxResplitDepth,
           attemptLog,
           manifest,
+          noVerboseJsonProfiles,
         })
         results.push(...subRes)
       }
@@ -457,6 +512,7 @@ export function createOrchestrator({
         cfg,
         signal,
         attemptLog,
+        noVerboseJsonProfiles,
       })
 
       if (res.ok) {
@@ -473,6 +529,9 @@ export function createOrchestrator({
           durationMs: res.result.durationMs,
           rawText: res.result.text,
           cleanedText: cleaned.text,
+          ...(Array.isArray(res.result.segments) && res.result.segments.length > 0
+            ? { segments: res.result.segments }
+            : {}),
           cleaning: {
             changed: cleaned.changed,
             removedTags: cleaned.removedTags,
@@ -521,6 +580,7 @@ export function createOrchestrator({
           maxResplitDepth,
           attemptLog,
           manifest,
+          noVerboseJsonProfiles,
         })
         results.push(...subRes)
       }
@@ -831,6 +891,7 @@ export function createOrchestrator({
       await saveTask(outputRoot, task)
       const attemptLog = []
       const primaryChain = [primaryProfile, ...fallbackProfiles]
+      const noVerboseJsonProfiles = new Set()
       const primaryRecords = []
       const compareRecords = []
       let primaryOk = true
@@ -852,6 +913,7 @@ export function createOrchestrator({
           signal,
           attemptLog,
           manifest,
+          noVerboseJsonProfiles,
         })
         for (const r of pRes) {
           if (r.ok) primaryRecords.push(r)
@@ -870,6 +932,7 @@ export function createOrchestrator({
             signal,
             attemptLog,
             manifest,
+            noVerboseJsonProfiles,
           })
           for (const r of cRes) {
             if (r.ok) {
@@ -1368,6 +1431,9 @@ export function createOrchestrator({
       audioStat,
       history,
       sourceExists,
+      primaryChunkRecords,
+      compareChunkRecords,
+      cachedPauses,
     ] = await Promise.all([
       readTextIfExists(paths.asrPrimaryTxt),
       readTextIfExists(paths.asrCompareTxt),
@@ -1383,6 +1449,9 @@ export function createOrchestrator({
       stat(paths.audioWav).catch(() => null),
       listHistoryEntries(cfg.outputRoot, taskId),
       task.source ? isRegularFile(task.source) : Promise.resolve(false),
+      readChunkRecords(paths.asrPrimaryDir),
+      readChunkRecords(paths.asrCompareDir),
+      readJsonIfExists(paths.pausesJson).catch(() => null),
     ])
 
     const diffs = {}
@@ -1404,6 +1473,34 @@ export function createOrchestrator({
       task.phase,
     )
     const needsReview = !confirmed && task.asr?.status === 'ok' && !isActive && task.phase !== 'failed' && task.phase !== 'cancelled'
+
+    // Build best available sentence timeline ("Plan B real timestamps + Plan A WAV silence fallback")
+    const timelineText = confirmed
+      ? (transcriptText ?? humanText ?? draftText ?? primaryText ?? '')
+      : (humanText ?? draftText ?? primaryText ?? '')
+    const hasRealSegs =
+      primaryChunkRecords.some((r) => r.ok && Array.isArray(r.segments) && r.segments.length > 0) ||
+      compareChunkRecords.some((r) => r.ok && Array.isArray(r.segments) && r.segments.length > 0)
+    let pauseInfo = cachedPauses
+    if (!hasRealSegs && !pauseInfo && audioStat?.isFile() && timelineText.trim()) {
+      try {
+        pauseInfo = await detectSpeechPauses(paths.audioWav)
+        await atomicWriteJson(paths.pausesJson, pauseInfo).catch(() => {})
+      } catch (err) {
+        logger?.warn?.(`dsh-av-transcribe pause detection skipped for ${taskId}: ${err?.message ?? err}`)
+      }
+    }
+    const flatManifest = manifest
+      ? { ...manifest, chunks: flattenManifestChunks(manifest) }
+      : null
+    const timeline = buildTaskTimeline({
+      targetText: timelineText,
+      primaryChunkRecords,
+      compareChunkRecords,
+      manifest: flatManifest,
+      pauseInfo,
+      totalDurationSec: typeof manifest?.durationSeconds === 'number' ? manifest.durationSeconds : pauseInfo?.durationSeconds ?? 0,
+    })
 
     return {
       task: {
@@ -1438,6 +1535,7 @@ export function createOrchestrator({
         format: formatReport,
       },
       diffs,
+      timeline,
       history,
     }
   }

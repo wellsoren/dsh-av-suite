@@ -119,6 +119,22 @@ window.__ModuleLoader__.load({
       'label.confirmTargetDraft': 'AI 校对稿',
       'label.confirmTargetRaw': '主 ASR 原稿',
       'label.loading': '加载中…',
+      'mode.follow': '逐句跟随',
+      'tab.follow': '逐句跟随',
+      'timing.asr_primary': '真实时间轴 · 主稿',
+      'timing.asr_compare_projected': '真实时间轴 · 对照映射',
+      'timing.estimated': '估算时间轴 · 静音对齐',
+      'timing.estimatedHint': '当前任务无 ASR 句级时间戳，已自动按音频静音停顿与语速比例对齐；使用支持 verbose_json 的模型后自动升级为真实时间轴。',
+      'follow.autoOn': '自动跟随：开',
+      'follow.autoOff': '自动跟随：关',
+      'follow.backToCurrent': '回到当前播放句',
+      'follow.offset': '时间微调',
+      'follow.replay': '重听',
+      'follow.edited': '已改',
+      'follow.editHint': '点击时间跳转播放；点击句子文字可直接就地修改（Enter 完成，Esc 取消）',
+      'follow.overlayClean': '纯净',
+      'follow.overlayAi': '标出 AI 改动',
+      'follow.empty': '暂无可同步的句子时间轴',
     }
 
     const en = {
@@ -230,6 +246,22 @@ window.__ModuleLoader__.load({
       'label.confirmTargetDraft': 'AI Proofread Draft',
       'label.confirmTargetRaw': 'Raw Primary ASR',
       'label.loading': 'Loading…',
+      'mode.follow': 'Lyric Sync',
+      'tab.follow': 'Lyric Sync',
+      'timing.asr_primary': 'Exact Timeline · Primary',
+      'timing.asr_compare_projected': 'Exact Timeline · Projected',
+      'timing.estimated': 'Estimated · Silence Snap',
+      'timing.estimatedHint': 'No ASR segment timestamps were stored for this task; aligned locally using detected audio pauses. Tasks using verbose_json-capable ASR models automatically upgrade to exact timestamps.',
+      'follow.autoOn': 'Auto-Follow: On',
+      'follow.autoOff': 'Auto-Follow: Off',
+      'follow.backToCurrent': 'Jump to Playing',
+      'follow.offset': 'Offset',
+      'follow.replay': 'Replay',
+      'follow.edited': 'edited',
+      'follow.editHint': 'Click timestamp to seek & play; click any sentence to edit inline (Enter saves, Esc cancels)',
+      'follow.overlayClean': 'Clean',
+      'follow.overlayAi': 'Show AI Changes',
+      'follow.empty': 'No sentence timeline available yet',
     }
 
     const CSS = `
@@ -726,6 +758,101 @@ window.__ModuleLoader__.load({
   border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.18));
   font-size: 12px;
 }
+.avw-follow-list {
+  max-height: 520px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scroll-behavior: smooth;
+}
+.avw-follow-row {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 10px;
+  align-items: flex-start;
+  padding: 9px 12px;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  transition: background 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
+}
+.avw-follow-row.is-past {
+  opacity: 0.8;
+}
+.avw-follow-row.is-future {
+  opacity: 0.72;
+}
+.avw-follow-row:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.08));
+  opacity: 1;
+}
+.avw-follow-row.is-active {
+  border-left-color: var(--dsw-alias-state-business-primary, #2563eb);
+  background: rgba(37,99,235,0.11);
+  opacity: 1;
+}
+.avw-follow-time-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding-top: 2px;
+}
+.avw-follow-time {
+  border: 1px solid transparent;
+  background: rgba(128,128,128,0.1);
+  color: var(--dsw-alias-label-secondary, #4b5563);
+  font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  line-height: 18px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.avw-follow-row.is-active .avw-follow-time {
+  background: var(--dsw-alias-state-business-primary, #2563eb);
+  color: #ffffff;
+  font-weight: 600;
+}
+.avw-follow-edited-dot {
+  font-size: 10px;
+  color: var(--dsw-alias-state-success-primary, #16a34a);
+  font-weight: 600;
+}
+.avw-follow-text {
+  font-size: 15px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border-radius: 6px;
+  padding: 1px 4px;
+}
+.avw-follow-row.is-active .avw-follow-text {
+  font-weight: 500;
+}
+.avw-follow-text.is-editable {
+  cursor: text;
+}
+.avw-follow-text.is-editable:hover {
+  background: rgba(128,128,128,0.06);
+}
+.avw-follow-textarea {
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-state-business-primary, #2563eb);
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.7;
+  resize: vertical;
+  outline: none;
+  box-sizing: border-box;
+}
 `
 
     function countNormChars(str) {
@@ -747,6 +874,67 @@ window.__ModuleLoader__.load({
       const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso))
       if (m) return `${m[2]}-${m[3]} ${m[4]}:${m[5]}`
       return String(iso).slice(0, 16).replace('T', ' ')
+    }
+
+    function formatTimecode(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0))
+      const hPart = Math.floor(s / 3600)
+      const mPart = Math.floor((s % 3600) / 60)
+      const sPart = s % 60
+      if (hPart > 0) return `${hPart}:${String(mPart).padStart(2, '0')}:${String(sPart).padStart(2, '0')}`
+      return `${String(mPart).padStart(2, '0')}:${String(sPart).padStart(2, '0')}`
+    }
+
+    /**
+     * Slice token-diff segments aligned to `textB` (e.g. proofread draft) onto a sentence's
+     * character range `[startChar, endChar]` so inline changes render inside each glowing row.
+     */
+    function sliceDiffSegmentsForRange(diffObj, startChar, endChar) {
+      if (!diffObj || !Array.isArray(diffObj.segments)) return null
+      const out = []
+      let cursor = 0
+      let hasDiff = false
+      for (const seg of diffObj.segments) {
+        const bStr = seg.op === 'eq' ? String(seg.text ?? '') : String(seg.b ?? '')
+        const segStart = cursor
+        const segEnd = cursor + bStr.length
+        if (seg.op === 'del') {
+          if (segStart >= startChar && segStart < endChar) {
+            out.push({ op: 'del', a: seg.a, b: '' })
+            hasDiff = true
+          }
+          continue
+        }
+        const ovStart = Math.max(segStart, startChar)
+        const ovEnd = Math.min(segEnd, endChar)
+        if (ovEnd > ovStart) {
+          const slice = bStr.slice(ovStart - segStart, ovEnd - segStart)
+          if (seg.op === 'eq') {
+            out.push({ op: 'eq', text: slice })
+          } else {
+            out.push({ op: seg.op, a: ovStart === segStart ? seg.a : '', b: slice })
+            hasDiff = true
+          }
+        }
+        cursor = segEnd
+      }
+      return { hasDiff, segments: out }
+    }
+
+    function splitTextClientFallback(rawText, durationSec) {
+      const input = String(rawText ?? '')
+      if (!input.trim()) return []
+      const parts = input.split(/(?<=[。！？!?；;\n])/).filter(Boolean)
+      const total = parts.reduce((acc, p) => acc + Math.max(1, countNormChars(p)), 0)
+      const dur = Math.max(1, Number(durationSec) || 60)
+      let cur = 0
+      return parts.map((raw, index) => {
+        const w = Math.max(1, countNormChars(raw))
+        const startSec = Number(((cur / total) * dur).toFixed(3))
+        cur += w
+        const endSec = Number(((cur / total) * dur).toFixed(3))
+        return { index, startSec, endSec, raw, text: raw.trim() }
+      })
     }
 
     async function apiJson(url, opts) {
@@ -806,7 +994,7 @@ window.__ModuleLoader__.load({
         const [pendingReplaceSource, setPendingReplaceSource] = useState(null)
 
         // View tabs
-        const [viewMode, setViewMode] = useState('split') // 'split' | 'edit' | 'diff'
+        const [viewMode, setViewMode] = useState('follow') // 'follow' | 'split' | 'edit' | 'diff'
         const [refTab, setRefTab] = useState('proofreadDiff') // 'proofreadDiff' | 'compareDiff' | 'humanDiff' | 'primary' | 'compare' | 'draft'
         const [doneTab, setDoneTab] = useState('transcriptMd')
         const [humanDiffBase, setHumanDiffBase] = useState('draft') // 'draft' | 'primary'
@@ -816,8 +1004,19 @@ window.__ModuleLoader__.load({
         // Audio state
         const audioRef = useRef(null)
         const diffContainerRef = useRef(null)
+        const followListRef = useRef(null)
+        const programmaticScrollRef = useRef(0)
         const [playbackRate, setPlaybackRate] = useState(1)
         const [isPlaying, setIsPlaying] = useState(false)
+        const [currentTime, setCurrentTime] = useState(0)
+        const [timeOffset, setTimeOffset] = useState(0)
+        const [autoFollow, setAutoFollow] = useState(true)
+        const [followPausedByScroll, setFollowPausedByScroll] = useState(false)
+        const [followOverlay, setFollowOverlay] = useState('ai') // 'clean' | 'ai'
+        const [followRows, setFollowRows] = useState([])
+        const [editedSentIndices, setEditedSentIndices] = useState(() => new Set())
+        const [editingSentIdx, setEditingSentIdx] = useState(null)
+        const [editingSentDraft, setEditingSentDraft] = useState('')
 
         const dirty = editorText !== savedText
 
@@ -843,8 +1042,15 @@ window.__ModuleLoader__.load({
             setEditorText('')
             setSavedText('')
             setEditorBase('draft')
+            setFollowRows([])
+            setEditedSentIndices(new Set())
+            setEditingSentIdx(null)
             return
           }
+          const tlRows = Array.isArray(d.timeline?.sentences) ? d.timeline.sentences : []
+          setFollowRows(tlRows.map((s) => ({ ...s })))
+          setEditedSentIndices(new Set())
+          setEditingSentIdx(null)
           if (d.texts?.human !== null && d.texts?.human !== undefined) {
             setEditorText(d.texts.human)
             setSavedText(d.texts.human)
@@ -882,6 +1088,12 @@ window.__ModuleLoader__.load({
                 else if (res.diffs?.humanVsPrimary) setHumanDiffBase('primary')
                 if (res.texts?.transcriptMd) setDoneTab('transcriptMd')
                 else setDoneTab('transcriptTxt')
+                setCurrentTime(0)
+                setTimeOffset(0)
+                setFollowPausedByScroll(false)
+                setFollowOverlay(res.diffs?.proofread ? 'ai' : 'clean')
+              } else if (Array.isArray(res.timeline?.sentences)) {
+                setFollowRows(res.timeline.sentences.map((s) => ({ ...s })))
               }
             } catch (err) {
               setErrorMsg(String(err?.message ?? err))
@@ -988,6 +1200,9 @@ window.__ModuleLoader__.load({
           const src = kind === 'human' ? detail.texts?.human : kind === 'draft' ? detail.texts?.draft : detail.texts?.primary
           if (src === null || src === undefined) return
           setEditorText(src)
+          setFollowRows(splitTextClientFallback(src, detail.audio?.durationSeconds || detail.task?.duration_seconds))
+          setEditedSentIndices(new Set())
+          setEditingSentIdx(null)
           if (kind === 'human') {
             setSavedText(src)
             setEditorBase('human')
@@ -1009,10 +1224,12 @@ window.__ModuleLoader__.load({
             })
             setSavedText(editorText)
             setEditorBase('human')
+            setEditedSentIndices(new Set())
             setNotice({ kind: 'ok', text: t('notice.draftSaved') })
             await loadDetail(selectedId, { silent: true, preserveEditor: true })
             await loadList({ silent: true })
             if (openDiff) {
+              setViewMode('split')
               setRefTab('humanDiff')
               setActiveDiffIdx(0)
             }
@@ -1105,6 +1322,245 @@ window.__ModuleLoader__.load({
           if (!el) return
           if (el.paused) void el.play().catch(() => {})
           else el.pause()
+        }
+
+        const seekToAndPlay = (sec) => {
+          const el = audioRef.current
+          if (!el) return
+          const target = Math.max(0, Number(sec) + timeOffset)
+          const dur = Number.isFinite(el.duration) ? el.duration : Infinity
+          el.currentTime = Math.min(dur, target)
+          setCurrentTime(el.currentTime)
+          void el.play().catch(() => {})
+        }
+
+        const activeSentIdx = useMemo(() => {
+          if (!followRows.length) return -1
+          const adj = currentTime - timeOffset
+          for (let i = 0; i < followRows.length; i += 1) {
+            const row = followRows[i]
+            if (adj >= row.startSec && adj < row.endSec) return i
+          }
+          if (adj < followRows[0].startSec) return 0
+          return followRows.length - 1
+        }, [followRows, currentTime, timeOffset])
+
+        const scrollToActiveSentence = useCallback((idx, behavior = 'smooth') => {
+          const box = followListRef.current
+          if (!box || idx < 0) return
+          const el = box.querySelector(`[data-sent-idx="${idx}"]`)
+          if (!el) return
+          programmaticScrollRef.current = Date.now()
+          const boxRect = box.getBoundingClientRect()
+          const elRect = el.getBoundingClientRect()
+          const targetTop = box.scrollTop + (elRect.top - boxRect.top) - Math.max(24, box.clientHeight * 0.28)
+          box.scrollTo({ top: Math.max(0, targetTop), behavior })
+        }, [])
+
+        useEffect(() => {
+          const inFollowView = detail?.task?.confirmed ? doneTab === 'follow' : viewMode === 'follow'
+          if (!inFollowView || !autoFollow || followPausedByScroll || activeSentIdx < 0) return
+          if (!isPlaying && editingSentIdx !== null) return
+          scrollToActiveSentence(activeSentIdx, 'smooth')
+        }, [activeSentIdx, autoFollow, followPausedByScroll, isPlaying, viewMode, doneTab, detail, editingSentIdx, scrollToActiveSentence])
+
+        const commitSentenceEdit = (idx, nextText) => {
+          setEditingSentIdx(null)
+          if (idx < 0 || idx >= followRows.length) return
+          const oldRaw = followRows[idx].raw
+          const trailingWs = /(\s*)$/.exec(oldRaw)?.[1] ?? ''
+          const cleaned = String(nextText ?? '').trimEnd()
+          const nextRaw = `${cleaned}${trailingWs}`
+          if (nextRaw === oldRaw) return
+          const nextRows = followRows.map((r, i) => (i === idx ? { ...r, raw: nextRaw, text: cleaned.trim() } : r))
+          setFollowRows(nextRows)
+          setEditorText(nextRows.map((r) => r.raw).join(''))
+          setEditedSentIndices((prev) => {
+            const copy = new Set(prev)
+            copy.add(idx)
+            return copy
+          })
+        }
+
+        const handleSwitchViewMode = (mode) => {
+          if (mode === 'follow' && viewMode !== 'follow') {
+            const joined = followRows.map((r) => r.raw).join('')
+            if (editorText !== joined) {
+              setFollowRows(splitTextClientFallback(editorText, detail?.audio?.durationSeconds || detail?.task?.duration_seconds))
+              setEditedSentIndices(new Set())
+            }
+          }
+          setViewMode(mode)
+        }
+
+        const renderFollowPane = ({ editable = true, embedded = false } = {}) => {
+          const timingSource = detail?.timeline?.timingSource || 'estimated'
+          const timingBadgeClass = timingSource === 'estimated' ? 'avw-badge avw-badge-warn' : 'avw-badge avw-badge-ok'
+          const timingLabel = t(`timing.${timingSource}`) || timingSource
+          const showAiOverlay = followOverlay === 'ai' && !dirty && editorBase === 'draft' && detail?.diffs?.proofread
+
+          // Precompute character spans against the exact baseline text when overlay is active
+          let charCursor = 0
+          const spans = followRows.map((r) => {
+            const startChar = charCursor
+            charCursor += String(r.raw ?? '').length
+            return { startChar, endChar: charCursor }
+          })
+
+          return h(
+            'div',
+            { className: embedded ? undefined : 'avw-pane' },
+            h(
+              'div',
+              { className: 'avw-pane-head' },
+              h(
+                'div',
+                { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+                h('span', { className: timingBadgeClass, title: timingSource === 'estimated' ? t('timing.estimatedHint') : undefined }, timingLabel),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: `avw-btn avw-btn-sm${autoFollow ? ' avw-btn-primary' : ''}`,
+                    onClick: () => {
+                      const next = !autoFollow
+                      setAutoFollow(next)
+                      if (next) {
+                        setFollowPausedByScroll(false)
+                        scrollToActiveSentence(activeSentIdx, 'smooth')
+                      }
+                    },
+                  },
+                  autoFollow ? t('follow.autoOn') : t('follow.autoOff'),
+                ),
+                followPausedByScroll
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'avw-btn avw-btn-sm avw-btn-primary',
+                        onClick: () => {
+                          setFollowPausedByScroll(false)
+                          setAutoFollow(true)
+                          scrollToActiveSentence(activeSentIdx, 'smooth')
+                        },
+                      },
+                      t('follow.backToCurrent'),
+                    )
+                  : null,
+                editable && detail?.diffs?.proofread && editorBase === 'draft' && !dirty
+                  ? h(
+                      'div',
+                      { style: { display: 'inline-flex', gap: '3px', marginLeft: '4px' } },
+                      h('button', { type: 'button', className: `avw-speed-btn${followOverlay === 'clean' ? ' is-active' : ''}`, onClick: () => setFollowOverlay('clean') }, t('follow.overlayClean')),
+                      h('button', { type: 'button', className: `avw-speed-btn${followOverlay === 'ai' ? ' is-active' : ''}`, onClick: () => setFollowOverlay('ai') }, t('follow.overlayAi')),
+                    )
+                  : null,
+              ),
+              h(
+                'div',
+                { style: { display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' } },
+                h('span', { className: 'avw-hint' }, t('follow.offset')),
+                h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v - 0.5).toFixed(1))) }, '-0.5s'),
+                h(
+                  'button',
+                  { type: 'button', className: `avw-speed-btn${timeOffset !== 0 ? ' is-active' : ''}`, onClick: () => setTimeOffset(0) },
+                  `${timeOffset > 0 ? '+' : ''}${timeOffset.toFixed(1)}s`,
+                ),
+                h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v + 0.5).toFixed(1))) }, '+0.5s'),
+              ),
+            ),
+            timingSource === 'estimated'
+              ? h('div', { className: 'avw-hint', style: { padding: '6px 12px 0' } }, t('timing.estimatedHint'))
+              : null,
+            editable
+              ? h('div', { className: 'avw-hint', style: { padding: '4px 12px 0' } }, t('follow.editHint'))
+              : null,
+            followRows.length === 0
+              ? h('div', { className: 'avw-empty' }, t('follow.empty'))
+              : h(
+                  'div',
+                  {
+                    ref: followListRef,
+                    className: 'avw-follow-list',
+                    onScroll: () => {
+                      if (Date.now() - programmaticScrollRef.current < 500) return
+                      if (isPlaying && autoFollow) setFollowPausedByScroll(true)
+                    },
+                  },
+                  followRows.map((row, idx) => {
+                    const isActive = idx === activeSentIdx
+                    const cls = `avw-follow-row${isActive ? ' is-active' : activeSentIdx > idx ? ' is-past' : ' is-future'}`
+                    const isEditing = editable && editingSentIdx === idx
+                    const sliced = showAiOverlay
+                      ? sliceDiffSegmentsForRange(detail.diffs.proofread, spans[idx].startChar, spans[idx].endChar)
+                      : null
+
+                    return h(
+                      'div',
+                      { key: `${idx}-${row.startSec}`, 'data-sent-idx': idx, className: cls },
+                      h(
+                        'div',
+                        { className: 'avw-follow-time-col' },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'avw-follow-time',
+                            onClick: () => seekToAndPlay(row.startSec),
+                          },
+                          formatTimecode(row.startSec),
+                        ),
+                        isActive
+                          ? h('button', { type: 'button', className: 'avw-btn avw-btn-sm', onClick: () => seekToAndPlay(row.startSec) }, `↻ ${t('follow.replay')}`)
+                          : null,
+                        editedSentIndices.has(idx)
+                          ? h('span', { className: 'avw-follow-edited-dot' }, `● ${t('follow.edited')}`)
+                          : null,
+                      ),
+                      isEditing
+                        ? h('textarea', {
+                            className: 'avw-follow-textarea',
+                            autoFocus: true,
+                            value: editingSentDraft,
+                            onChange: (ev) => setEditingSentDraft(ev.target.value),
+                            onBlur: () => commitSentenceEdit(idx, editingSentDraft),
+                            onKeyDown: (ev) => {
+                              if (ev.key === 'Escape') {
+                                ev.preventDefault()
+                                setEditingSentIdx(null)
+                              } else if (ev.key === 'Enter' && !ev.shiftKey) {
+                                ev.preventDefault()
+                                commitSentenceEdit(idx, editingSentDraft)
+                              }
+                            },
+                          })
+                        : h(
+                            'div',
+                            {
+                              className: `avw-follow-text${editable ? ' is-editable' : ''}`,
+                              onClick: () => {
+                                if (!editable) return
+                                setEditingSentIdx(idx)
+                                setEditingSentDraft(row.text || row.raw.trim())
+                              },
+                            },
+                            sliced && sliced.hasDiff
+                              ? sliced.segments.map((seg, si) => {
+                                  if (seg.op === 'eq') return h('span', { key: si }, seg.text)
+                                  return h(
+                                    'span',
+                                    { key: si, className: 'avw-diff-mark' },
+                                    seg.a ? h('span', { className: 'avw-diff-del' }, seg.a) : null,
+                                    seg.b ? h('span', { className: 'avw-diff-ins' }, seg.b) : null,
+                                  )
+                                })
+                              : row.text || row.raw,
+                          ),
+                    )
+                  }),
+                ),
+          )
         }
 
         const resolveHumanDiffObj = useCallback(() => {
@@ -1320,6 +1776,9 @@ window.__ModuleLoader__.load({
                 onPlay: () => setIsPlaying(true),
                 onPause: () => setIsPlaying(false),
                 onEnded: () => setIsPlaying(false),
+                onTimeUpdate: (ev) => setCurrentTime(ev.currentTarget.currentTime || 0),
+                onSeeked: (ev) => setCurrentTime(ev.currentTarget.currentTime || 0),
+                onLoadedMetadata: (ev) => setCurrentTime(ev.currentTarget.currentTime || 0),
               }),
               h(
                 'div',
@@ -1421,6 +1880,7 @@ window.__ModuleLoader__.load({
                 'div',
                 { className: 'avw-tabs' },
                 [
+                  { id: 'follow', label: t('mode.follow') },
                   { id: 'split', label: t('mode.split') },
                   { id: 'edit', label: t('mode.edit') },
                   { id: 'diff', label: t('mode.diff') },
@@ -1431,13 +1891,13 @@ window.__ModuleLoader__.load({
                       key: m.id,
                       type: 'button',
                       className: `avw-tab${viewMode === m.id ? ' is-active' : ''}`,
-                      onClick: () => setViewMode(m.id),
+                      onClick: () => handleSwitchViewMode(m.id),
                     },
                     m.label,
                   ),
                 ),
               ),
-              viewMode !== 'edit' && activeDiffObj?.diffCount > 0 ? renderDiffNavBar(activeDiffObj) : null,
+              viewMode !== 'edit' && viewMode !== 'follow' && activeDiffObj?.diffCount > 0 ? renderDiffNavBar(activeDiffObj) : null,
             ),
             pendingReplaceSource
               ? h(
@@ -1452,7 +1912,9 @@ window.__ModuleLoader__.load({
                   ),
                 )
               : null,
-            viewMode === 'diff'
+            viewMode === 'follow'
+              ? renderFollowPane({ editable: true })
+              : viewMode === 'diff'
               ? h(
                   'div',
                   { className: 'avw-pane' },
@@ -1582,6 +2044,7 @@ window.__ModuleLoader__.load({
                   [
                     { id: 'transcriptMd', label: t('tab.transcriptMd'), show: true },
                     { id: 'transcriptTxt', label: t('tab.transcriptTxt'), show: true },
+                    { id: 'follow', label: t('tab.follow'), show: Boolean(detail.timeline?.sentences?.length) },
                     { id: 'humanDiff', label: t('tab.humanDiff'), show: Boolean(detail.diffs?.humanVsDraft || detail.diffs?.humanVsPrimary) },
                     { id: 'proofreadDiff', label: t('tab.proofreadDiff'), show: Boolean(detail.diffs?.proofread) },
                     { id: 'compareDiff', label: t('tab.compareDiff'), show: Boolean(detail.diffs?.compare) },
@@ -1613,10 +2076,12 @@ window.__ModuleLoader__.load({
                     ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void handleCopy('txt', detail.texts.transcript) }, copiedKey === 'txt' ? t('action.copied') : t('action.copy'))
                     : null,
               ),
-              h(
-                'div',
-                { className: 'avw-pane-body' },
-                doneTab === 'transcriptMd'
+              doneTab === 'follow'
+                ? renderFollowPane({ editable: false, embedded: true })
+                : h(
+                    'div',
+                    { className: 'avw-pane-body' },
+                    doneTab === 'transcriptMd'
                   ? detail.texts?.transcriptMd || h('div', { className: 'avw-empty' }, t('label.noMd'))
                   : doneTab === 'transcriptTxt'
                     ? detail.texts?.transcript || ''

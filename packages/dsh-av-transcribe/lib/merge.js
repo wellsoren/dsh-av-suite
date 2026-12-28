@@ -191,7 +191,7 @@ export function mergeChunkTexts(chunks) {
  * Tokenize a text into matchable units (1 CJK char or 1 ASCII word/number) with raw offsets.
  * Punctuation and whitespace are skipped for matching so differing sentence boundaries never cause drift.
  */
-function tokenizeForDiff(raw) {
+export function tokenizeForDiff(raw) {
   const str = String(raw ?? '')
   const tokens = []
   const re = /[a-zA-Z0-9]+|[^\s\p{P}\p{S}]/gu
@@ -243,7 +243,7 @@ function computeLcsPairs(a, b, offsetA = 0, offsetB = 0) {
 /**
  * Compute aligned token pairs across arbitrarily long transcripts by windowing whenever either side exceeds `windowSize`.
  */
-function alignTokens(tokensA, tokensB, windowSize = 1800) {
+export function alignTokens(tokensA, tokensB, windowSize = 1800) {
   const pairs = []
   let iA = 0
   let iB = 0

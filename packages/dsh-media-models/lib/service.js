@@ -156,6 +156,7 @@ export function createMediaModelsCore({ getConfig, credentials, fetchImpl, toCre
       audioPath: request.audioPath,
       language: request.language,
       prompt: request.prompt,
+      responseFormat: request.responseFormat,
       signal: request.signal,
       timeoutMs: request.timeoutMs,
       fetchImpl,

@@ -316,13 +316,38 @@ export function buildSilentWavBuffer({ durationMs = 500, sampleRate = 16000 } = 
  *   audioPath: string,
  *   language?: string,
  *   prompt?: string,
+ *   responseFormat?: 'json' | 'verbose_json',
  *   signal?: AbortSignal,
  *   timeoutMs?: number,
  *   fetchImpl?: typeof fetch,
  * }} opts
  */
+function normalizeSegments(rawSegments) {
+  if (!Array.isArray(rawSegments)) return undefined
+  const out = []
+  for (const seg of rawSegments) {
+    if (!seg || typeof seg !== 'object') continue
+    const start = Number(seg.start)
+    const end = Number(seg.end)
+    const text = typeof seg.text === 'string' ? seg.text.trim() : ''
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || !text) continue
+    out.push({ start, end, text })
+  }
+  return out.length > 0 ? out : undefined
+}
+
 export async function transcribeOpenAiCompatible(opts) {
-  const { profile, apiKey, audioPath, language, prompt, signal, timeoutMs, fetchImpl = globalThis.fetch } = opts
+  const {
+    profile,
+    apiKey,
+    audioPath,
+    language,
+    prompt,
+    responseFormat,
+    signal,
+    timeoutMs,
+    fetchImpl = globalThis.fetch,
+  } = opts
   const urlCheck = validateBaseURL(profile.baseURL)
   if (!urlCheck.ok) {
     throw new MediaModelsError({
@@ -342,6 +367,9 @@ export async function transcribeOpenAiCompatible(opts) {
   }
   if (typeof prompt === 'string' && prompt.trim()) {
     form.append('prompt', prompt.trim())
+  }
+  if (responseFormat === 'verbose_json' || responseFormat === 'json') {
+    form.append('response_format', responseFormat)
   }
 
   const headers = {}
@@ -430,6 +458,11 @@ export async function transcribeOpenAiCompatible(opts) {
   }
   if (requestId) result.requestId = requestId
   if (parsed.usage !== undefined) result.usage = parsed.usage
+  const segments = normalizeSegments(parsed.segments)
+  if (segments) result.segments = segments
+  if (responseFormat === 'verbose_json') {
+    result.responseFormat = segments ? 'verbose_json' : 'json'
+  }
   return result
 }
 

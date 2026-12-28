@@ -32,6 +32,7 @@ dsh-av-suite/
         wav.js                    # Pure PCM16 WAV parser, silence chunker, resplitter (zero ffprobe)
         ffmpeg.js                 # ffmpeg encoder checks, extraction, chunk encoding
         merge.js                  # Tag/control cleaning, anchor overlap merge, compare-diff.md
+        timeline.js               # Sentence timeline (primary real segments → compare LCS projection → WAV silence fallback)
         text-guard.js             # Proofread risk guards, strict format equality guard, diff builder
         llm-runner.js             # Tool-free ctx.llm.stream runner with task-level sticky model
         state.js                  # Task layout, safe taskId validation, history listing & task.json summarization
@@ -104,7 +105,7 @@ dsh-av-suite/
 - Confirmation is performed exclusively through the **Transcripts** workbench (no slash command and no LLM confirm tool): verifies task artifact integrity (missing source media only adds a warning), supports saving `proofread/human.txt` (with inline token-level Human Edit Diff against both AI draft and primary ASR), records `sourceKind: 'human_edited' | 'llm_draft' | 'rule_fallback_draft' | 'raw_asr'`, backs up `transcript.txt` into `history/`, atomically replaces `transcript.txt`, starts an async unowned `av_format` job, and returns immediately.
 - Workbench routes (all registered via `ctx.connection.fetch.register()`, owner-authenticated same-origin):
   - `GET /api/dsh-av-transcribe/tasks` — task list with summary flags (`needs_review`, `confirmed`, `has_audio`, etc.)
-  - `GET /api/dsh-av-transcribe/task?taskId=...` — task detail, texts, reports, token-level diffs, and history
+  - `GET /api/dsh-av-transcribe/task?taskId=...` — task detail, texts, reports, token-level diffs, sentence `timeline`, and history
   - `GET|HEAD /api/dsh-av-transcribe/audio?taskId=...` — archived `audio.wav` streaming (RFC 7233 `Range` / `206` / `416`)
   - `POST /api/dsh-av-transcribe/draft` — save human-edited draft `proofread/human.txt` (`409` if already confirmed)
   - `POST /api/dsh-av-transcribe/confirm` — confirm finalization (`human` / `draft` / `raw` or inline `editedText`)

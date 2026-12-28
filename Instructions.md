@@ -32,6 +32,7 @@ dsh-av-suite/
         wav.js                    # 纯 PCM16 WAV 解析、静音切块、动态重切（零 ffprobe）
         ffmpeg.js                 # ffmpeg 编码器检测、抽音与压缩块编码
         merge.js                  # 清洗、字/词锚点去重合并、确定性 compare-diff.md
+        timeline.js               # 句级音文时间轴（主稿真实时间戳 → 对照稿 LCS 映射 → WAV 静音停顿估算）
         text-guard.js             # 校对风险守卫、规整严格等价守卫、diff 生成
         llm-runner.js             # ctx.llm.stream（无 tools）与任务级粘性模型回退
         state.js                  # 任务目录布局、taskId 安全校验、历史记录与 task.json 状态汇总
@@ -104,7 +105,7 @@ dsh-av-suite/
 - 确认流程：仅通过「转写工作台」执行（无斜杠命令、无 AI 定稿工具）→ 校验任务产物完整性（原视频消失仅写 warning）→ 支持先保存 `proofread/human.txt`（并在工作台同时提供相对 AI 校对稿与主 ASR 原稿的词级人工校对对比）→ 写 `sourceKind: 'human_edited' | 'llm_draft' | 'rule_fallback_draft' | 'raw_asr'` → 备份到 `history/` → 原子替换 `transcript.txt` → 异步启动 `av_format` 后台任务并立即返回 `job_id`。
 - 工作台路由（均为 `ctx.connection.fetch.register()` 认证同源路由，仅 owner 可访问）：
   - `GET /api/dsh-av-transcribe/tasks`：任务列表与状态标志（`needs_review`、`confirmed`、`has_audio` 等）
-  - `GET /api/dsh-av-transcribe/task?taskId=...`：任务详情、各版本文本、报告、词级 diff 与历史备份
+  - `GET /api/dsh-av-transcribe/task?taskId=...`：任务详情、各版本文本、报告、词级 diff、`timeline` 句级时间轴与历史备份
   - `GET|HEAD /api/dsh-av-transcribe/audio?taskId=...`：归档 `audio.wav` 流式输出（支持 RFC 7233 `Range` / `206` / `416`）
   - `POST /api/dsh-av-transcribe/draft`：保存人工编辑草稿 `proofread/human.txt`（已定稿返回 `409`）
   - `POST /api/dsh-av-transcribe/confirm`：人工确认定稿（支持 `human` / `draft` / `raw` 或直接传 `editedText`）
