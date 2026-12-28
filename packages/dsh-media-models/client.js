@@ -81,6 +81,9 @@ window.__ModuleLoader__.load({
       'panel.subtitle': '统一管理 ASR 语音转写模型配置、只写凭据引用与连接测试',
       'section.asr': 'ASR 语音转写模型',
       'action.add': '添加模型',
+      'action.addToProvider': '添加模型',
+      'action.addModelRow': '+ 再加一个模型',
+      'action.removeModelRow': '移除',
       'action.refresh': '刷新',
       'action.edit': '编辑',
       'action.delete': '删除',
@@ -116,8 +119,13 @@ window.__ModuleLoader__.load({
       'notice.keyCleared': '已从可写凭据层移除该引用。',
       'notice.probeHint': '“测试连接”调用免费 GET /models；“音频探针”会发送 0.5 秒静音 WAV 到 POST /audio/transcriptions（可能产生极少量 API 费用）。',
       'form.addTitle': '添加 ASR 模型配置',
+      'form.addToProviderTitle': '为提供商添加模型',
       'form.editTitle': '编辑 ASR 模型配置',
       'form.preset': '快速填充模板',
+      'form.providerSection': '提供商连接与凭据（同组模型共享）',
+      'form.modelsSection': '模型列表（可一次添加多个）',
+      'form.idAutoHint': '留空自动生成',
+      'form.labelAutoHint': '留空使用模型名',
       'form.id': '配置 ID（唯一标识）',
       'form.idHint': '仅限字母、数字、点、下划线、短横线；编排插件引用此 ID。',
       'form.label': '显示名称',
@@ -145,6 +153,7 @@ window.__ModuleLoader__.load({
       'err.idDuplicate': '配置 ID 已存在。',
       'err.baseURL': 'Base URL 必须为合法的 http:// 或 https:// 地址，且不能包含用户名、密码或 # 片段。',
       'err.model': '请输入厂商模型 ID。',
+      'err.modelsEmpty': '请至少填写一个厂商模型 ID。',
       'err.refInvalid': '凭据引用名必须是合法的 POSIX 环境变量名（如 MY_ASR_API_KEY）。',
       'err.limitNumber': '上限必须是正整数，或留空。',
       'err.defaultDisabled': '默认 ASR 模型必须处于启用状态。',
@@ -155,6 +164,7 @@ window.__ModuleLoader__.load({
       'test.http': 'HTTP',
       'test.requestId': '请求 ID',
       'test.draftKeyNote': '（使用表单临时密钥，尚未保存）',
+      'provider.modelCount': '个模型',
     }
 
     const en = {
@@ -162,6 +172,9 @@ window.__ModuleLoader__.load({
       'panel.subtitle': 'Manage configurable ASR model profiles, write-only credential references, and connection tests',
       'section.asr': 'ASR Transcription Models',
       'action.add': 'Add Model',
+      'action.addToProvider': 'Add Model',
+      'action.addModelRow': '+ Add Another Model',
+      'action.removeModelRow': 'Remove',
       'action.refresh': 'Refresh',
       'action.edit': 'Edit',
       'action.delete': 'Delete',
@@ -197,8 +210,13 @@ window.__ModuleLoader__.load({
       'notice.keyCleared': 'Removed reference from writable credential storage.',
       'notice.probeHint': '"Test Connection" sends a free GET /models request; "Audio Probe" posts a 0.5s silent WAV to /audio/transcriptions (may incur a tiny API charge).',
       'form.addTitle': 'Add ASR Profile',
+      'form.addToProviderTitle': 'Add Models to Provider',
       'form.editTitle': 'Edit ASR Profile',
       'form.preset': 'Quick Preset',
+      'form.providerSection': 'Provider Connection & Credential (shared by all models below)',
+      'form.modelsSection': 'Models (add one or more)',
+      'form.idAutoHint': 'Auto-generated if blank',
+      'form.labelAutoHint': 'Defaults to model name',
       'form.id': 'Profile ID (unique)',
       'form.idHint': 'Letters, digits, dot, underscore, hyphen; orchestrators reference this ID.',
       'form.label': 'Display Name',
@@ -226,6 +244,7 @@ window.__ModuleLoader__.load({
       'err.idDuplicate': 'Profile ID already exists.',
       'err.baseURL': 'Base URL must be a valid http:// or https:// URL without username, password, or # fragment.',
       'err.model': 'Vendor model ID is required.',
+      'err.modelsEmpty': 'Enter at least one vendor model ID.',
       'err.refInvalid': 'Credential ref must be a valid POSIX env var name (e.g. MY_ASR_API_KEY).',
       'err.limitNumber': 'Limit must be a positive integer or empty.',
       'err.defaultDisabled': 'The default ASR profile must be enabled.',
@@ -236,6 +255,7 @@ window.__ModuleLoader__.load({
       'test.http': 'HTTP',
       'test.requestId': 'Request ID',
       'test.draftKeyNote': '(used unsaved draft key)',
+      'provider.modelCount': 'models',
     }
 
     const CSS = `
@@ -481,6 +501,45 @@ window.__ModuleLoader__.load({
   padding-top: 6px;
   border-top: 1px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.2));
 }
+.mm-section-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary, #374151);
+}
+.mm-model-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.2));
+  margin-top: 2px;
+}
+.mm-model-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(128,128,128,0.16));
+}
+.mm-model-row:last-child {
+  padding-bottom: 2px;
+  border-bottom: none;
+}
+.mm-model-draft-card {
+  border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.28));
+  border-radius: var(--dsw-radius-md, 8px);
+  padding: 10px 12px;
+  background: var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.03));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mm-model-draft-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+@media (max-width: 620px) {
+  .mm-model-draft-grid { grid-template-columns: minmax(0, 1fr); }
+}
 `
 
     function findMediaNamespace(describeResult) {
@@ -503,6 +562,79 @@ window.__ModuleLoader__.load({
         }
       }
       return { ok: true, value: res }
+    }
+
+    function normalizeBaseURL(raw) {
+      return String(raw || '').trim().replace(/\/+$/, '')
+    }
+
+    function providerLabelFromURL(baseURL) {
+      try {
+        return new URL(baseURL).host
+      } catch {
+        return baseURL || 'Provider'
+      }
+    }
+
+    function groupProfilesByProvider(profiles) {
+      const groups = []
+      const byKey = new Map()
+      for (const p of profiles) {
+        const adapter = p.adapter || 'openai-compatible-asr'
+        const baseURL = normalizeBaseURL(p.baseURL)
+        const credentialRef = typeof p.credentialRef === 'string' ? p.credentialRef.trim() : ''
+        const key = `${adapter}|${baseURL}|${credentialRef}`
+        let group = byKey.get(key)
+        if (!group) {
+          group = {
+            key,
+            adapter,
+            baseURL,
+            credentialRef,
+            title: providerLabelFromURL(baseURL),
+            profiles: [],
+          }
+          byKey.set(key, group)
+          groups.push(group)
+        }
+        group.profiles.push(p)
+      }
+      return groups
+    }
+
+    function deriveModelLabel(model) {
+      const trimmed = String(model || '').trim()
+      if (!trimmed) return ''
+      const parts = trimmed.split('/').filter(Boolean)
+      return parts[parts.length - 1] || trimmed
+    }
+
+    function deriveProfileId(model, usedIds) {
+      const baseRaw = deriveModelLabel(model)
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]+/g, '-')
+        .replace(/^[^a-z0-9]+/, '')
+        .replace(/-+$/, '')
+      const base = (baseRaw || 'asr-model').slice(0, 56)
+      let candidate = base
+      let n = 2
+      while (usedIds.has(candidate)) {
+        const suffix = `-${n}`
+        candidate = `${base.slice(0, 64 - suffix.length)}${suffix}`
+        n += 1
+      }
+      return candidate
+    }
+
+    function makeBlankModelRow(isDefault = false) {
+      return {
+        key: `m-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        id: '',
+        label: '',
+        model: '',
+        enabled: true,
+        isDefault,
+      }
     }
 
     function validateUrlClient(raw) {
@@ -733,18 +865,33 @@ window.__ModuleLoader__.load({
           setDraftTestResult(null)
           setForm({
             mode: 'add',
+            lockedProvider: false,
             originalId: null,
-            id: '',
-            label: '',
             adapter: 'openai-compatible-asr',
             baseURL: '',
-            model: '',
             credentialRef: '',
             apiKeyWrite: '',
             maxSeconds: '',
             maxBytes: '52428800',
-            enabled: true,
-            isDefault: profiles.length === 0,
+            models: [makeBlankModelRow(profiles.length === 0)],
+          })
+        }
+
+        const openAddToProviderForm = (group) => {
+          setFormError(null)
+          setDraftTestResult(null)
+          const sampleLimits = group.profiles[0]?.limits || {}
+          setForm({
+            mode: 'add',
+            lockedProvider: true,
+            originalId: null,
+            adapter: group.adapter || 'openai-compatible-asr',
+            baseURL: group.baseURL || '',
+            credentialRef: group.credentialRef || '',
+            apiKeyWrite: '',
+            maxSeconds: sampleLimits.maxSeconds ? String(sampleLimits.maxSeconds) : '',
+            maxBytes: sampleLimits.maxBytes ? String(sampleLimits.maxBytes) : '52428800',
+            models: [makeBlankModelRow(false)],
           })
         }
 
@@ -753,68 +900,109 @@ window.__ModuleLoader__.load({
           setDraftTestResult(null)
           setForm({
             mode: 'edit',
+            lockedProvider: false,
             originalId: p.id,
-            id: p.id,
-            label: p.label || p.id,
             adapter: p.adapter || 'openai-compatible-asr',
             baseURL: p.baseURL || '',
-            model: p.model || '',
             credentialRef: p.credentialRef || '',
             apiKeyWrite: '',
             maxSeconds: p.limits?.maxSeconds ? String(p.limits.maxSeconds) : '',
             maxBytes: p.limits?.maxBytes ? String(p.limits.maxBytes) : '',
-            enabled: p.enabled !== false,
-            isDefault: p.id === defaultAsr,
+            models: [
+              {
+                key: `edit-${p.id}`,
+                id: p.id,
+                label: p.label || p.id,
+                model: p.model || '',
+                enabled: p.enabled !== false,
+                isDefault: p.id === defaultAsr,
+              },
+            ],
+          })
+        }
+
+        const updateFormModelRow = (rowKey, patch) => {
+          setForm((prev) => {
+            if (!prev) return prev
+            const nextModels = prev.models.map((row) => {
+              if (row.key === rowKey) return { ...row, ...patch }
+              if (patch.isDefault) return { ...row, isDefault: false }
+              return row
+            })
+            return { ...prev, models: nextModels }
+          })
+        }
+
+        const addFormModelRow = () => {
+          setForm((prev) => (prev ? { ...prev, models: [...prev.models, makeBlankModelRow(false)] } : prev))
+        }
+
+        const removeFormModelRow = (rowKey) => {
+          setForm((prev) => {
+            if (!prev || prev.models.length <= 1) return prev
+            return { ...prev, models: prev.models.filter((r) => r.key !== rowKey) }
           })
         }
 
         const handleSaveForm = async (e) => {
           e.preventDefault()
           if (!form) return
-          const id = form.id.trim()
-          const model = form.model.trim()
-          const baseURL = form.baseURL.trim().replace(/\/+$/, '')
+          const baseURL = normalizeBaseURL(form.baseURL)
           const credentialRef = form.credentialRef.trim()
-          const label = form.label.trim() || id
-
-          if (!PROFILE_ID_RE.test(id)) return setFormError(t('err.idInvalid'))
-          const conflict = profiles.some((p) => p.id === id && p.id !== form.originalId)
-          if (conflict) return setFormError(t('err.idDuplicate'))
           if (!validateUrlClient(baseURL)) return setFormError(t('err.baseURL'))
-          if (!model) return setFormError(t('err.model'))
           if (credentialRef && !CREDENTIAL_REF_RE.test(credentialRef)) return setFormError(t('err.refInvalid'))
-          if (form.isDefault && !form.enabled) return setFormError(t('err.defaultDisabled'))
 
           const maxSec = parsePositiveIntOrUndef(form.maxSeconds)
           const maxBytes = parsePositiveIntOrUndef(form.maxBytes)
           if (!maxSec.ok || !maxBytes.ok) return setFormError(t('err.limitNumber'))
 
-          setFormError(null)
           const limits = {}
           if (maxSec.value !== undefined) limits.maxSeconds = maxSec.value
           if (maxBytes.value !== undefined) limits.maxBytes = maxBytes.value
 
-          const nextItem = {
-            id,
-            kind: 'asr',
-            label,
-            adapter: form.adapter || 'openai-compatible-asr',
-            baseURL,
-            model,
-            credentialRef,
-            enabled: Boolean(form.enabled),
-            ...(Object.keys(limits).length > 0 ? { limits } : {}),
+          const activeRows = form.mode === 'edit'
+            ? form.models
+            : form.models.filter((r) => r.model.trim() || r.id.trim() || r.label.trim())
+          if (activeRows.length === 0) return setFormError(t('err.modelsEmpty'))
+
+          const usedIds = new Set(
+            profiles.filter((p) => p.id !== form.originalId).map((p) => p.id),
+          )
+          const nextItems = []
+          let chosenDefault = null
+
+          for (const row of activeRows) {
+            const model = row.model.trim()
+            if (!model) return setFormError(t('err.model'))
+            const explicitId = row.id.trim()
+            const id = explicitId || deriveProfileId(model, usedIds)
+            if (!PROFILE_ID_RE.test(id)) return setFormError(t('err.idInvalid'))
+            if (usedIds.has(id)) return setFormError(`${t('err.idDuplicate')} (${id})`)
+            usedIds.add(id)
+            if (row.isDefault && !row.enabled) return setFormError(t('err.defaultDisabled'))
+            if (row.isDefault) chosenDefault = id
+            nextItems.push({
+              id,
+              kind: 'asr',
+              label: row.label.trim() || deriveModelLabel(model) || id,
+              adapter: form.adapter || 'openai-compatible-asr',
+              baseURL,
+              model,
+              credentialRef,
+              enabled: Boolean(row.enabled),
+              ...(Object.keys(limits).length > 0 ? { limits } : {}),
+            })
           }
 
-          let nextProfiles
-          if (form.mode === 'add') {
-            nextProfiles = [...profiles, nextItem]
-          } else {
-            nextProfiles = profiles.map((p) => (p.id === form.originalId ? nextItem : p))
-          }
+          setFormError(null)
+
+          const nextProfiles =
+            form.mode === 'add'
+              ? [...profiles, ...nextItems]
+              : profiles.map((p) => (p.id === form.originalId ? nextItems[0] : p))
 
           let nextDefault = defaultAsr
-          if (form.isDefault) nextDefault = id
+          if (chosenDefault) nextDefault = chosenDefault
           else if (form.originalId && defaultAsr === form.originalId) nextDefault = ''
 
           // Write optional API key first (write-only) if provided with a credentialRef
@@ -889,9 +1077,10 @@ window.__ModuleLoader__.load({
           try {
             const ref = form.credentialRef.trim()
             const draftKey = ref && form.apiKeyWrite ? form.apiKeyWrite.trim() : ''
+            const primaryModel = form.models.find((r) => r.model.trim())?.model.trim() || ''
             const result = await callTestConnection({
               baseURL: form.baseURL.trim(),
-              model: form.model.trim(),
+              model: primaryModel,
               adapter: form.adapter,
               credentialRef: ref || undefined,
               ...(draftKey ? { apiKey: draftKey } : {}),
@@ -1127,8 +1316,16 @@ window.__ModuleLoader__.load({
                   h(
                     'div',
                     { className: 'mm-card-top' },
-                    h('strong', null, form.mode === 'add' ? t('form.addTitle') : t('form.editTitle')),
-                    form.mode === 'add'
+                    h(
+                      'strong',
+                      null,
+                      form.mode === 'edit'
+                        ? t('form.editTitle')
+                        : form.lockedProvider
+                          ? `${t('form.addToProviderTitle')} (${providerLabelFromURL(form.baseURL)})`
+                          : t('form.addTitle'),
+                    ),
+                    form.mode === 'add' && !form.lockedProvider
                       ? h(
                           'select',
                           {
@@ -1139,7 +1336,23 @@ window.__ModuleLoader__.load({
                               const preset = PRESETS.find((pr) => pr.id === e.target.value)
                               if (!preset) return
                               setDraftTestResult(null)
-                              setForm((prev) => ({ ...prev, ...preset.values }))
+                              const pv = preset.values
+                              setForm((prev) => ({
+                                ...prev,
+                                adapter: pv.adapter,
+                                baseURL: pv.baseURL,
+                                credentialRef: pv.credentialRef,
+                                maxSeconds: pv.maxSeconds,
+                                maxBytes: pv.maxBytes,
+                                models: [
+                                  {
+                                    ...makeBlankModelRow(prev.models[0]?.isDefault ?? profiles.length === 0),
+                                    id: pv.id,
+                                    label: pv.label,
+                                    model: pv.model,
+                                  },
+                                ],
+                              }))
                             },
                           },
                           PRESETS.map((pr) =>
@@ -1148,33 +1361,10 @@ window.__ModuleLoader__.load({
                         )
                       : null,
                   ),
+                  h('div', { className: 'mm-section-label' }, t('form.providerSection')),
                   h(
                     'div',
                     { className: 'mm-grid' },
-                    h(
-                      'div',
-                      { className: 'mm-field' },
-                      h('label', { className: 'mm-label' }, t('form.id')),
-                      h('input', {
-                        className: 'mm-input mm-mono',
-                        value: form.id,
-                        disabled: form.mode === 'edit',
-                        placeholder: 'my-asr',
-                        onChange: (e) => setForm({ ...form, id: e.target.value }),
-                      }),
-                      h('span', { className: 'mm-hint' }, t('form.idHint')),
-                    ),
-                    h(
-                      'div',
-                      { className: 'mm-field' },
-                      h('label', { className: 'mm-label' }, t('form.label')),
-                      h('input', {
-                        className: 'mm-input',
-                        value: form.label,
-                        placeholder: 'My ASR Model',
-                        onChange: (e) => setForm({ ...form, label: e.target.value }),
-                      }),
-                    ),
                     h(
                       'div',
                       { className: 'mm-field' },
@@ -1182,6 +1372,7 @@ window.__ModuleLoader__.load({
                       h('input', {
                         className: 'mm-input mm-mono',
                         value: form.baseURL,
+                        disabled: form.lockedProvider,
                         placeholder: 'https://api.example.com/v1',
                         onChange: (e) => setForm({ ...form, baseURL: e.target.value }),
                       }),
@@ -1190,21 +1381,11 @@ window.__ModuleLoader__.load({
                     h(
                       'div',
                       { className: 'mm-field' },
-                      h('label', { className: 'mm-label' }, t('form.model')),
-                      h('input', {
-                        className: 'mm-input mm-mono',
-                        value: form.model,
-                        placeholder: 'vendor/model-name',
-                        onChange: (e) => setForm({ ...form, model: e.target.value }),
-                      }),
-                    ),
-                    h(
-                      'div',
-                      { className: 'mm-field' },
                       h('label', { className: 'mm-label' }, t('form.credentialRef')),
                       h('input', {
                         className: 'mm-input mm-mono',
                         value: form.credentialRef,
+                        disabled: form.lockedProvider,
                         placeholder: 'ASR_API_KEY',
                         onChange: (e) => setForm({ ...form, credentialRef: e.target.value }),
                       }),
@@ -1254,26 +1435,97 @@ window.__ModuleLoader__.load({
                   ),
                   h(
                     'div',
-                    { className: 'mm-checks' },
+                    { className: 'mm-card-top', style: { marginTop: 4 } },
+                    h('div', { className: 'mm-section-label' }, t('form.modelsSection')),
+                    form.mode === 'add'
+                      ? h(
+                          'button',
+                          { className: 'mm-btn mm-btn-sm', type: 'button', onClick: addFormModelRow },
+                          t('action.addModelRow'),
+                        )
+                      : null,
+                  ),
+                  form.models.map((row) =>
                     h(
-                      'label',
-                      { className: 'mm-check' },
-                      h('input', {
-                        type: 'checkbox',
-                        checked: form.enabled,
-                        onChange: (e) => setForm({ ...form, enabled: e.target.checked }),
-                      }),
-                      t('form.enabled'),
-                    ),
-                    h(
-                      'label',
-                      { className: 'mm-check' },
-                      h('input', {
-                        type: 'checkbox',
-                        checked: form.isDefault,
-                        onChange: (e) => setForm({ ...form, isDefault: e.target.checked }),
-                      }),
-                      t('form.isDefault'),
+                      'div',
+                      { key: row.key, className: 'mm-model-draft-card' },
+                      h(
+                        'div',
+                        { className: 'mm-model-draft-grid' },
+                        h(
+                          'div',
+                          { className: 'mm-field' },
+                          h('label', { className: 'mm-label' }, t('form.model')),
+                          h('input', {
+                            className: 'mm-input mm-mono',
+                            value: row.model,
+                            placeholder: 'vendor/model-name',
+                            onChange: (e) => updateFormModelRow(row.key, { model: e.target.value }),
+                          }),
+                        ),
+                        h(
+                          'div',
+                          { className: 'mm-field' },
+                          h('label', { className: 'mm-label' }, t('form.label')),
+                          h('input', {
+                            className: 'mm-input',
+                            value: row.label,
+                            placeholder: t('form.labelAutoHint'),
+                            onChange: (e) => updateFormModelRow(row.key, { label: e.target.value }),
+                          }),
+                        ),
+                        h(
+                          'div',
+                          { className: 'mm-field' },
+                          h('label', { className: 'mm-label' }, t('form.id')),
+                          h('input', {
+                            className: 'mm-input mm-mono',
+                            value: row.id,
+                            disabled: form.mode === 'edit',
+                            placeholder: t('form.idAutoHint'),
+                            onChange: (e) => updateFormModelRow(row.key, { id: e.target.value }),
+                          }),
+                        ),
+                      ),
+                      h(
+                        'div',
+                        { className: 'mm-card-top' },
+                        h(
+                          'div',
+                          { className: 'mm-checks' },
+                          h(
+                            'label',
+                            { className: 'mm-check' },
+                            h('input', {
+                              type: 'checkbox',
+                              checked: row.enabled,
+                              onChange: (e) => updateFormModelRow(row.key, { enabled: e.target.checked }),
+                            }),
+                            t('form.enabled'),
+                          ),
+                          h(
+                            'label',
+                            { className: 'mm-check' },
+                            h('input', {
+                              type: 'checkbox',
+                              checked: row.isDefault,
+                              onChange: (e) => updateFormModelRow(row.key, { isDefault: e.target.checked }),
+                            }),
+                            t('form.isDefault'),
+                          ),
+                        ),
+                        form.mode === 'add' && form.models.length > 1
+                          ? h(
+                              'button',
+                              {
+                                className: 'mm-btn mm-btn-sm mm-btn-danger',
+                                type: 'button',
+                                onClick: () => removeFormModelRow(row.key),
+                              },
+                              t('action.removeModelRow'),
+                            )
+                          : null,
+                      ),
                     ),
                   ),
                   formError ? h('div', { className: 'mm-banner mm-banner-err' }, formError) : null,
@@ -1331,7 +1583,7 @@ window.__ModuleLoader__.load({
                 )
               : null,
 
-            // Profile list
+            // Provider-grouped profile list
             profiles.length === 0 && !loading
               ? h(
                   'div',
@@ -1342,28 +1594,20 @@ window.__ModuleLoader__.load({
               : h(
                   'div',
                   { className: 'mm-list' },
-                  profiles.map((p) => {
-                    const ref = typeof p.credentialRef === 'string' ? p.credentialRef.trim() : ''
+                  groupProfilesByProvider(profiles).map((group) => {
+                    const ref = group.credentialRef
                     const cred = ref ? credMap[ref] : null
-                    const isDefault = p.id === defaultAsr
-                    const isEnabled = p.enabled !== false
                     return h(
                       'div',
-                      { key: p.id, className: 'mm-card' },
+                      { key: group.key, className: 'mm-card' },
                       h(
                         'div',
                         { className: 'mm-card-top' },
                         h(
                           'div',
                           { className: 'mm-card-title' },
-                          h('span', { className: 'mm-card-name' }, p.label || p.id),
-                          h('span', { className: 'mm-badge mm-mono' }, p.id),
-                          isDefault ? h('span', { className: 'mm-badge mm-badge-accent' }, t('badge.default')) : null,
-                          h(
-                            'span',
-                            { className: `mm-badge ${isEnabled ? 'mm-badge-ok' : ''}` },
-                            isEnabled ? t('badge.enabled') : t('badge.disabled'),
-                          ),
+                          h('span', { className: 'mm-card-name' }, group.title),
+                          h('span', { className: 'mm-badge' }, `${group.profiles.length} ${t('provider.modelCount')}`),
                           !ref
                             ? h('span', { className: 'mm-badge' }, t('badge.keyNone'))
                             : cred?.configured
@@ -1380,22 +1624,12 @@ window.__ModuleLoader__.load({
                           h(
                             'button',
                             {
-                              className: 'mm-btn mm-btn-sm',
+                              className: 'mm-btn mm-btn-sm mm-btn-primary',
                               type: 'button',
-                              disabled: testingKey !== null,
-                              onClick: () => void handleTestProfile(p.id, 'models'),
+                              disabled: !writable || !ns || saving,
+                              onClick: () => openAddToProviderForm(group),
                             },
-                            testingKey === `${p.id}:models` ? t('action.testing') : t('action.testModels'),
-                          ),
-                          h(
-                            'button',
-                            {
-                              className: 'mm-btn mm-btn-sm',
-                              type: 'button',
-                              disabled: testingKey !== null,
-                              onClick: () => void handleTestProfile(p.id, 'transcribe'),
-                            },
-                            testingKey === `${p.id}:transcribe` ? t('action.testing') : t('action.testAudio'),
+                            `+ ${t('action.addToProvider')}`,
                           ),
                           ref
                             ? h(
@@ -1413,82 +1647,138 @@ window.__ModuleLoader__.load({
                                 cred?.configured ? t('action.replaceKey') : t('action.manageKey'),
                               )
                             : null,
-                          !isDefault
-                            ? h(
-                                'button',
-                                {
-                                  className: 'mm-btn mm-btn-sm',
-                                  type: 'button',
-                                  disabled: !writable || saving,
-                                  onClick: () => void handleSetDefault(p),
-                                },
-                                t('action.setDefault'),
-                              )
-                            : null,
-                          h(
-                            'button',
-                            {
-                              className: 'mm-btn mm-btn-sm',
-                              type: 'button',
-                              disabled: !writable || saving,
-                              onClick: () => void handleToggleEnabled(p),
-                            },
-                            isEnabled ? t('action.disable') : t('action.enable'),
-                          ),
-                          h(
-                            'button',
-                            {
-                              className: 'mm-btn mm-btn-sm',
-                              type: 'button',
-                              disabled: !writable || saving,
-                              onClick: () => openEditForm(p),
-                            },
-                            t('action.edit'),
-                          ),
-                          deleteConfirmId === p.id
-                            ? h(
-                                'button',
-                                {
-                                  className: 'mm-btn mm-btn-sm mm-btn-danger',
-                                  type: 'button',
-                                  disabled: !writable || saving,
-                                  onClick: () => void handleDelete(p),
-                                },
-                                t('action.confirmDelete'),
-                              )
-                            : h(
-                                'button',
-                                {
-                                  className: 'mm-btn mm-btn-sm mm-btn-danger',
-                                  type: 'button',
-                                  disabled: !writable || saving,
-                                  onClick: () => setDeleteConfirmId(p.id),
-                                },
-                                t('action.delete'),
-                              ),
                         ),
                       ),
                       h(
                         'div',
                         { className: 'mm-meta' },
-                        h('div', null, 'Model: ', h('span', { className: 'mm-mono' }, p.model)),
-                        h('div', null, 'Endpoint: ', h('span', { className: 'mm-mono' }, p.baseURL)),
+                        h('div', null, 'Endpoint: ', h('span', { className: 'mm-mono' }, group.baseURL)),
                         ref ? h('div', null, 'Credential Ref: ', h('span', { className: 'mm-mono' }, ref)) : null,
-                        p.limits?.maxSeconds || p.limits?.maxBytes
-                          ? h(
-                              'div',
-                              null,
-                              'Limits: ',
-                              [
-                                p.limits.maxSeconds ? `${p.limits.maxSeconds}s` : null,
-                                p.limits.maxBytes ? `${Math.round(p.limits.maxBytes / 1048576)} MiB` : null,
-                              ]
-                                .filter(Boolean)
-                                .join(' · '),
-                            )
-                          : null,
                       ),
-                      renderTestBox(testResults[p.id]),
+                      h(
+                        'div',
+                        { className: 'mm-model-list' },
+                        group.profiles.map((p) => {
+                          const isDefault = p.id === defaultAsr
+                          const isEnabled = p.enabled !== false
+                          return h(
+                            'div',
+                            { key: p.id, className: 'mm-model-row' },
+                            h(
+                              'div',
+                              { className: 'mm-card-top' },
+                              h(
+                                'div',
+                                { className: 'mm-card-title' },
+                                h('strong', null, p.label || p.id),
+                                h('span', { className: 'mm-badge mm-mono' }, p.id),
+                                isDefault ? h('span', { className: 'mm-badge mm-badge-accent' }, t('badge.default')) : null,
+                                h(
+                                  'span',
+                                  { className: `mm-badge ${isEnabled ? 'mm-badge-ok' : ''}` },
+                                  isEnabled ? t('badge.enabled') : t('badge.disabled'),
+                                ),
+                              ),
+                              h(
+                                'div',
+                                { className: 'mm-actions' },
+                                h(
+                                  'button',
+                                  {
+                                    className: 'mm-btn mm-btn-sm',
+                                    type: 'button',
+                                    disabled: testingKey !== null,
+                                    onClick: () => void handleTestProfile(p.id, 'models'),
+                                  },
+                                  testingKey === `${p.id}:models` ? t('action.testing') : t('action.testModels'),
+                                ),
+                                h(
+                                  'button',
+                                  {
+                                    className: 'mm-btn mm-btn-sm',
+                                    type: 'button',
+                                    disabled: testingKey !== null,
+                                    onClick: () => void handleTestProfile(p.id, 'transcribe'),
+                                  },
+                                  testingKey === `${p.id}:transcribe` ? t('action.testing') : t('action.testAudio'),
+                                ),
+                                !isDefault
+                                  ? h(
+                                      'button',
+                                      {
+                                        className: 'mm-btn mm-btn-sm',
+                                        type: 'button',
+                                        disabled: !writable || saving,
+                                        onClick: () => void handleSetDefault(p),
+                                      },
+                                      t('action.setDefault'),
+                                    )
+                                  : null,
+                                h(
+                                  'button',
+                                  {
+                                    className: 'mm-btn mm-btn-sm',
+                                    type: 'button',
+                                    disabled: !writable || saving,
+                                    onClick: () => void handleToggleEnabled(p),
+                                  },
+                                  isEnabled ? t('action.disable') : t('action.enable'),
+                                ),
+                                h(
+                                  'button',
+                                  {
+                                    className: 'mm-btn mm-btn-sm',
+                                    type: 'button',
+                                    disabled: !writable || saving,
+                                    onClick: () => openEditForm(p),
+                                  },
+                                  t('action.edit'),
+                                ),
+                                deleteConfirmId === p.id
+                                  ? h(
+                                      'button',
+                                      {
+                                        className: 'mm-btn mm-btn-sm mm-btn-danger',
+                                        type: 'button',
+                                        disabled: !writable || saving,
+                                        onClick: () => void handleDelete(p),
+                                      },
+                                      t('action.confirmDelete'),
+                                    )
+                                  : h(
+                                      'button',
+                                      {
+                                        className: 'mm-btn mm-btn-sm mm-btn-danger',
+                                        type: 'button',
+                                        disabled: !writable || saving,
+                                        onClick: () => setDeleteConfirmId(p.id),
+                                      },
+                                      t('action.delete'),
+                                    ),
+                              ),
+                            ),
+                            h(
+                              'div',
+                              { className: 'mm-meta' },
+                              h('div', null, 'Model: ', h('span', { className: 'mm-mono' }, p.model)),
+                              p.limits?.maxSeconds || p.limits?.maxBytes
+                                ? h(
+                                    'div',
+                                    null,
+                                    'Limits: ',
+                                    [
+                                      p.limits.maxSeconds ? `${p.limits.maxSeconds}s` : null,
+                                      p.limits.maxBytes ? `${Math.round(p.limits.maxBytes / 1048576)} MiB` : null,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' · '),
+                                  )
+                                : null,
+                            ),
+                            renderTestBox(testResults[p.id]),
+                          )
+                        }),
+                      ),
                     )
                   }),
                 ),

@@ -16,6 +16,7 @@ export const MEDIA_ERROR_CODES = Object.freeze([
 export const MEDIA_ERROR_CATEGORIES = Object.freeze([
   'config',
   'auth',
+  'billing',
   'rate_limit',
   'transient',
   'payload_too_large',

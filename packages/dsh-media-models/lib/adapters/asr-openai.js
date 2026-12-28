@@ -173,6 +173,17 @@ export function classifyHttpError(response, rawBody, secret, contextLabel) {
       message: `${contextLabel} authentication failed (HTTP ${status})${suffix}`,
     })
   }
+  if (status === 402) {
+    return new MediaModelsError({
+      code: 'media/request-failed',
+      category: 'billing',
+      retryable: false,
+      httpStatus: status,
+      requestId,
+      secretToRedact: secret,
+      message: `${contextLabel} insufficient balance / billing required (HTTP 402)${suffix}`,
+    })
+  }
   if (status === 413) {
     return new MediaModelsError({
       code: 'media/request-failed',
