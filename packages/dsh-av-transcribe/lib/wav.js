@@ -1,0 +1,340 @@
+/**
+ * Pure PCM16 WAV parser, duration calculation, silence-aware chunk planner,
+ * dynamic resplit planner, and WAV slicer.
+ * Strictly zero `ffprobe` dependency — reads header & raw PCM samples directly.
+ */
+import { open, writeFile, mkdir } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
+/**
+ * Parse a standard WAV file header and locate the `data` chunk.
+ * @param {string} wavPath
+ * @returns {Promise<{
+ *   audioFormat: number,
+ *   channels: number,
+ *   sampleRate: number,
+ *   bitsPerSample: number,
+ *   byteRate: number,
+ *   blockAlign: number,
+ *   dataOffset: number,
+ *   dataSize: number,
+ *   durationSeconds: number,
+ * }>}
+ */
+export async function parseWavHeader(wavPath) {
+  const fh = await open(wavPath, 'r')
+  try {
+    const info = await fh.stat()
+    const head = Buffer.alloc(Math.min(12, info.size))
+    await fh.read(head, 0, head.length, 0)
+    if (head.length < 12 || head.toString('ascii', 0, 4) !== 'RIFF' || head.toString('ascii', 8, 12) !== 'WAVE') {
+      throw new Error(`Invalid WAV file header: ${wavPath}`)
+    }
+
+    let offset = 12
+    let fmt = null
+    let dataOffset = -1
+    let dataSize = 0
+    const chunkHdr = Buffer.alloc(8)
+
+    while (offset + 8 <= info.size) {
+      await fh.read(chunkHdr, 0, 8, offset)
+      const id = chunkHdr.toString('ascii', 0, 4)
+      const size = chunkHdr.readUInt32LE(4)
+      const payloadStart = offset + 8
+
+      if (id === 'fmt ' && size >= 16) {
+        const fmtBuf = Buffer.alloc(16)
+        await fh.read(fmtBuf, 0, 16, payloadStart)
+        fmt = {
+          audioFormat: fmtBuf.readUInt16LE(0),
+          channels: fmtBuf.readUInt16LE(2),
+          sampleRate: fmtBuf.readUInt32LE(4),
+          byteRate: fmtBuf.readUInt32LE(8),
+          blockAlign: fmtBuf.readUInt16LE(12),
+          bitsPerSample: fmtBuf.readUInt16LE(14),
+        }
+      } else if (id === 'data') {
+        dataOffset = payloadStart
+        dataSize = Math.min(size, Math.max(0, info.size - payloadStart))
+        // Handle streaming WAV where size may be 0xFFFFFFFF
+        if (size === 0 || size === 0xffffffff) {
+          dataSize = Math.max(0, info.size - payloadStart)
+        }
+        break
+      }
+
+      offset = payloadStart + size + (size % 2)
+    }
+
+    if (!fmt || dataOffset < 0) {
+      throw new Error(`WAV missing fmt or data chunk: ${wavPath}`)
+    }
+    if (fmt.audioFormat !== 1 || fmt.bitsPerSample !== 16 || fmt.byteRate <= 0) {
+      throw new Error(`Unsupported WAV format (expected PCM16): format=${fmt.audioFormat} bits=${fmt.bitsPerSample}`)
+    }
+
+    return {
+      ...fmt,
+      dataOffset,
+      dataSize,
+      durationSeconds: dataSize / fmt.byteRate,
+    }
+  } finally {
+    await fh.close()
+  }
+}
+
+/**
+ * Compute RMS energy inside `[startSec, endSec]` sampled in fixed windows,
+ * returning the quietest window center. Prefers windows below `silenceThreshold`.
+ */
+async function findQuietCutPoint(wavPath, header, searchStartSec, searchEndSec, opts = {}) {
+  const windowSec = opts.windowSec ?? 0.5
+  const silenceThreshold = opts.silenceThreshold ?? 0.012 // ~ -38 dBFS for PCM16 normalized to [-1, 1]
+  const clampedStart = Math.max(0, searchStartSec)
+  const clampedEnd = Math.min(header.durationSeconds, searchEndSec)
+  if (clampedEnd <= clampedStart) {
+    return { timeSec: clampedEnd, reason: 'end' }
+  }
+
+  const windowBytes = Math.max(
+    header.blockAlign,
+    Math.floor((windowSec * header.byteRate) / header.blockAlign) * header.blockAlign,
+  )
+  const stepBytes = windowBytes
+  const startByte = Math.floor((clampedStart * header.byteRate) / header.blockAlign) * header.blockAlign
+  const endByte = Math.min(
+    header.dataSize,
+    Math.floor((clampedEnd * header.byteRate) / header.blockAlign) * header.blockAlign,
+  )
+
+  const fh = await open(wavPath, 'r')
+  try {
+    const buf = Buffer.alloc(windowBytes)
+    let bestRms = Infinity
+    let bestByte = endByte
+
+    for (let pos = startByte; pos + header.blockAlign <= endByte; pos += stepBytes) {
+      const toRead = Math.min(windowBytes, endByte - pos)
+      const { bytesRead } = await fh.read(buf, 0, toRead, header.dataOffset + pos)
+      const sampleCount = Math.floor(bytesRead / 2)
+      if (sampleCount === 0) continue
+      let sumSq = 0
+      for (let i = 0; i < sampleCount; i += 1) {
+        const s = buf.readInt16LE(i * 2) / 32768
+        sumSq += s * s
+      }
+      const rms = Math.sqrt(sumSq / sampleCount)
+      if (rms < bestRms) {
+        bestRms = rms
+        bestByte = pos + Math.floor(bytesRead / 2 / header.blockAlign) * header.blockAlign
+      }
+    }
+
+    const timeSec = Number((bestByte / header.byteRate).toFixed(3))
+    const isSilence = bestRms <= silenceThreshold
+    return {
+      timeSec,
+      rms: Number((Number.isFinite(bestRms) ? bestRms : 0).toFixed(6)),
+      reason: isSilence ? 'silence' : 'min_energy',
+    }
+  } finally {
+    await fh.close()
+  }
+}
+
+/**
+ * Format chunk IDs like "0001", "0002", ...
+ */
+export function formatChunkId(index1Based) {
+  return String(index1Based).padStart(4, '0')
+}
+
+/**
+ * Plan silence-aware overlapping chunks over a PCM16 WAV master.
+ * @param {string} wavPath
+ * @param {{
+ *   targetChunkSeconds?: number,
+ *   overlapSeconds?: number,
+ *   searchWindowSeconds?: number,
+ *   silenceThreshold?: number,
+ *   startSec?: number,
+ *   endSec?: number,
+ *   parentChunkId?: string,
+ * }} [opts]
+ */
+export async function planChunksFromWav(wavPath, opts = {}) {
+  const header = await parseWavHeader(wavPath)
+  const target = Math.max(1, Number(opts.targetChunkSeconds ?? 480))
+  const overlap = Math.max(0, Math.min(Number(opts.overlapSeconds ?? 10), target * 0.4))
+  const searchWindow = Math.min(Number(opts.searchWindowSeconds ?? 30), target * 0.25)
+  const totalStart = Math.max(0, Number(opts.startSec ?? 0))
+  const totalEnd = Math.min(header.durationSeconds, Number(opts.endSec ?? header.durationSeconds))
+
+  const chunks = []
+  let cursor = totalStart
+  let idx = 1
+
+  while (cursor < totalEnd - 0.001) {
+    const idealEnd = cursor + target
+    let endSec
+    let boundaryReason = 'end'
+    let boundaryRms
+
+    if (idealEnd >= totalEnd - 0.5) {
+      endSec = totalEnd
+      boundaryReason = 'end'
+    } else {
+      const cut = await findQuietCutPoint(
+        wavPath,
+        header,
+        Math.max(cursor + target * 0.5, idealEnd - searchWindow),
+        Math.min(totalEnd, idealEnd + searchWindow * 0.5),
+        { silenceThreshold: opts.silenceThreshold },
+      )
+      endSec = cut.timeSec
+      boundaryReason = cut.reason
+      boundaryRms = cut.rms
+      if (endSec <= cursor + 0.5) {
+        endSec = Math.min(totalEnd, idealEnd)
+        boundaryReason = 'forced'
+      }
+    }
+
+    const startRounded = Number(cursor.toFixed(3))
+    const endRounded = Number(endSec.toFixed(3))
+    const id = opts.parentChunkId ? `${opts.parentChunkId}.${idx}` : formatChunkId(idx)
+
+    chunks.push({
+      id,
+      ...(opts.parentChunkId ? { parentChunkId: opts.parentChunkId } : {}),
+      startSec: startRounded,
+      endSec: endRounded,
+      durationSec: Number((endRounded - startRounded).toFixed(3)),
+      boundaryReason,
+      ...(boundaryRms !== undefined ? { boundaryRms } : {}),
+      pcmBytes: Math.round((endRounded - startRounded) * header.byteRate),
+    })
+
+    if (endSec >= totalEnd - 0.001) break
+    cursor = Math.max(cursor + 0.5, endSec - overlap)
+    idx += 1
+  }
+
+  return { header, chunks }
+}
+
+/**
+ * Split an existing chunk into smaller child chunks (e.g. 0003 -> 0003.1, 0003.2)
+ * when a profile reports payload_too_large or has a tighter maxSeconds limit.
+ */
+export async function planResplitChunk(wavPath, parentChunk, opts = {}) {
+  const target = Math.max(5, Number(opts.targetChunkSeconds ?? Math.floor(parentChunk.durationSec / 2)))
+  const overlap = Math.max(0, Math.min(Number(opts.overlapSeconds ?? 5), target * 0.25))
+  const { chunks } = await planChunksFromWav(wavPath, {
+    targetChunkSeconds: target,
+    overlapSeconds: overlap,
+    searchWindowSeconds: Math.min(10, target * 0.2),
+    startSec: parentChunk.startSec,
+    endSec: parentChunk.endSec,
+    parentChunkId: parentChunk.id,
+  })
+  if (chunks.length <= 1) {
+    // Force a clean midpoint split if silence search collapsed it to one chunk
+    const mid = parentChunk.startSec + parentChunk.durationSec / 2
+    const ov = Math.min(overlap / 2, parentChunk.durationSec * 0.1)
+    return [
+      {
+        id: `${parentChunk.id}.1`,
+        parentChunkId: parentChunk.id,
+        startSec: Number(parentChunk.startSec.toFixed(3)),
+        endSec: Number(Math.min(parentChunk.endSec, mid + ov).toFixed(3)),
+        durationSec: Number((Math.min(parentChunk.endSec, mid + ov) - parentChunk.startSec).toFixed(3)),
+        boundaryReason: 'resplit_midpoint',
+      },
+      {
+        id: `${parentChunk.id}.2`,
+        parentChunkId: parentChunk.id,
+        startSec: Number(Math.max(parentChunk.startSec, mid - ov).toFixed(3)),
+        endSec: Number(parentChunk.endSec.toFixed(3)),
+        durationSec: Number((parentChunk.endSec - Math.max(parentChunk.startSec, mid - ov)).toFixed(3)),
+        boundaryReason: 'resplit_midpoint',
+      },
+    ]
+  }
+  return chunks
+}
+
+/**
+ * Slice a `[startSec, endSec]` range from a PCM16 WAV master into a standalone WAV file.
+ */
+export async function sliceWavChunk(srcWavPath, outWavPath, startSec, endSec) {
+  const header = await parseWavHeader(srcWavPath)
+  const startByte = Math.max(
+    0,
+    Math.floor((startSec * header.byteRate) / header.blockAlign) * header.blockAlign,
+  )
+  const endByte = Math.min(
+    header.dataSize,
+    Math.ceil((endSec * header.byteRate) / header.blockAlign) * header.blockAlign,
+  )
+  const dataBytes = Math.max(0, endByte - startByte)
+
+  const wavHeader = Buffer.alloc(44)
+  wavHeader.write('RIFF', 0, 'ascii')
+  wavHeader.writeUInt32LE(36 + dataBytes, 4)
+  wavHeader.write('WAVE', 8, 'ascii')
+  wavHeader.write('fmt ', 12, 'ascii')
+  wavHeader.writeUInt32LE(16, 16)
+  wavHeader.writeUInt16LE(1, 20)
+  wavHeader.writeUInt16LE(header.channels, 22)
+  wavHeader.writeUInt32LE(header.sampleRate, 24)
+  wavHeader.writeUInt32LE(header.byteRate, 28)
+  wavHeader.writeUInt16LE(header.blockAlign, 32)
+  wavHeader.writeUInt16LE(header.bitsPerSample, 34)
+  wavHeader.write('data', 36, 'ascii')
+  wavHeader.writeUInt32LE(dataBytes, 40)
+
+  const fh = await open(srcWavPath, 'r')
+  try {
+    const pcm = Buffer.alloc(dataBytes)
+    if (dataBytes > 0) {
+      await fh.read(pcm, 0, dataBytes, header.dataOffset + startByte)
+    }
+    await mkdir(dirname(outWavPath), { recursive: true })
+    await writeFile(outWavPath, Buffer.concat([wavHeader, pcm]))
+  } finally {
+    await fh.close()
+  }
+  return { sizeBytes: 44 + dataBytes, durationSec: dataBytes / header.byteRate }
+}
+
+/**
+ * Create a tiny valid PCM16 mono WAV file (useful for unit tests and diagnostics).
+ */
+export function buildPcm16WavBuffer({ durationSec = 1, sampleRate = 16000, fillFn } = {}) {
+  const numSamples = Math.max(1, Math.round(sampleRate * durationSec))
+  const dataBytes = numSamples * 2
+  const buf = Buffer.alloc(44 + dataBytes)
+  buf.write('RIFF', 0, 'ascii')
+  buf.writeUInt32LE(36 + dataBytes, 4)
+  buf.write('WAVE', 8, 'ascii')
+  buf.write('fmt ', 12, 'ascii')
+  buf.writeUInt32LE(16, 16)
+  buf.writeUInt16LE(1, 20)
+  buf.writeUInt16LE(1, 22)
+  buf.writeUInt32LE(sampleRate, 24)
+  buf.writeUInt32LE(sampleRate * 2, 28)
+  buf.writeUInt16LE(2, 32)
+  buf.writeUInt16LE(16, 34)
+  buf.write('data', 36, 'ascii')
+  buf.writeUInt32LE(dataBytes, 40)
+  if (typeof fillFn === 'function') {
+    for (let i = 0; i < numSamples; i += 1) {
+      const sample = Math.max(-1, Math.min(1, fillFn(i / sampleRate, i)))
+      buf.writeInt16LE(Math.round(sample * 32767), 44 + i * 2)
+    }
+  }
+  return buf
+}

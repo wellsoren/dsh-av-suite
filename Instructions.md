@@ -1,0 +1,120 @@
+# dsh-av-suite 实现与运维说明（Instructions）
+
+面向开发者与运维人员的机制、配置表、契约、边界与验证说明。使用者指南见 [README.md](README.md)。
+
+## 1. 包结构
+
+```text
+dsh-av-suite/
+  package.json                    # Suite bundle manifest (dsh.bundle)
+  cordis.patch.yml                # 插入 media-models 与 av-transcribe 两条裸包名行
+  packages/
+    dsh-media-models/             # Host + Client 能力层（可独立安装）
+      index.js                    # 注册 ctx.mediaModels、工具、settings auto:false、test-connection 路由
+      client.js                   # lazy-CJS Web Client（左侧栏“媒体模型”入口 + 主区配置页）
+      lib/
+        errors.js                 # MediaModelsError、脱敏、Retry-After 解析
+        config.js                 # 纯校验与快照（零外部依赖）
+        schema.js                 # schemastery 配置 schema
+        credentials.js            # ctx.credentials 安全封装
+        adapters/asr-openai.js    # OpenAI 兼容 /audio/transcriptions + /models & 0.5s 静音 WAV 探针
+        service.js                # createMediaModelsCore（纯逻辑）
+        tools.js                  # media_model_list / media_asr_transcribe
+        routes.js                 # POST /api/dsh-media-models/test-connection
+    dsh-av-transcribe/            # Host-only 编排层
+      index.js                    # inject: tools, commands, jobs, llm, mediaModels
+      lib/
+        config.js                 # 静态校验与快照（零外部依赖）
+        schema.js                 # schemastery 配置 schema
+        time.js                   # IANA 时区 ISO 时间戳与 YYYYMMDD-HHMMSS-<4hex> 任务 ID
+        fs-utils.js               # 原子写、磁盘检测、双层独占锁与 stale lock 回收
+        wav.js                    # 纯 PCM16 WAV 解析、静音切块、动态重切（零 ffprobe）
+        ffmpeg.js                 # ffmpeg 编码器检测、抽音与压缩块编码
+        merge.js                  # 清洗、字/词锚点去重合并、确定性 compare-diff.md
+        text-guard.js             # 校对风险守卫、规整严格等价守卫、diff 生成
+        llm-runner.js             # ctx.llm.stream（无 tools）与任务级粘性模型回退
+        state.js                  # 任务目录布局与 task.json 状态汇总
+        orchestrator.js           # 完整流水线、确认门禁、异步规整与续跑
+        tools.js                  # av_transcribe / av_status
+        commands.js               # /av-confirm
+```
+
+## 2. `ctx.mediaModels` 服务契约（`apiVersion: 1`）
+
+- `list(kind?)`：返回 `MediaModelProfileView[]`（不含密钥，可含非密钥引用名 `credentialRef` 与 `credentialConfigured`）。
+- `get(profileId)`：返回单个视图或 `undefined`。
+- `transcribe({ profileId, audioPath, language?, prompt?, signal?, timeoutMs? })`：`profileId` 必传；单次请求，不自动重试、不切换模型。
+- `testConnection({ profileId? | baseURL, model, adapter, credentialRef, mode?: 'models' | 'transcribe' })`：仅内部与认证路由使用；不接受也不返回明文密钥。
+
+### `MediaModelsError` 映射
+
+| 场景 | `code` | `category` | `retryable` |
+| --- | --- | --- | --- |
+| profile 不存在 / 无默认 / 未知 adapter | `media/profile-not-found` | `config` | `false` |
+| profile 已停用 | `media/profile-disabled` | `config` | `false` |
+| 声明 `credentialRef` 但未解析到值 | `media/credential-missing` | `config` | `false` |
+| `kind` 未实现 | `media/unsupported-kind` | `config` | `false` |
+| 非绝对路径 / URL / 空文件 / 非普通文件 / 非 `http(s)` URL | `media/invalid-input` | `invalid_request` | `false` |
+| 超 `limits.maxBytes` / HTTP 413 / 超限文本 | `media/request-failed` | `payload_too_large` | `false` |
+| HTTP 401 / 403 | `media/request-failed` | `auth` | `false` |
+| HTTP 429（透传 `retryAfterMs`） | `media/request-failed` | `rate_limit` | `true` |
+| HTTP 5xx / 网络波动 | `media/request-failed` | `transient` | `true` |
+| 超时 | `media/request-failed` | `timeout` | `true` |
+| 主动取消 | `media/request-failed` | `aborted` | `false` |
+| 400 / 415 / 模型或格式不支持 | `media/request-failed` | `invalid_request` | `false` |
+| 空文本 / 非 JSON / 缺少 `text` | `media/response-invalid` | `invalid_response` | `false` |
+
+## 3. 配置项
+
+### `dsh-media-models`（条目标识 `media-models`）
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `profiles` | `[]` | ASR profile 数组：`id`/`kind`/`label`/`adapter`/`baseURL`/`model`/`credentialRef`/`enabled`/`limits` |
+| `defaults.asr` | `""` | 工具 `media_asr_transcribe` 省略 `profile` 时使用的默认 profile ID |
+
+- `baseURL` 仅允许 `http:` / `https:`，禁止嵌入用户名/密码与 `#fragment`；显式放行 `127.0.0.1`、`localhost` 与内网 HTTP 地址（可配合空 `credentialRef`）。
+- 客户端使用 `ctx.remote.settings.replace(ns, payload, expectedRevision)` 与 `ctx.remote.credentials.describe/set/unset`。
+
+### `dsh-av-transcribe`（条目标识 `av-transcribe`）
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `outputRoot` | `""` | 必须为绝对路径（运行前预检校验；例如用户自定义 `/path/to/av-transcribe-output`） |
+| `ffmpegPath` | `"ffmpeg"` | ffmpeg 命令或绝对路径 |
+| `ffmpegThreads` | `2` | 传给 `ffmpeg -threads` 的线程上限 |
+| `minFreeDiskBytes` | `2147483648` | 预检要求输出盘剩余字节数（默认 2 GiB） |
+| `timeZone` | `"Asia/Shanghai"` | 任务 ID 与 `createdAt` 使用的 IANA 时区 |
+| `asr.targetChunkSeconds` | `480` | 目标块长（秒） |
+| `asr.overlapSeconds` | `10` | 相邻块重叠窗口（秒） |
+| `asr.uploadFormat` | `"flac"` | 临时上传格式（`flac`/`mp3`/`opus`/`wav`），与本地 WAV 母带解耦 |
+| `asr.keepUploadChunks` | `false` | 完成后是否保留临时上传块 |
+| `asr.compareRequired` | `false` | 对照稿失败是否阻断主任务 |
+| `proofread.enabled` | `false` | 是否启用机器校对（需填 `provider` 与 `models[]`） |
+| `format.enabled` | `false` | 是否启用确认后异步规整（需填 `provider` 与 `models[]`） |
+| `maxConcurrentTasks` | `1` | v1 固定为 1 |
+
+## 4. 任务目录与锁机制
+
+- 全局运行锁：`<outputRoot>/.runner.lock`
+- 任务目录锁：`<outputRoot>/<taskId>/.task.lock`
+- 锁字段：`{ pid, token, taskId, jobId, startedAt, heartbeatAt }`；定时续租，若 PID 已退出或心跳超时，安全回收 stale lock 并记录 warning。
+- 后台任务：`ctx.jobs.start` **不传 `owner`**（unowned 模式），使长任务脱离原会话生命周期存活；终态以磁盘 `task.json` 与 `av_status` 为准。
+- 确认流程：`/av-confirm` 校验任务产物完整性（原视频消失仅写 warning）→ 写 `sourceKind: 'llm_draft' | 'rule_fallback_draft' | 'raw_asr'` → 备份到 `history/` → 原子替换 `transcript.txt` → 异步启动 `av_format` 后台任务并立即返回 `job_id`。
+
+## 5. 发布与独立分发提示
+
+- 当前 `dsh-av-suite/package.json` 使用 `file:./packages/...` 以便本地/仓库整体安装。若后续把三个包分别发布到 npm，请先发布 `dsh-media-models` 和 `dsh-av-transcribe`，再将 `dsh-av-suite` 的依赖改为对应 semver 版本范围。
+- `dsh-media-models/client.js` 采用 DSH `window.__ModuleLoader__.load` lazy-CJS 格式，无需构建步骤。
+
+## 6. 验证命令
+
+```bash
+# 运行全部单元与 mock 集成测试
+npm test
+
+# 语法检查所有入口与客户端脚本
+node --check packages/dsh-media-models/client.js
+node --check packages/dsh-media-models/index.js
+node --check packages/dsh-av-transcribe/index.js
+```

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Media Models",
+    "description": "Manage configurable ASR model profiles, write-only credential references, and connection tests; exposes ctx.mediaModels for tools and orchestrators."
+  }
+}

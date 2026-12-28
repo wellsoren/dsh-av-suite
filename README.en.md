@@ -1,0 +1,101 @@
+# dsh-av-suite
+
+A general-purpose DeepSeek Harness (DSH) suite bundle combining a **configurable media model capability layer** (`dsh-media-models`) and a **deterministic local audio/video transcription orchestrator** (`dsh-av-transcribe`).
+
+- Version: `0.1.0`
+- Verified environment: Linux (Node `v24.22.3`, DSH `0.3.0-rc.4`, `ffmpeg 9.1` static build; **unit and mock integration tests only — live ASR/LLM APIs and live browser checks have not been run yet**)
+
+## Overview
+
+Separates *which speech model you use* from *how long-running local transcription runs safely*: switch endpoints or models from the sidebar without touching orchestrator code.
+
+- **Before**: Hardcoded model IDs and endpoints, fragile long runs that lose progress on restart, and proofreading prompts that risk overwriting raw transcripts.
+- **After**: Manage ASR profiles and write-only keys in the **Media Models** sidebar panel, while the orchestrator runs ffmpeg extraction, silence-aware chunking, checkpoints, dual locks, proofreading guards, and human-gated confirmation.
+
+Key capabilities:
+
+1. **Configurable ASR profiles**: Works with any OpenAI-compatible `/audio/transcriptions` endpoint (including unauthenticated local/LAN servers) with zero hardcoded vendor model IDs.
+2. **Sidebar UI & write-only credentials**: Left-sidebar entry opening a main-area **Media Models** page for full CRUD, enable/disable, default selection, and write-only credential entry/replacement via DSH `remote.credentials`.
+3. **Built-in connection testing**: Free `GET /models` check plus an optional 0.5s silent-WAV `/audio/transcriptions` audio probe returning latency, HTTP status, and request ID.
+4. **Deterministic long-audio pipeline**: `ffmpeg` extraction (zero `ffprobe`), silence-aware chunking, overlap anchor deduplication, dynamic resplitting, dual exclusive locks with stale-lock recovery, and unowned background jobs.
+5. **Human finalization gate**: Tool-free `ctx.llm.stream` proofreading/formatting with content-preservation guards; only human `/av-confirm` backs up and replaces `transcript.txt`.
+
+## Use Cases
+
+1. Transcribe hour-long local recordings, interviews, podcasts, or videos with resumable disk checkpoints.
+2. Compare two ASR models side-by-side via deterministic `asr/compare-diff.md`.
+3. Connect self-hosted local or LAN Faster-Whisper / vLLM / FunASR OpenAI-compatible services without authentication.
+4. Keep a clean `dsh-media-models` foundation ready for future TTS, image, or video adapters.
+
+## Installation and Usage
+
+### Install
+
+```bash
+dsh plugin --profile web add /path/to/dsh-av-suite
+dsh --profile web --dump-config
+```
+
+Both `dsh-media-models` and `dsh-av-transcribe` also include their own `cordis.patch.yml` for standalone distribution.
+
+### Quick Start (fake example values)
+
+1. Open **Media Models** in the DSH Web left sidebar and add an ASR profile (e.g. `id: local-asr`, `baseURL: http://127.0.0.1:8000/v1`, `model: whisper-1`, leave `credentialRef` blank for unauthenticated endpoints).
+2. For authenticated endpoints, enter a POSIX `credentialRef` (e.g. `EXAMPLE_ASR_API_KEY`) and save your key via the write-only password field.
+3. Click **Test Connection** (free `GET /models`) or **Audio Probe** (0.5s silent WAV).
+4. Configure `outputRoot` (absolute path) and `asr.primaryProfile` in `av-transcribe`.
+5. Use:
+   - Agent tools: `media_model_list`, `media_asr_transcribe`, `av_transcribe`, `av_status`
+   - Human command: `/av-confirm <task-id> [draft|raw]`
+
+Run local unit tests (no API keys or network required):
+
+```bash
+npm test
+```
+
+### Uninstall
+
+```bash
+dsh plugin --profile web remove dsh-av-suite
+```
+
+## Requirements and Environment
+
+- **DSH**: `>=0.3.0-rc.4 <0.4.0` (macOS / Windows not yet verified).
+- **Node.js**: `>=22.19.0 || >=24.0.0`.
+- **External binary**: `ffmpeg` on `PATH` (or set via `ffmpegPath`) with encoder support for the chosen `uploadFormat` (`flac`, `libmp3lame`, `libopus`, or `pcm_s16le`). **`ffprobe` is never used.**
+- **Optional LLM service**: Required only when `proofread.enabled` or `format.enabled` is true; `until=asr` skips LLM preflight checks.
+- **Credentials**: Managed exclusively through DSH `ctx.credentials`. The plugin never reads credential files directly.
+
+## Boundaries and Limitations
+
+- **ASR only in v1**: Implements OpenAI-compatible `POST <baseURL>/audio/transcriptions`. TTS, image, and video are future extensions.
+- **Local absolute paths only**: Rejects URLs, directories, special files, and missing paths.
+- **No media probing or downloading**: No downloads, platform metadata, official subtitles, diarization, translation, or summarization.
+- **Single active task**: `maxConcurrentTasks` is fixed to `1` in v1.
+- **Not yet live-tested**: Real SiliconFlow/TokenDance endpoints, 1h+ real audio runs, and live browser UI verification remain pending until real media models are connected.
+
+See [Instructions.en.md](Instructions.en.md) for architecture details, configuration tables, error mapping, and verification checklists.
+
+## Performance and Security
+
+- Local test suite: `15/15` passing in `~0.83s` (including real local `ffmpeg` extraction and FLAC encoding).
+- Zero secrets stored in plugin config, logs, errors, or browser responses; the test route strictly whitelists request fields and ignores any injected raw key.
+- `POST /api/dsh-media-models/test-connection` is registered through `ctx.connection.fetch.register()`, automatically inheriting DSH Host/Origin trust checks and owner authentication (no loopback-only hacks; works behind `--trusted-host` proxies and Desktop).
+- `ctx.llm.stream` is always called without `tools` so untrusted transcript text cannot trigger tool execution.
+
+## Notes
+
+- Never paste real API keys into chat or commit them to git; use the write-only sidebar field or DSH credentials UI.
+- Because `dsh-av-transcribe` injects `mediaModels`, reloading `dsh-media-models` cancels in-flight jobs while preserving disk checkpoints for safe resumption.
+- **Test Connection** uses free `GET /models`; **Audio Probe** sends a 0.5s silent WAV to `/audio/transcriptions`, which may incur a tiny API charge on billed endpoints.
+- Already-confirmed tasks never overwrite `transcript.txt`, but `av_transcribe({ task_id })` can safely retry a `pending`/`failed`/`skipped` Markdown formatting stage.
+
+## Acknowledgements
+
+Built on DeepSeek Harness and the Cordis plugin architecture.
+
+## License
+
+[MIT](LICENSE)

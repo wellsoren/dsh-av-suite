@@ -1,0 +1,249 @@
+/**
+ * Text splitting, diff reporting, and content-preservation guards for
+ * machine proofreading and post-confirmation Markdown formatting.
+ */
+import { normalizeForMatch } from './merge.js'
+
+const NEGATION_TOKENS = ['不', '没', '无', '非', '未', '别', '莫', '勿', 'not', "n't", 'never', 'no']
+const NUMBER_RE = /\d+(?:[.,:/-]\d+)*%?/g
+
+/**
+ * Compute Levenshtein edit distance normalized to [0, 1] over strings up to reasonable size.
+ * Uses a two-row DP array for O(min(m, n)) memory. For very long strings, falls back to
+ * a chunked ratio estimate to keep CPU bounded.
+ */
+export function editChangeRatio(a, b) {
+  const s = String(a ?? '')
+  const t = String(b ?? '')
+  if (s === t) return 0
+  if (!s.length || !t.length) return 1
+
+  if (s.length * t.length > 4_000_000) {
+    // Chunked comparison for very large texts
+    const chunks = Math.ceil(Math.max(s.length, t.length) / 500)
+    let weightedDiff = 0
+    let totalLen = 0
+    for (let i = 0; i < chunks; i += 1) {
+      const sa = s.slice(i * 500, (i + 1) * 500)
+      const sb = t.slice(i * 500, (i + 1) * 500)
+      const w = Math.max(sa.length, sb.length)
+      if (w === 0) continue
+      weightedDiff += editChangeRatio(sa, sb) * w
+      totalLen += w
+    }
+    return totalLen > 0 ? weightedDiff / totalLen : 0
+  }
+
+  let prev = new Uint32Array(t.length + 1)
+  let curr = new Uint32Array(t.length + 1)
+  for (let j = 0; j <= t.length; j += 1) prev[j] = j
+  for (let i = 1; i <= s.length; i += 1) {
+    curr[0] = i
+    const si = s.charCodeAt(i - 1)
+    for (let j = 1; j <= t.length; j += 1) {
+      const cost = si === t.charCodeAt(j - 1) ? 0 : 1
+      curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
+    }
+    const tmp = prev
+    prev = curr
+    curr = tmp
+  }
+  return prev[t.length] / Math.max(s.length, t.length)
+}
+
+function extractNumbers(text) {
+  return (String(text ?? '').match(NUMBER_RE) ?? []).sort()
+}
+
+function countNegations(text) {
+  const lower = String(text ?? '').toLowerCase()
+  const counts = {}
+  for (const tok of NEGATION_TOKENS) {
+    let idx = 0
+    let n = 0
+    while ((idx = lower.indexOf(tok, idx)) !== -1) {
+      n += 1
+      idx += tok.length
+    }
+    if (n > 0) counts[tok] = n
+  }
+  return counts
+}
+
+/**
+ * Guard proofreading output against hallucination, truncation, or excessive rewrites.
+ * @param {string} source
+ * @param {string} candidate
+ * @param {{ maxChangeRatio?: number, minLenRatio?: number, maxLenRatio?: number }} [opts]
+ */
+export function guardProofreadOutput(source, candidate, opts = {}) {
+  const maxChangeRatio = opts.maxChangeRatio ?? 0.35
+  const minLenRatio = opts.minLenRatio ?? 0.65
+  const maxLenRatio = opts.maxLenRatio ?? 1.45
+
+  const src = String(source ?? '').trim()
+  const cand = String(candidate ?? '').trim()
+  const risks = []
+
+  if (!cand) {
+    return { ok: false, reason: 'empty_output', changeRatio: 1, lenRatio: 0, risks }
+  }
+
+  const normSrc = normalizeForMatch(src)
+  const normCand = normalizeForMatch(cand)
+  const lenRatio = normSrc.length > 0 ? normCand.length / normSrc.length : 1
+
+  if (lenRatio < minLenRatio) {
+    return {
+      ok: false,
+      reason: `possible_truncation (lenRatio=${lenRatio.toFixed(2)} < ${minLenRatio})`,
+      changeRatio: 1,
+      lenRatio,
+      risks,
+    }
+  }
+  if (lenRatio > maxLenRatio) {
+    return {
+      ok: false,
+      reason: `possible_expansion (lenRatio=${lenRatio.toFixed(2)} > ${maxLenRatio})`,
+      changeRatio: 1,
+      lenRatio,
+      risks,
+    }
+  }
+
+  const changeRatio = editChangeRatio(normSrc, normCand)
+  if (changeRatio > maxChangeRatio) {
+    return {
+      ok: false,
+      reason: `excessive_substantive_change (ratio=${changeRatio.toFixed(2)} > ${maxChangeRatio})`,
+      changeRatio,
+      lenRatio,
+      risks,
+    }
+  }
+
+  const srcNums = extractNumbers(src)
+  const candNums = extractNumbers(cand)
+  if (srcNums.join('|') !== candNums.join('|')) {
+    risks.push({
+      type: 'number_change',
+      before: srcNums.slice(0, 20),
+      after: candNums.slice(0, 20),
+    })
+  }
+
+  const srcNeg = countNegations(src)
+  const candNeg = countNegations(cand)
+  for (const tok of NEGATION_TOKENS) {
+    if ((srcNeg[tok] ?? 0) !== (candNeg[tok] ?? 0)) {
+      risks.push({
+        type: 'negation_change',
+        token: tok,
+        before: srcNeg[tok] ?? 0,
+        after: candNeg[tok] ?? 0,
+      })
+    }
+  }
+
+  return { ok: true, changeRatio, lenRatio, risks }
+}
+
+/**
+ * Strict content-preservation guard for post-confirmation Markdown formatting:
+ * After stripping punctuation and whitespace, text MUST match the confirmed transcript verbatim.
+ * @param {string} confirmedText
+ * @param {string} formattedMd
+ */
+export function guardFormatOutput(confirmedText, formattedMd) {
+  const normSrc = normalizeForMatch(confirmedText)
+  const normOut = normalizeForMatch(formattedMd)
+  if (!String(formattedMd ?? '').trim()) {
+    return { ok: false, reason: 'empty_output', srcLen: normSrc.length, outLen: normOut.length }
+  }
+  if (normSrc === normOut) {
+    return { ok: true, srcLen: normSrc.length, outLen: normOut.length }
+  }
+  // Locate first mismatch offset for clear diagnostics
+  let diffAt = 0
+  const minLen = Math.min(normSrc.length, normOut.length)
+  while (diffAt < minLen && normSrc[diffAt] === normOut[diffAt]) diffAt += 1
+  return {
+    ok: false,
+    reason: `substantive_text_mismatch at normalized index ${diffAt}`,
+    srcLen: normSrc.length,
+    outLen: normOut.length,
+    mismatchAt: diffAt,
+    expectedSnippet: normSrc.slice(Math.max(0, diffAt - 12), diffAt + 20),
+    actualSnippet: normOut.slice(Math.max(0, diffAt - 12), diffAt + 20),
+  }
+}
+
+/**
+ * Split long text into LLM-sized units preferring paragraph/sentence boundaries.
+ * @param {string} text
+ * @param {number} maxChars
+ * @returns {string[]}
+ */
+export function splitTextUnits(text, maxChars = 4000) {
+  const src = String(text ?? '').trim()
+  if (!src) return []
+  if (src.length <= maxChars) return [src]
+
+  const segments = src.split(/(?<=[。！？.!?\n])/)
+  const units = []
+  let buf = ''
+  for (const seg of segments) {
+    if (!seg) continue
+    if (buf.length + seg.length <= maxChars) {
+      buf += seg
+    } else {
+      if (buf.trim()) units.push(buf.trim())
+      if (seg.length <= maxChars) {
+        buf = seg
+      } else {
+        for (let i = 0; i < seg.length; i += maxChars) {
+          units.push(seg.slice(i, i + maxChars).trim())
+        }
+        buf = ''
+      }
+    }
+  }
+  if (buf.trim()) units.push(buf.trim())
+  return units.filter(Boolean)
+}
+
+/**
+ * Produce a readable Markdown diff between raw and draft transcripts.
+ */
+export function buildTextDiffMd(title, beforeText, afterText, extraLines = []) {
+  const a = String(beforeText ?? '').split(/\n/)
+  const b = String(afterText ?? '').split(/\n/)
+  const lines = [`# ${title}`, '', ...extraLines, '']
+  const normA = normalizeForMatch(beforeText)
+  const normB = normalizeForMatch(afterText)
+  lines.push(`- 规范化字符数: 原稿 ${normA.length} / 草稿 ${normB.length}`)
+  lines.push(`- 是否实质一致: ${normA === normB ? '是' : '否'}`)
+  lines.push('')
+  const max = Math.max(a.length, b.length)
+  let changed = 0
+  for (let i = 0; i < max; i += 1) {
+    const la = a[i] ?? ''
+    const lb = b[i] ?? ''
+    if (la !== lb) {
+      changed += 1
+      lines.push(`## 差异 #${changed}（行 ${i + 1}）`)
+      lines.push(`- 原: ${la || '（空）'}`)
+      lines.push(`- 新: ${lb || '（空）'}`)
+      lines.push('')
+      if (changed >= 200) {
+        lines.push('> 差异超过 200 行，后续已省略。')
+        break
+      }
+    }
+  }
+  if (changed === 0) {
+    lines.push('无文本差异。')
+  }
+  return `${lines.join('\n')}\n`
+}

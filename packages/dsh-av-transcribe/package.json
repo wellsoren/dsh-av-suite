@@ -1,0 +1,48 @@
+{
+  "name": "dsh-av-transcribe",
+  "version": "0.1.0",
+  "description": "Deterministic local audio/video transcription orchestrator for DeepSeek Harness: ffmpeg extraction, silence-aware chunking, overlap merge, checkpoints, dual locks, LLM proofreading/formatting, and /av-confirm.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "icon": "icon.svg",
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/schemastery": "*"
+  },
+  "engines": {
+    "dsh": ">=0.3.0-rc.4 <0.4.0",
+    "node": ">=22.19.0 || >=24.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "asr",
+    "transcription",
+    "ffmpeg",
+    "orchestrator"
+  ],
+  "license": "MIT"
+}

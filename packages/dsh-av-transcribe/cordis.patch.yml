@@ -1,0 +1,4 @@
+# Standalone patch for dsh-av-transcribe (requires dsh-media-models to provide ctx.mediaModels).
+- insert:
+    - id: av-transcribe
+      name: dsh-av-transcribe

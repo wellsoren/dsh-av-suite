@@ -1,0 +1,49 @@
+{
+  "name": "dsh-av-suite",
+  "version": "0.1.0",
+  "description": "Suite bundle for DeepSeek Harness combining dsh-media-models (configurable media model profiles, credentials, sidebar UI, connection test) and dsh-av-transcribe (deterministic local audio/video transcription orchestrator).",
+  "type": "module",
+  "files": [
+    "cordis.patch.yml",
+    "packages/dsh-media-models",
+    "packages/dsh-av-transcribe",
+    "icon.svg",
+    "README.md",
+    "README.en.md",
+    "Instructions.md",
+    "Instructions.en.md",
+    "LICENSE"
+  ],
+  "icon": "icon.svg",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dependencies": {
+    "dsh-media-models": "file:./packages/dsh-media-models",
+    "dsh-av-transcribe": "file:./packages/dsh-av-transcribe"
+  },
+  "engines": {
+    "dsh": ">=0.3.0-rc.4 <0.4.0",
+    "node": ">=22.19.0 || >=24.0.0"
+  },
+  "scripts": {
+    "test": "node --test packages/dsh-media-models/test/*.test.mjs packages/dsh-av-transcribe/test/*.test.mjs",
+    "test:media": "node --test packages/dsh-media-models/test/*.test.mjs",
+    "test:av": "node --test packages/dsh-av-transcribe/test/*.test.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "deepseek-harness",
+    "asr",
+    "transcription",
+    "ffmpeg",
+    "audio",
+    "video",
+    "media-models"
+  ],
+  "license": "MIT"
+}

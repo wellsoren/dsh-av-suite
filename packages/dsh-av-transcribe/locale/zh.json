@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "音视频转写编排",
+    "description": "基于 ctx.mediaModels 的本地音视频确定性转写流水线：抽音、静音切块、重叠合并、断点续跑、校对、规整与 /av-confirm 定稿。"
+  }
+}

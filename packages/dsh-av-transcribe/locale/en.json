@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "AV Transcribe",
+    "description": "Deterministic local audio/video transcription orchestrator over ctx.mediaModels: ffmpeg extraction, silence-aware chunking, overlap merge, checkpoints, proofreading, formatting, and /av-confirm."
+  }
+}

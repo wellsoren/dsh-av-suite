@@ -1,0 +1,9 @@
+# dsh-av-suite bundle patch.
+# Inserts the media model capability layer and the AV transcription orchestrator.
+# Keep `media-models` and `av-transcribe` as separate bare-package rows so DSH
+# attaches dsh-media-models' ./client half to its own row cleanly.
+- insert:
+    - id: media-models
+      name: dsh-media-models
+    - id: av-transcribe
+      name: dsh-av-transcribe

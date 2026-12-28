@@ -1,0 +1,4 @@
+# Standalone patch for dsh-media-models.
+- insert:
+    - id: media-models
+      name: dsh-media-models

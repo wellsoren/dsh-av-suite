@@ -1,0 +1,117 @@
+# dsh-av-suite Technical Instructions
+
+Developer and operator reference covering architecture, contracts, configuration tables, boundaries, and verification. See [README.en.md](README.en.md) for the user-facing guide.
+
+## 1. Package Layout
+
+```text
+dsh-av-suite/
+  package.json                    # Suite bundle manifest (dsh.bundle)
+  cordis.patch.yml                # Inserts bare-package rows: media-models & av-transcribe
+  packages/
+    dsh-media-models/             # Host + Client capability layer (standalone-capable)
+      index.js                    # Registers ctx.mediaModels, tools, settings auto:false, test route
+      client.js                   # Lazy-CJS Web Client (sidebar entry + main config page)
+      lib/
+        errors.js                 # MediaModelsError, redaction, Retry-After parsing
+        config.js                 # Pure validators & snapshots (zero external deps)
+        schema.js                 # schemastery Config schema
+        credentials.js            # Safe ctx.credentials wrapper
+        adapters/asr-openai.js    # OpenAI-compatible /audio/transcriptions + /models & silent WAV probe
+        service.js                # Pure createMediaModelsCore
+        tools.js                  # media_model_list / media_asr_transcribe
+        routes.js                 # POST /api/dsh-media-models/test-connection
+    dsh-av-transcribe/            # Host-only orchestrator
+      index.js                    # inject: tools, commands, jobs, llm, mediaModels
+      lib/
+        config.js                 # Pure static validators & snapshots (zero external deps)
+        schema.js                 # schemastery Config schema
+        time.js                   # Timezone-aware ISO timestamps & YYYYMMDD-HHMMSS-<4hex> IDs
+        fs-utils.js               # Atomic writes, disk checks, dual locks & stale-lock recovery
+        wav.js                    # Pure PCM16 WAV parser, silence chunker, resplitter (zero ffprobe)
+        ffmpeg.js                 # ffmpeg encoder checks, extraction, chunk encoding
+        merge.js                  # Tag/control cleaning, anchor overlap merge, compare-diff.md
+        text-guard.js             # Proofread risk guards, strict format equality guard, diff builder
+        llm-runner.js             # Tool-free ctx.llm.stream runner with task-level sticky model
+        state.js                  # Task directory layout & task.json summarization
+        orchestrator.js           # Full pipeline, confirmation gate, async format, resume
+        tools.js                  # av_transcribe / av_status
+        commands.js               # /av-confirm
+```
+
+## 2. `ctx.mediaModels` Service Contract (`apiVersion: 1`)
+
+- `list(kind?)`: Returns `MediaModelProfileView[]` (never includes secrets; includes optional `credentialRef` and `credentialConfigured`).
+- `get(profileId)`: Returns one profile view or `undefined`.
+- `transcribe({ profileId, audioPath, language?, prompt?, signal?, timeoutMs? })`: Requires explicit `profileId`; performs exactly one HTTP request with no retries or fallback.
+- `testConnection({ profileId? | baseURL, model, adapter, credentialRef, mode?: 'models' | 'transcribe' })`: Safe connectivity check; never accepts or returns raw secrets.
+
+### `MediaModelsError` Matrix
+
+| Condition | `code` | `category` | `retryable` |
+| --- | --- | --- | --- |
+| Unknown profile / no default / unknown adapter | `media/profile-not-found` | `config` | `false` |
+| Disabled profile | `media/profile-disabled` | `config` | `false` |
+| Declared `credentialRef` missing value | `media/credential-missing` | `config` | `false` |
+| Unimplemented `kind` | `media/unsupported-kind` | `config` | `false` |
+| Relative path / URL / empty / non-regular file / non-HTTP(S) URL | `media/invalid-input` | `invalid_request` | `false` |
+| Exceeds `limits.maxBytes` / HTTP 413 / oversized text | `media/request-failed` | `payload_too_large` | `false` |
+| HTTP 401 / 403 | `media/request-failed` | `auth` | `false` |
+| HTTP 429 (propagates `retryAfterMs`) | `media/request-failed` | `rate_limit` | `true` |
+| HTTP 5xx / transient network error | `media/request-failed` | `transient` | `true` |
+| Timeout | `media/request-failed` | `timeout` | `true` |
+| Caller abort | `media/request-failed` | `aborted` | `false` |
+| HTTP 400 / 415 / unsupported format or model | `media/request-failed` | `invalid_request` | `false` |
+| Empty transcript / malformed JSON / missing `text` | `media/response-invalid` | `invalid_response` | `false` |
+
+## 3. Configuration Reference
+
+### `dsh-media-models` (row id `media-models`)
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `profiles` | `[]` | Array of ASR profiles (`id`, `kind`, `label`, `adapter`, `baseURL`, `model`, `credentialRef`, `enabled`, `limits`) |
+| `defaults.asr` | `""` | Default ASR profile ID used when `media_asr_transcribe` omits `profile` |
+
+- `baseURL` accepts `http:` and `https:` only (disallows embedded userinfo and `#fragment`). Localhost/loopback/LAN HTTP endpoints are explicitly supported with an empty `credentialRef`.
+- The sidebar UI uses `ctx.remote.settings.replace(ns, payload, expectedRevision)` and `ctx.remote.credentials.describe/set/unset`.
+
+### `dsh-av-transcribe` (row id `av-transcribe`)
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `outputRoot` | `""` | Required absolute path checked during preflight |
+| `ffmpegPath` | `"ffmpeg"` | Executable name or absolute path to `ffmpeg` |
+| `ffmpegThreads` | `2` | Passed to `ffmpeg -threads` |
+| `minFreeDiskBytes` | `2147483648` | Minimum free disk space on the output filesystem (default 2 GiB) |
+| `timeZone` | `"Asia/Shanghai"` | IANA time zone for task IDs and `createdAt` |
+| `asr.targetChunkSeconds` | `480` | Target chunk duration in seconds |
+| `asr.overlapSeconds` | `10` | Overlap between adjacent chunks in seconds |
+| `asr.uploadFormat` | `"flac"` | Upload encoding (`flac`/`mp3`/`opus`/`wav`), decoupled from WAV master |
+| `asr.keepUploadChunks` | `false` | Whether to retain temporary upload chunks after completion |
+| `asr.compareRequired` | `false` | Whether compare-track failure fails the task |
+| `proofread.enabled` | `false` | Enable machine proofreading (`provider` + `models[]`) |
+| `format.enabled` | `false` | Enable post-confirmation formatting (`provider` + `models[]`) |
+| `maxConcurrentTasks` | `1` | Fixed to `1` in v1 |
+
+## 4. Locking, Jobs, and Confirmation
+
+- Global runner lock: `<outputRoot>/.runner.lock`
+- Task directory lock: `<outputRoot>/<taskId>/.task.lock`
+- Both record `{ pid, token, taskId, jobId, startedAt, heartbeatAt }` with heartbeat renewal and safe stale-lock recovery when the PID is dead or heartbeat expires.
+- Jobs are started via `ctx.jobs.start` **without `owner`** (unowned mode) so long tasks outlive the originating session; disk `task.json` and `av_status` are the source of truth.
+- `/av-confirm` verifies task artifact integrity (missing original source media only adds a warning), records `sourceKind: 'llm_draft' | 'rule_fallback_draft' | 'raw_asr'`, backs up `transcript.txt` into `history/`, atomically replaces `transcript.txt`, starts an async unowned `av_format` job, and returns immediately.
+
+## 5. Publishing Notes
+
+- `dsh-av-suite/package.json` uses `file:./packages/...` for self-contained local or git-based installation. When publishing the three packages separately to npm, publish `dsh-media-models` and `dsh-av-transcribe` first and replace those dependencies with semver ranges.
+- `dsh-media-models/client.js` ships directly in DSH's `window.__ModuleLoader__.load` lazy-CJS format with no build step required.
+
+## 6. Verification Commands
+
+```bash
+npm test
+node --check packages/dsh-media-models/client.js
+node --check packages/dsh-media-models/index.js
+node --check packages/dsh-av-transcribe/index.js
+```
