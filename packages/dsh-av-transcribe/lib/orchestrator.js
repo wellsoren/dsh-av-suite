@@ -12,8 +12,8 @@
  * - Standalone format retry for already-confirmed tasks
  */
 import { randomBytes } from 'node:crypto'
-import { copyFile, mkdir, readFile, rm, stat } from 'node:fs/promises'
-import { isAbsolute, join } from 'node:path'
+import { copyFile, lstat, mkdir, readFile, realpath, rm, stat } from 'node:fs/promises'
+import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { snapshotAvConfig, validateStaticConfig } from './config.js'
 import { checkFfmpegCapabilities, encodeUploadChunk, extractAudioToWav } from './ffmpeg.js'
 import {
@@ -27,8 +27,17 @@ import {
   readJsonIfExists,
 } from './fs-utils.js'
 import { createStickyLlmRunner } from './llm-runner.js'
-import { buildCompareDiffMd, cleanAsrText, mergeChunkTexts } from './merge.js'
-import { listRecentTasks, loadTask, saveTask, summarizeTask, taskPaths } from './state.js'
+import { buildCompareDiffMd, cleanAsrText, computeTokenDiff, mergeChunkTexts } from './merge.js'
+import {
+  isValidTaskId,
+  listHistoryEntries,
+  listRecentTasks,
+  loadTask,
+  resolveSafeTaskDir,
+  saveTask,
+  summarizeTask,
+  taskPaths,
+} from './state.js'
 import {
   buildTextDiffMd,
   guardFormatOutput,
@@ -108,6 +117,22 @@ export function createOrchestrator({
 }) {
   function readConfig() {
     return snapshotAvConfig(getConfig())
+  }
+
+  async function readTextIfExists(filePath) {
+    try {
+      const st = await stat(filePath)
+      if (!st.isFile()) return null
+      return await readFile(filePath, 'utf8')
+    } catch {
+      return null
+    }
+  }
+
+  function requireValidTaskId(taskId) {
+    if (!isValidTaskId(taskId)) {
+      throw makeError('AV_INVALID_TASK_ID', `Invalid task id "${taskId}"`)
+    }
   }
 
   /**
@@ -1102,6 +1127,7 @@ export function createOrchestrator({
 
     // Resume path
     if (taskId) {
+      requireValidTaskId(taskId)
       if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
         throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
       }
@@ -1247,6 +1273,7 @@ export function createOrchestrator({
         tasks: tasks.map(summarizeTask),
       }
     }
+    requireValidTaskId(taskId)
     const task = await loadTask(cfg.outputRoot, taskId)
     if (!task) {
       throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
@@ -1255,18 +1282,298 @@ export function createOrchestrator({
   }
 
   /**
-   * Human-only confirmation command logic (`/av-confirm <task-id> [draft|raw]`).
-   * Validates artifact integrity (missing source video only warns), backs up
-   * `transcript.txt` to `history/`, atomically replaces it, records `sourceKind`,
-   * and starts an async unowned `av_format` job immediately.
+   * Enriched task list for the human proofreading & confirmation workbench UI.
    */
-  async function confirmTask({ taskId, choice = 'draft', operator = 'user' }) {
+  async function listTasksDetail({ limit = 50 } = {}) {
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      return {
+        outputRootConfigured: false,
+        outputRoot: cfg.outputRoot || '',
+        count: 0,
+        tasks: [],
+      }
+    }
+    const tasks = await listRecentTasks(cfg.outputRoot, limit)
+    const items = await Promise.all(
+      tasks.map(async (task) => {
+        const paths = taskPaths(cfg.outputRoot, task.taskId)
+        const [hasAudio, hasCompare, hasDraft, hasHumanDraft, hasTranscriptMd, manifest] = await Promise.all([
+          fileExists(paths.audioWav),
+          fileExists(paths.asrCompareTxt),
+          fileExists(paths.proofreadDraftTxt),
+          fileExists(paths.proofreadHumanTxt),
+          fileExists(paths.transcriptMd),
+          readJsonIfExists(paths.manifestJson).catch(() => null),
+        ])
+        const confirmed = task.proofread?.status === 'confirmed'
+        const isActive = ['created', 'extracting', 'chunking', 'asr', 'merging', 'proofreading', 'formatting'].includes(
+          task.phase,
+        )
+        const needsReview = !confirmed && task.asr?.status === 'ok' && !isActive && task.phase !== 'failed' && task.phase !== 'cancelled'
+        return {
+          ...summarizeTask(task),
+          source_name: task.source ? basename(task.source) : task.taskId,
+          duration_seconds: typeof manifest?.durationSeconds === 'number' ? manifest.durationSeconds : null,
+          has_audio: hasAudio,
+          has_compare: hasCompare,
+          has_draft: hasDraft,
+          has_human_draft: hasHumanDraft,
+          has_transcript_md: hasTranscriptMd,
+          confirmed,
+          is_active: isActive,
+          needs_review: needsReview,
+        }
+      }),
+    )
+    return {
+      outputRootConfigured: true,
+      outputRoot: cfg.outputRoot,
+      count: items.length,
+      tasks: items,
+    }
+  }
+
+  /**
+   * Full task detail payload for the workbench UI (texts, diffs, reports, audio info, history).
+   */
+  async function getTaskDetail({ taskId }) {
+    requireValidTaskId(taskId)
     const cfg = readConfig()
     if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
       throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
     }
-    if (choice !== 'draft' && choice !== 'raw') {
-      throw makeError('AV_CONFIRM_INVALID', `Invalid selection "${choice}". Use "draft" or "raw".`)
+    const safeDir = resolveSafeTaskDir(cfg.outputRoot, taskId)
+    if (!safeDir) {
+      throw makeError('AV_INVALID_TASK_ID', `Invalid task id "${taskId}"`)
+    }
+    const task = await loadTask(cfg.outputRoot, taskId)
+    if (!task) {
+      throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+    }
+
+    const paths = taskPaths(cfg.outputRoot, taskId)
+    const [
+      primaryText,
+      compareText,
+      draftText,
+      humanText,
+      transcriptText,
+      transcriptMd,
+      formatFailedDraft,
+      manifest,
+      asrReport,
+      proofreadReport,
+      formatReport,
+      audioStat,
+      history,
+      sourceExists,
+    ] = await Promise.all([
+      readTextIfExists(paths.asrPrimaryTxt),
+      readTextIfExists(paths.asrCompareTxt),
+      readTextIfExists(paths.proofreadDraftTxt),
+      readTextIfExists(paths.proofreadHumanTxt),
+      readTextIfExists(paths.transcriptTxt),
+      readTextIfExists(paths.transcriptMd),
+      readTextIfExists(paths.formatFailedDraftMd),
+      readJsonIfExists(paths.manifestJson).catch(() => null),
+      readJsonIfExists(paths.asrReportJson).catch(() => null),
+      readJsonIfExists(paths.proofreadReportJson).catch(() => null),
+      readJsonIfExists(paths.formatReportJson).catch(() => null),
+      stat(paths.audioWav).catch(() => null),
+      listHistoryEntries(cfg.outputRoot, taskId),
+      task.source ? isRegularFile(task.source) : Promise.resolve(false),
+    ])
+
+    const diffs = {}
+    if (primaryText !== null && draftText !== null) {
+      diffs.proofread = computeTokenDiff(primaryText, draftText)
+    }
+    if (primaryText !== null && compareText !== null) {
+      diffs.compare = computeTokenDiff(primaryText, compareText)
+    }
+    if (humanText !== null && draftText !== null) {
+      diffs.humanVsDraft = computeTokenDiff(draftText, humanText)
+    } else if (humanText !== null && primaryText !== null) {
+      diffs.humanVsPrimary = computeTokenDiff(primaryText, humanText)
+    }
+
+    const confirmed = task.proofread?.status === 'confirmed'
+    const isActive = ['created', 'extracting', 'chunking', 'asr', 'merging', 'proofreading', 'formatting'].includes(
+      task.phase,
+    )
+    const needsReview = !confirmed && task.asr?.status === 'ok' && !isActive && task.phase !== 'failed' && task.phase !== 'cancelled'
+
+    return {
+      task: {
+        ...summarizeTask(task),
+        source_name: task.source ? basename(task.source) : task.taskId,
+        source_exists: sourceExists,
+        duration_seconds: typeof manifest?.durationSeconds === 'number' ? manifest.durationSeconds : null,
+        confirmed,
+        is_active: isActive,
+        needs_review: needsReview,
+      },
+      audio: audioStat?.isFile()
+        ? {
+            available: true,
+            sizeBytes: audioStat.size,
+            durationSeconds: typeof manifest?.durationSeconds === 'number' ? manifest.durationSeconds : null,
+            url: `/api/dsh-av-transcribe/audio?taskId=${encodeURIComponent(taskId)}`,
+          }
+        : { available: false, sizeBytes: 0, durationSeconds: null, url: null },
+      texts: {
+        primary: primaryText,
+        compare: compareText,
+        draft: draftText,
+        human: humanText,
+        transcript: transcriptText,
+        transcriptMd,
+        formatFailedDraft,
+      },
+      reports: {
+        asr: asrReport,
+        proofread: proofreadReport,
+        format: formatReport,
+      },
+      diffs,
+      history,
+    }
+  }
+
+  /**
+   * Validate and resolve the archived `audio.wav` path for safe HTTP Range streaming.
+   */
+  async function getAudioFileInfo({ taskId }) {
+    requireValidTaskId(taskId)
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    const safeDir = resolveSafeTaskDir(cfg.outputRoot, taskId)
+    if (!safeDir) {
+      throw makeError('AV_INVALID_TASK_ID', `Invalid task id "${taskId}"`)
+    }
+    const audioPath = join(safeDir, 'audio.wav')
+    let lst
+    try {
+      lst = await lstat(audioPath)
+    } catch {
+      throw makeError('AV_AUDIO_NOT_FOUND', `Audio file not found for task "${taskId}"`)
+    }
+    if (!lst.isFile() || lst.isSymbolicLink()) {
+      throw makeError('AV_AUDIO_INVALID', 'Audio file is not a regular file')
+    }
+    const [realDir, realAudio] = await Promise.all([realpath(safeDir), realpath(audioPath)])
+    const rel = relative(resolve(realDir), resolve(realAudio))
+    if (!rel || rel.startsWith('..') || rel.includes('/') || rel.includes('\\')) {
+      throw makeError('AV_AUDIO_INVALID', 'Audio path escapes task directory')
+    }
+    return {
+      path: realAudio,
+      sizeBytes: lst.size,
+      contentType: 'audio/wav',
+    }
+  }
+
+  /**
+   * Persist a human-edited draft (`proofread/human.txt`) while the user proofreads in the workbench.
+   * Does not modify `transcript.txt` or `proofread/draft.txt` and does not confirm the task.
+   */
+  async function saveHumanDraft({ taskId, text, operator = 'user' }) {
+    requireValidTaskId(taskId)
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    if (typeof text !== 'string' || !text.trim()) {
+      throw makeError('AV_DRAFT_EMPTY', 'Draft text cannot be empty')
+    }
+    const locks = await acquireTaskLocks(cfg.outputRoot, taskId, lockOptions)
+    try {
+      const task = await loadTask(cfg.outputRoot, taskId)
+      if (!task) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+      if (task.proofread?.status === 'confirmed') {
+        throw makeError('AV_ALREADY_CONFIRMED', `Task "${taskId}" is already confirmed and locked`)
+      }
+      if (task.asr?.status !== 'ok') {
+        throw makeError('AV_ASR_NOT_READY', `Cannot save draft: asr.status is "${task.asr?.status}" (expected "ok")`)
+      }
+      const paths = taskPaths(cfg.outputRoot, taskId)
+      await mkdir(paths.proofreadDir, { recursive: true })
+      await atomicWriteFile(paths.proofreadHumanTxt, text)
+      const updatedAt = formatIsoInTimeZone(new Date(), task.timeZone || cfg.timeZone)
+      const humanChars = text.replace(/[\s\p{P}\p{S}]+/gu, '').length
+      task.proofread = {
+        ...(task.proofread ?? {}),
+        humanEditedAt: updatedAt,
+        humanOperator: operator,
+        humanChars,
+      }
+      await saveTask(cfg.outputRoot, task)
+      return {
+        ok: true,
+        taskId,
+        humanChars,
+        updatedAt,
+        path: paths.proofreadHumanTxt,
+      }
+    } finally {
+      await locks.release()
+    }
+  }
+
+  /**
+   * Retry post-confirmation async Markdown formatting on an already-confirmed task.
+   */
+  async function retryFormat({ taskId }) {
+    requireValidTaskId(taskId)
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    const existing = await loadTask(cfg.outputRoot, taskId)
+    if (!existing) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+    if (existing.proofread?.status !== 'confirmed') {
+      throw makeError('AV_NOT_CONFIRMED', `Task "${taskId}" is not confirmed yet`)
+    }
+    const fStatus = existing.format?.status ?? 'pending'
+    if (fStatus === 'ok') {
+      return { task_id: taskId, status: 'already_formatted' }
+    }
+    const started = startUnownedJob({
+      kind: 'av_format',
+      label: `av format ${taskId}`,
+      runner: (ctx) => runFormatStage({ taskId, ...ctx }),
+    })
+    return {
+      task_id: taskId,
+      job_id: started.id,
+      output_dir: existing.outputDir,
+      status: 'formatting',
+    }
+  }
+
+  /**
+   * Human-only confirmation logic (used by both the Workbench UI and `/av-confirm`).
+   * Supports `choice: 'human' | 'draft' | 'raw'` and optional inline `editedText`.
+   * Validates artifact integrity (missing source video only warns), backs up
+   * `transcript.txt` to `history/`, atomically replaces it, records `sourceKind`,
+   * and starts an async unowned `av_format` job immediately.
+   */
+  async function confirmTask({ taskId, choice = 'draft', editedText, operator = 'user' }) {
+    requireValidTaskId(taskId)
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    const hasEditedText = typeof editedText === 'string'
+    const effectiveChoice = hasEditedText ? 'human' : choice
+    if (effectiveChoice !== 'draft' && effectiveChoice !== 'raw' && effectiveChoice !== 'human') {
+      throw makeError('AV_CONFIRM_INVALID', `Invalid selection "${choice}". Use "human", "draft", or "raw".`)
+    }
+    if (hasEditedText && !editedText.trim()) {
+      throw makeError('AV_DRAFT_EMPTY', 'Edited transcript text cannot be empty')
     }
 
     const locks = await acquireTaskLocks(cfg.outputRoot, taskId, lockOptions)
@@ -1284,15 +1591,29 @@ export function createOrchestrator({
       }
 
       const paths = taskPaths(cfg.outputRoot, taskId)
-      const selectedPath = choice === 'draft' ? paths.proofreadDraftTxt : paths.asrPrimaryTxt
+      let selectedContent
+      if (hasEditedText) {
+        await mkdir(paths.proofreadDir, { recursive: true })
+        await atomicWriteFile(paths.proofreadHumanTxt, editedText)
+        selectedContent = editedText
+      } else {
+        const selectedPath = effectiveChoice === 'human'
+          ? paths.proofreadHumanTxt
+          : effectiveChoice === 'draft'
+            ? paths.proofreadDraftTxt
+            : paths.asrPrimaryTxt
 
-      if (!(await isRegularFile(selectedPath))) {
-        throw makeError(
-          'AV_ARTIFACT_MISSING',
-          choice === 'draft'
-            ? 'proofread/draft.txt does not exist. Run proofreading first or confirm with "raw".'
-            : 'asr/primary.txt does not exist; task artifacts are incomplete.',
-        )
+        if (!(await isRegularFile(selectedPath))) {
+          throw makeError(
+            'AV_ARTIFACT_MISSING',
+            effectiveChoice === 'human'
+              ? 'proofread/human.txt does not exist yet. Save your edited draft in the workbench first.'
+              : effectiveChoice === 'draft'
+                ? 'proofread/draft.txt does not exist. Run proofreading first or confirm with "raw".'
+                : 'asr/primary.txt does not exist; task artifacts are incomplete.',
+          )
+        }
+        selectedContent = await readFile(selectedPath, 'utf8')
       }
 
       // Check original source video — missing/moved source only warns and never blocks confirmation
@@ -1300,7 +1621,9 @@ export function createOrchestrator({
         warnings.push(`Original source file is no longer present (${task.source}); confirmation proceeded using archived task artifacts.`)
       }
 
-      if (choice === 'raw') {
+      if (effectiveChoice === 'human') {
+        sourceKind = 'human_edited'
+      } else if (effectiveChoice === 'raw') {
         sourceKind = 'raw_asr'
       } else if (task.proofread?.status === 'failed') {
         sourceKind = 'rule_fallback_draft'
@@ -1317,17 +1640,24 @@ export function createOrchestrator({
       }
 
       // Atomically replace transcript.txt with selected file
-      const selectedContent = await readFile(selectedPath, 'utf8')
       await atomicWriteFile(paths.transcriptTxt, selectedContent)
 
+      const charCount = selectedContent.replace(/[\s\p{P}\p{S}]+/gu, '').length
       const confirmation = {
         confirmedAt: formatIsoInTimeZone(new Date(), task.timeZone || cfg.timeZone),
         operator,
-        choice,
+        choice: effectiveChoice,
         sourceKind,
+        charCount,
         warnings,
       }
-      task.proofread = { ...(task.proofread ?? {}), status: 'confirmed' }
+      task.proofread = {
+        ...(task.proofread ?? {}),
+        status: 'confirmed',
+        ...(effectiveChoice === 'human'
+          ? { humanEditedAt: confirmation.confirmedAt, humanOperator: operator, humanChars: charCount }
+          : {}),
+      }
       task.confirmation = confirmation
       task.warnings = [...(task.warnings ?? []), ...warnings]
       task.format = { ...(task.format ?? {}), status: 'pending' }
@@ -1363,6 +1693,11 @@ export function createOrchestrator({
     runFormatStage,
     startOrResume,
     getStatus,
+    listTasksDetail,
+    getTaskDetail,
+    getAudioFileInfo,
+    saveHumanDraft,
+    retryFormat,
     confirmTask,
     dispose,
   }

@@ -5,6 +5,7 @@
 import { createAvConfirmCommand } from './lib/commands.js'
 import { snapshotAvConfig, validateStaticConfig } from './lib/config.js'
 import { createOrchestrator } from './lib/orchestrator.js'
+import { createAvTranscribeRoutes } from './lib/routes.js'
 import { Config } from './lib/schema.js'
 import { createAvTools } from './lib/tools.js'
 
@@ -46,6 +47,20 @@ export function apply(ctx, config) {
 
   // Register human-only slash command /av-confirm
   ctx.commands.register(createAvConfirmCommand(orchestrator))
+
+  // Register authenticated same-origin routes for the Human Proofreading Workbench sidebar UI
+  ctx.inject(['connection'], (connCtx) => {
+    const routes = createAvTranscribeRoutes({ orchestrator, logger })
+    const disposers = []
+    for (const route of routes) {
+      disposers.push(connCtx.connection.fetch.register(route))
+    }
+    connCtx.effect(() => () => {
+      for (const dispose of disposers) {
+        void Promise.resolve(dispose?.()).catch(() => {})
+      }
+    }, 'dsh-av-transcribe: workbench routes')
+  })
 
   ctx.on('loader/volatile-update', () => {
     const checked = validateStaticConfig(getConfig(), { requireRuntimeFields: false })

@@ -3,7 +3,7 @@
 为 DeepSeek Harness（DSH）提供**可配置媒体模型能力层**与**确定性本地音视频转写编排层**的通用组合包。
 
 - 版本：`0.1.0`
-- 已验证环境：Linux（Node `v24.22.3`、DSH `0.3.0-rc.4`、`ffmpeg 9.1` 静态版，**仅完成单元与 mock 集成测试；真实 ASR/LLM 端点与浏览器端到端尚未实测**）
+- 已验证环境：Linux（Node `v24.22.3`、DSH `0.3.0-rc.4`、`ffmpeg 9.1` 静态版；已完成单元/集成测试与短音频全链路实测，1 小时以上长音频与跨平台尚未实测）
 
 ## 简介与作用
 
@@ -18,7 +18,7 @@
 2. **侧栏管理与只写密钥**：左侧栏入口打开主区“媒体模型”页，增删改、启停、设默认，通过 DSH 标准凭据服务只写录入/替换密钥。
 3. **内置连接测试**：提供免费 `GET /models` 测试与可选 0.5 秒静音 WAV `/audio/transcriptions` 音频探针，结果含延迟、HTTP 状态与请求 ID。
 4. **长音频确定性流水线**：ffmpeg 抽音（零 `ffprobe`）、静音切块与重叠去重、动态重切、双层独占锁 + stale lock 回收、断点续跑与 unowned 后台任务。
-5. **人工定稿门禁**：校对/规整调用 `ctx.llm.stream`（不传 `tools`）并带内容守卫；只有用户输入 `/av-confirm` 才会备份并替换正式 `transcript.txt`。
+5. **人工校对定稿工作台**：左侧栏「转写工作台」提供任务列表、HTTP Range 流式音频播放（倍速/快捷键）、词级差异高亮与定位、在线编辑保存草稿、一键确认定稿并异步启动 Markdown 排版规整（同时保留 `/av-confirm` 快捷命令）。
 
 ## 适用场景
 
@@ -50,7 +50,8 @@ dsh --profile web --dump-config
 4. 在 `av-transcribe` 设置中配置 `outputRoot`（绝对路径，如 `/home/user/av-transcribe-output`）与 `asr.primaryProfile`（例如 `local-asr`）。
 5. 常用交互：
    - Agent 工具：`media_model_list`、`media_asr_transcribe`、`av_transcribe`、`av_status`
-   - 人工定稿命令：`/av-confirm <task-id> [draft|raw]`
+   - 推荐人工定稿方式：打开左侧栏 **转写工作台**，听音频、对比差异、编辑修改后点击 **确认定稿并开始规整**（无需记忆任务 ID）
+   - 快捷命令（可选）：`/av-confirm`（无参列出待校对任务），或 `/av-confirm <task-id> [human|draft|raw]`
 
 运行本地单元测试（无需真实密钥或联网）：
 
@@ -78,15 +79,16 @@ dsh plugin --profile web remove dsh-av-suite
 - **仅处理本地绝对路径**：拒绝 URL、目录、特殊文件与不存在路径。
 - **不做媒体探测与下载**：不包含下载、平台元数据、官方字幕、说话人分离、翻译或摘要。
 - **单任务并发**：`maxConcurrentTasks` 固定为 `1`。
-- **尚未实测范围**：真实 SiliconFlow / TokenDance 调用、1 小时以上长音频端到端、以及自定义侧栏页面的真实浏览器点测均待接入真实模型后验收。
+- **尚未实测范围**：1 小时以上长音频端到端、多块边界重叠合并实战、以及「转写工作台」侧栏新页面的真实浏览器点测待验收。
 
 完整架构、配置表、错误码映射与测试边界见 [Instructions.md](Instructions.md)。
 
 ## 性能与安全
 
-- 本地单元测试：`15/15` 通过（耗时约 `0.83s`，含本地 `ffmpeg` 抽音与 FLAC 编码验证）。
+- 本地单元测试：`27/27` 通过（耗时约 `1.82s`，含本地 `ffmpeg` 抽音、FLAC 编码、工作台路由、HTTP Range 206/416 与路径穿越防护）。
 - 密钥不落配置、不入日志、不回传浏览器；错误信息与路由响应均经过脱敏与字段白名单过滤。
-- 侧栏 API（`POST /api/dsh-media-models/test-connection`）通过 DSH `ctx.connection.fetch.register()` 注册，复用宿主同源/可信主机鉴权，不依赖回环地址白名单。
+- 侧栏 API（`POST /api/dsh-media-models/test-connection` 及 `/api/dsh-av-transcribe/*`）通过 DSH `ctx.connection.fetch.register()` 注册，复用宿主同源/可信主机鉴权，不依赖回环地址白名单。
+- 音频流路由严格校验 `taskId` 与符号链接，防止目录穿越；`audio.wav` 按 HTTP `Range` 分片流式读取，不将整段长音频读入内存。
 - 校对/规整调用 `ctx.llm.stream` 时显式不传 `tools`，防止转写文本触发提示注入调用工具。
 - 编排插件默认 `asr.uploadFormat: flac`（临时上传块与本地 16kHz PCM16 WAV 母带解耦），并在任务结束后按 `keepUploadChunks` 清理临时块。
 
@@ -95,7 +97,7 @@ dsh plugin --profile web remove dsh-av-suite
 - **不要把真实 API Key 发到聊天或写入仓库**；请通过侧栏或 DSH 凭据界面录入。
 - **重载注意**：`dsh-av-transcribe` 强依赖 `ctx.mediaModels`，重载 `dsh-media-models` 会取消在途任务，但磁盘检查点会保留，恢复后可用 `av_transcribe({ task_id })` 续跑。
 - **音频探针说明**：**测试连接** 调用免费 `GET /models`；**音频探针** 会发送 0.5 秒静音 WAV 到 `/audio/transcriptions`，部分计费接口可能产生极少量费用。
-- **已确认任务重试规整**：任务一旦通过 `/av-confirm` 定稿，不会再覆盖 `transcript.txt`；若规整阶段失败或中断，可再次调用 `av_transcribe({ task_id })` 仅重试规整。
+- **已确认任务重试规整**：任务一旦定稿，不会再覆盖 `transcript.txt`；若规整阶段失败或中断，可在「转写工作台」点击 **重新规整**，或调用 `av_transcribe({ task_id })` 仅重试规整。
 
 ## 感谢
 

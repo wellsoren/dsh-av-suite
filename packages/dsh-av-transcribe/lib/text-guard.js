@@ -2,7 +2,7 @@
  * Text splitting, diff reporting, and content-preservation guards for
  * machine proofreading and post-confirmation Markdown formatting.
  */
-import { normalizeForMatch } from './merge.js'
+import { computeTokenDiff, normalizeForMatch } from './merge.js'
 
 const NEGATION_TOKENS = ['不', '没', '无', '非', '未', '别', '莫', '勿', 'not', "n't", 'never', 'no']
 const NUMBER_RE = /\d+(?:[.,:/-]\d+)*%?/g
@@ -225,6 +225,36 @@ export function buildTextDiffMd(title, beforeText, afterText, extraLines = []) {
   lines.push(`- 规范化字符数: 原稿 ${normA.length} / 草稿 ${normB.length}`)
   lines.push(`- 是否实质一致: ${normA === normB ? '是' : '否'}`)
   lines.push('')
+
+  // When text is mostly single-line (common for ASR output), emit readable token-level hunks
+  const singleLineHeavy = (a.length <= 2 && String(beforeText ?? '').length > 120) || (b.length <= 2 && String(afterText ?? '').length > 120)
+  if (singleLineHeavy) {
+    const diff = computeTokenDiff(beforeText, afterText)
+    if (diff.diffCount === 0) {
+      lines.push(normA === normB ? '无实质文本差异。' : '仅标点或空白有差异。')
+      return `${lines.join('\n')}\n`
+    }
+    let idx = 0
+    for (let s = 0; s < diff.segments.length; s += 1) {
+      const seg = diff.segments[s]
+      if (seg.op === 'eq') continue
+      idx += 1
+      const prevCtx = s > 0 && diff.segments[s - 1].op === 'eq' ? diff.segments[s - 1].text.slice(-10) : ''
+      const nextCtx = s + 1 < diff.segments.length && diff.segments[s + 1].op === 'eq' ? diff.segments[s + 1].text.slice(0, 10) : ''
+      const prefix = prevCtx ? `…${prevCtx}` : ''
+      const suffix = nextCtx ? `${nextCtx}…` : ''
+      lines.push(`## 差异 #${idx}`)
+      lines.push(`- 原: ${prefix}**${seg.a || '⟪缺失⟫'}**${suffix}`)
+      lines.push(`- 新: ${prefix}**${seg.b || '⟪删除⟫'}**${suffix}`)
+      lines.push('')
+      if (idx >= 200) {
+        lines.push('> 差异超过 200 处，后续已省略。')
+        break
+      }
+    }
+    return `${lines.join('\n')}\n`
+  }
+
   const max = Math.max(a.length, b.length)
   let changed = 0
   for (let i = 0; i < max; i += 1) {

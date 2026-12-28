@@ -2,8 +2,23 @@
  * Task directory layout, task.json snapshot management, and status listing.
  */
 import { readdir } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { atomicWriteJson, fileExists, readJsonIfExists } from './fs-utils.js'
+
+export const TASK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+
+export function isValidTaskId(taskId) {
+  return typeof taskId === 'string' && TASK_ID_RE.test(taskId) && !taskId.includes('..')
+}
+
+export function resolveSafeTaskDir(outputRoot, taskId) {
+  if (!isValidTaskId(taskId)) return null
+  const root = resolve(String(outputRoot ?? ''))
+  const dir = resolve(root, taskId)
+  const rel = relative(root, dir)
+  if (!rel || rel.startsWith('..') || rel.includes('/') || rel.includes('\\')) return null
+  return dir
+}
 
 export function taskPaths(outputRoot, taskId) {
   const dir = join(outputRoot, taskId)
@@ -26,6 +41,7 @@ export function taskPaths(outputRoot, taskId) {
     proofreadAttemptsDir: join(dir, 'proofread', 'attempts'),
     proofreadRawTxt: join(dir, 'proofread', 'raw.txt'),
     proofreadDraftTxt: join(dir, 'proofread', 'draft.txt'),
+    proofreadHumanTxt: join(dir, 'proofread', 'human.txt'),
     proofreadDiffMd: join(dir, 'proofread', 'diff.md'),
     proofreadReportJson: join(dir, 'proofread', 'report.json'),
     formatDir: join(dir, 'format'),
@@ -62,6 +78,38 @@ export async function listRecentTasks(outputRoot, limit = 20) {
   }
   tasks.sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
   return tasks.slice(0, limit)
+}
+
+export async function listHistoryEntries(outputRoot, taskId) {
+  const dir = resolveSafeTaskDir(outputRoot, taskId)
+  if (!dir) return []
+  const historyDir = join(dir, 'history')
+  if (!(await fileExists(historyDir))) return []
+  const files = await readdir(historyDir, { withFileTypes: true }).catch(() => [])
+  const entries = []
+  for (const f of files) {
+    if (!f.isFile()) continue
+    if (f.name.endsWith('-confirm.json')) {
+      const meta = await readJsonIfExists(join(historyDir, f.name)).catch(() => null)
+      entries.push({
+        file: f.name,
+        kind: 'confirm',
+        timestamp: meta?.confirmedAt ?? f.name.replace(/-confirm\.json$/, ''),
+        choice: meta?.choice ?? null,
+        sourceKind: meta?.sourceKind ?? null,
+        operator: meta?.operator ?? null,
+        warnings: Array.isArray(meta?.warnings) ? meta.warnings : [],
+      })
+    } else if (f.name.endsWith('-transcript.txt')) {
+      entries.push({
+        file: f.name,
+        kind: 'backup',
+        timestamp: f.name.replace(/-transcript\.txt$/, ''),
+      })
+    }
+  }
+  entries.sort((a, b) => String(b.file).localeCompare(String(a.file)))
+  return entries
 }
 
 export function summarizeTask(task) {

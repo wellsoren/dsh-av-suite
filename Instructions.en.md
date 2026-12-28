@@ -21,8 +21,9 @@ dsh-av-suite/
         service.js                # Pure createMediaModelsCore
         tools.js                  # media_model_list / media_asr_transcribe
         routes.js                 # POST /api/dsh-media-models/test-connection
-    dsh-av-transcribe/            # Host-only orchestrator
-      index.js                    # inject: tools, commands, jobs, llm, mediaModels
+    dsh-av-transcribe/            # Host + Client orchestrator & human proofreading workbench
+      index.js                    # inject: tools, commands, jobs, llm, mediaModels (optional inject connection for routes)
+      client.js                   # Lazy-CJS Web Client (sidebar "Transcripts" entry + review/diff/edit/confirm UI)
       lib/
         config.js                 # Pure static validators & snapshots (zero external deps)
         schema.js                 # schemastery Config schema
@@ -33,10 +34,11 @@ dsh-av-suite/
         merge.js                  # Tag/control cleaning, anchor overlap merge, compare-diff.md
         text-guard.js             # Proofread risk guards, strict format equality guard, diff builder
         llm-runner.js             # Tool-free ctx.llm.stream runner with task-level sticky model
-        state.js                  # Task directory layout & task.json summarization
-        orchestrator.js           # Full pipeline, confirmation gate, async format, resume
+        state.js                  # Task layout, safe taskId validation, history listing & task.json summarization
+        orchestrator.js           # Full pipeline, human draft save, confirmation gate, audio info, async format, resume
+        routes.js                 # /api/dsh-av-transcribe/* authenticated routes (incl. HTTP Range 206 audio streaming)
         tools.js                  # av_transcribe / av_status
-        commands.js               # /av-confirm
+        commands.js               # /av-confirm (lists pending tasks when called without args; supports human|draft|raw)
 ```
 
 ## 2. `ctx.mediaModels` Service Contract (`apiVersion: 1`)
@@ -100,7 +102,15 @@ dsh-av-suite/
 - Task directory lock: `<outputRoot>/<taskId>/.task.lock`
 - Both record `{ pid, token, taskId, jobId, startedAt, heartbeatAt }` with heartbeat renewal and safe stale-lock recovery when the PID is dead or heartbeat expires.
 - Jobs are started via `ctx.jobs.start` **without `owner`** (unowned mode) so long tasks outlive the originating session; disk `task.json` and `av_status` are the source of truth.
-- `/av-confirm` verifies task artifact integrity (missing original source media only adds a warning), records `sourceKind: 'llm_draft' | 'rule_fallback_draft' | 'raw_asr'`, backs up `transcript.txt` into `history/`, atomically replaces `transcript.txt`, starts an async unowned `av_format` job, and returns immediately.
+- Confirmation via the **Transcripts** workbench or `/av-confirm` verifies task artifact integrity (missing source media only adds a warning), supports saving `proofread/human.txt`, records `sourceKind: 'human_edited' | 'llm_draft' | 'rule_fallback_draft' | 'raw_asr'`, backs up `transcript.txt` into `history/`, atomically replaces `transcript.txt`, starts an async unowned `av_format` job, and returns immediately.
+- Workbench routes (all registered via `ctx.connection.fetch.register()`, owner-authenticated same-origin):
+  - `GET /api/dsh-av-transcribe/tasks` — task list with summary flags (`needs_review`, `confirmed`, `has_audio`, etc.)
+  - `GET /api/dsh-av-transcribe/task?taskId=...` — task detail, texts, reports, token-level diffs, and history
+  - `GET|HEAD /api/dsh-av-transcribe/audio?taskId=...` — archived `audio.wav` streaming (RFC 7233 `Range` / `206` / `416`)
+  - `POST /api/dsh-av-transcribe/draft` — save human-edited draft `proofread/human.txt` (`409` if already confirmed)
+  - `POST /api/dsh-av-transcribe/confirm` — confirm finalization (`human` / `draft` / `raw` or inline `editedText`)
+  - `POST /api/dsh-av-transcribe/retry-format` — retry async Markdown formatting on a confirmed task
+  - `POST /api/dsh-av-transcribe/resume` — resume a failed/cancelled task
 
 ## 5. Publishing Notes
 
@@ -113,5 +123,6 @@ dsh-av-suite/
 npm test
 node --check packages/dsh-media-models/client.js
 node --check packages/dsh-media-models/index.js
+node --check packages/dsh-av-transcribe/client.js
 node --check packages/dsh-av-transcribe/index.js
 ```

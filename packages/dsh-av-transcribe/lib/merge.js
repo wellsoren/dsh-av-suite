@@ -369,10 +369,114 @@ export function buildCompareDiffMd(primaryText, compareText, meta = {}) {
     lines.push(`- 主稿: ${sliceWithHighlight(rawA, tokensA, h.aStart, h.aEnd)}`)
     lines.push(`- 对照: ${sliceWithHighlight(rawB, tokensB, h.bStart, h.bEnd)}`)
     lines.push('')
-    if (diffCount >= 200) {
+  if (diffCount >= 200) {
       lines.push(`> 差异超过 200 处，后续已省略。`)
       break
     }
   }
   return `${lines.join('\n')}\n`
+}
+
+/**
+ * Compute inline token-level diff segments between two texts while preserving
+ * original punctuation and whitespace for comfortable human proofreading in the UI.
+ *
+ * Returned segments have shape:
+ * - `{ op: 'eq', text: string }`
+ * - `{ op: 'del' | 'ins' | 'rep', id: number, a: string, b: string }`
+ *
+ * @param {string} textA - Reference/before text (e.g. primary ASR)
+ * @param {string} textB - Candidate/after text (e.g. compare ASR, AI draft, or human edit)
+ */
+export function computeTokenDiff(textA, textB) {
+  const rawA = String(textA ?? '')
+  const rawB = String(textB ?? '')
+  const normA = normalizeForMatch(rawA)
+  const normB = normalizeForMatch(rawB)
+
+  if (!rawA && !rawB) {
+    return {
+      identical: true,
+      diffCount: 0,
+      stats: { aChars: 0, bChars: 0 },
+      segments: [],
+    }
+  }
+  if (rawA === rawB) {
+    return {
+      identical: true,
+      diffCount: 0,
+      stats: { aChars: normA.length, bChars: normB.length },
+      segments: [{ op: 'eq', text: rawB }],
+    }
+  }
+
+  const tokensA = tokenizeForDiff(rawA)
+  const tokensB = tokenizeForDiff(rawB)
+  const pairs = alignTokens(tokensA, tokensB)
+
+  const rawHunks = []
+  let prevA = 0
+  let prevB = 0
+  for (const [mA, mB] of pairs) {
+    if (mA > prevA || mB > prevB) {
+      rawHunks.push({ aStart: prevA, aEnd: mA, bStart: prevB, bEnd: mB })
+    }
+    prevA = mA + 1
+    prevB = mB + 1
+  }
+  if (prevA < tokensA.length || prevB < tokensB.length) {
+    rawHunks.push({ aStart: prevA, aEnd: tokensA.length, bStart: prevB, bEnd: tokensB.length })
+  }
+
+  // Coalesce closely adjacent hunks (<= 2 matching tokens between them) so phrases read cleanly
+  const hunks = []
+  for (const h of rawHunks) {
+    const last = hunks[hunks.length - 1]
+    if (last && h.aStart - last.aEnd <= 2 && h.bStart - last.bEnd <= 2) {
+      last.aEnd = h.aEnd
+      last.bEnd = h.bEnd
+    } else {
+      hunks.push({ ...h })
+    }
+  }
+
+  const segments = []
+  let cursorB = 0
+  let diffCount = 0
+
+  for (const h of hunks) {
+    const hasA = h.aStart < h.aEnd
+    const hasB = h.bStart < h.bEnd
+
+    const bSliceStart = hasB
+      ? tokensB[h.bStart].start
+      : h.bStart < tokensB.length
+        ? tokensB[h.bStart].start
+        : rawB.length
+    const bSliceEnd = hasB ? tokensB[h.bEnd - 1].end : bSliceStart
+
+    if (bSliceStart > cursorB) {
+      segments.push({ op: 'eq', text: rawB.slice(cursorB, bSliceStart) })
+    }
+
+    const aStr = hasA ? rawA.slice(tokensA[h.aStart].start, tokensA[h.aEnd - 1].end) : ''
+    const bStr = hasB ? rawB.slice(bSliceStart, bSliceEnd) : ''
+
+    diffCount += 1
+    const op = hasA && hasB ? 'rep' : hasA ? 'del' : 'ins'
+    segments.push({ op, id: diffCount, a: aStr, b: bStr })
+    cursorB = bSliceEnd
+  }
+
+  if (cursorB < rawB.length) {
+    segments.push({ op: 'eq', text: rawB.slice(cursorB) })
+  }
+
+  return {
+    identical: normA === normB,
+    diffCount,
+    stats: { aChars: normA.length, bChars: normB.length },
+    segments,
+  }
 }
