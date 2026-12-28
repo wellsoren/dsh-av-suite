@@ -523,12 +523,15 @@ export function createOrchestrator({
   async function runProofreadStage({ task, paths, cfg, primaryText, compareText, termsText, signal, job }) {
     await atomicWriteFile(paths.proofreadRawTxt, primaryText)
     const units = splitTextUnits(primaryText, cfg.proofread.unitMaxChars)
+    const initialStickyModel = task.proofread?.provider === cfg.proofread.provider
+      ? task.proofread?.stickyModel
+      : undefined
     const runner = createStickyLlmRunner({
       llm,
       provider: cfg.proofread.provider,
       models: cfg.proofread.models,
       maxAttemptsPerModel: cfg.proofread.maxAttemptsPerModel,
-      initialStickyModel: task.proofread?.stickyModel,
+      initialStickyModel,
     })
 
     const outputUnits = []
@@ -630,7 +633,8 @@ export function createOrchestrator({
 
       const paths = taskPaths(outputRoot, taskId)
       const confirmedText = await readFile(paths.transcriptTxt, 'utf8')
-      const formatCfg = task.configSnapshot?.format ?? readConfig().format
+      // Always read live format config so retrying format on an old confirmed task picks up provider/model changes.
+      const formatCfg = readConfig().format
 
       if (!formatCfg.enabled || !formatCfg.provider || !formatCfg.models?.length) {
         task.format = { status: 'skipped', reason: 'format stage disabled or unconfigured' }
@@ -641,16 +645,19 @@ export function createOrchestrator({
       }
 
       task.phase = 'formatting'
-      task.format = { ...(task.format ?? {}), status: 'pending', jobId: job?.id ?? null }
+      task.format = { ...(task.format ?? {}), status: 'pending', provider: formatCfg.provider, jobId: job?.id ?? null }
       await saveTask(outputRoot, task)
 
       const units = splitTextUnits(confirmedText, formatCfg.unitMaxChars ?? 4000)
+      const initialStickyModel = task.format?.provider === formatCfg.provider
+        ? task.format?.stickyModel
+        : (task.proofread?.provider === formatCfg.provider ? task.proofread?.stickyModel : undefined)
       const runner = createStickyLlmRunner({
         llm,
         provider: formatCfg.provider,
         models: formatCfg.models,
         maxAttemptsPerModel: formatCfg.maxAttemptsPerModel ?? 2,
-        initialStickyModel: task.proofread?.stickyModel,
+        initialStickyModel,
       })
 
       const formattedUnits = []
@@ -918,7 +925,10 @@ export function createOrchestrator({
       }
 
       // 5. Optional machine proofreading
-      if (until === 'asr' || !cfg.proofread.enabled) {
+      // Always use live proofread config so resuming an old task picks up switched LLM provider/models,
+      // while keeping `task.configSnapshot` intact for ASR reproducibility.
+      const proofreadCfg = readConfig().proofread
+      if (until === 'asr' || !proofreadCfg.enabled) {
         task.proofread = { status: 'skipped' }
         task.phase = 'needs_review'
         await saveTask(outputRoot, task)
@@ -928,7 +938,7 @@ export function createOrchestrator({
         const prReport = await runProofreadStage({
           task,
           paths,
-          cfg,
+          cfg: { ...cfg, proofread: proofreadCfg },
           primaryText: primaryMerged.text,
           compareText: compareMerged.text,
           termsText: task.termsText,
@@ -937,6 +947,7 @@ export function createOrchestrator({
         })
         task.proofread = {
           status: prReport.status,
+          provider: prReport.provider,
           stickyModel: prReport.stickyModel,
           warnings: prReport.warnings,
         }
