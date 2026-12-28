@@ -5,17 +5,24 @@
 const CONTROL_CHAR_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g
 // Common special ASR control tokens (e.g. SenseVoice language/emotion/event tags)
 const ASR_TAG_RE = /<\|[^|]{1,32}\|>/g
+// Emoji presentation sequences emitted by models like SenseVoiceSmall (leaves CJK, Latin, digits, ©®™ and punctuation intact)
+const EMOJI_RE = /(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F)(?:\u200D(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F?)|\p{Emoji_Modifier})*/gu
 
 /**
- * Clean control characters and special ASR tags while recording changes.
+ * Clean control characters, special ASR tags, and stray emotion emojis while recording changes.
  * @param {string} raw
- * @returns {{ text: string, removedTags: string[], removedControlCount: number, changed: boolean }}
+ * @returns {{ text: string, removedTags: string[], removedEmojis: string[], removedControlCount: number, changed: boolean }}
  */
 export function cleanAsrText(raw) {
   const input = String(raw ?? '')
   const removedTags = []
   let text = input.replace(ASR_TAG_RE, (m) => {
     removedTags.push(m)
+    return ''
+  })
+  const removedEmojis = []
+  text = text.replace(EMOJI_RE, (m) => {
+    removedEmojis.push(m)
     return ''
   })
   let removedControlCount = 0
@@ -27,6 +34,7 @@ export function cleanAsrText(raw) {
   return {
     text,
     removedTags,
+    removedEmojis,
     removedControlCount,
     changed: text !== input,
   }
@@ -180,23 +188,129 @@ export function mergeChunkTexts(chunks) {
 }
 
 /**
+ * Tokenize a text into matchable units (1 CJK char or 1 ASCII word/number) with raw offsets.
+ * Punctuation and whitespace are skipped for matching so differing sentence boundaries never cause drift.
+ */
+function tokenizeForDiff(raw) {
+  const str = String(raw ?? '')
+  const tokens = []
+  const re = /[a-zA-Z0-9]+|[^\s\p{P}\p{S}]/gu
+  let m
+  while ((m = re.exec(str)) !== null) {
+    tokens.push({ norm: m[0].toLowerCase(), start: m.index, end: m.index + m[0].length })
+  }
+  return tokens
+}
+
+/**
+ * Compute longest common subsequence matched index pairs for one bounded token slice.
+ * Uses Uint32 typed rows for low memory overhead.
+ */
+function computeLcsPairs(a, b, offsetA = 0, offsetB = 0) {
+  const n = a.length
+  const m = b.length
+  if (n === 0 || m === 0) return []
+  const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1))
+  for (let i = n - 1; i >= 0; i -= 1) {
+    const ai = a[i].norm
+    const row = dp[i]
+    const next = dp[i + 1]
+    for (let j = m - 1; j >= 0; j -= 1) {
+      if (ai === b[j].norm) {
+        row[j] = next[j + 1] + 1
+      } else {
+        row[j] = next[j] >= row[j + 1] ? next[j] : row[j + 1]
+      }
+    }
+  }
+  const pairs = []
+  let i = 0
+  let j = 0
+  while (i < n && j < m) {
+    if (a[i].norm === b[j].norm) {
+      pairs.push([offsetA + i, offsetB + j])
+      i += 1
+      j += 1
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      i += 1
+    } else {
+      j += 1
+    }
+  }
+  return pairs
+}
+
+/**
+ * Compute aligned token pairs across arbitrarily long transcripts by windowing whenever either side exceeds `windowSize`.
+ */
+function alignTokens(tokensA, tokensB, windowSize = 1800) {
+  const pairs = []
+  let iA = 0
+  let iB = 0
+
+  while (iA < tokensA.length && iB < tokensB.length) {
+    const remA = tokensA.length - iA
+    const remB = tokensB.length - iB
+    if (remA <= windowSize && remB <= windowSize) {
+      pairs.push(...computeLcsPairs(tokensA.slice(iA), tokensB.slice(iB), iA, iB))
+      break
+    }
+    const endA = Math.min(iA + windowSize, tokensA.length)
+    const endB = Math.min(iB + windowSize, tokensB.length)
+    const winPairs = computeLcsPairs(tokensA.slice(iA, endA), tokensB.slice(iB, endB), iA, iB)
+    if (winPairs.length === 0) {
+      iA = endA
+      iB = endB
+      continue
+    }
+    const lastMatch = winPairs[winPairs.length - 1]
+    pairs.push(...winPairs)
+    iA = lastMatch[0] + 1
+    iB = lastMatch[1] + 1
+  }
+  return pairs
+}
+
+function sliceWithHighlight(raw, tokens, fromIdx, toIdx, ctxTokens = 6) {
+  if (!raw || tokens.length === 0) return '（空）'
+  const hasDiff = fromIdx < toIdx
+  const ctxStartIdx = Math.max(0, fromIdx - ctxTokens)
+  const ctxEndIdx = Math.min(tokens.length, Math.max(toIdx, fromIdx) + ctxTokens)
+  if (ctxStartIdx >= ctxEndIdx) return '（空）'
+
+  const rawStart = tokens[ctxStartIdx].start
+  const rawEnd = tokens[ctxEndIdx - 1].end
+  const prefixEllipsis = ctxStartIdx > 0 ? '…' : ''
+  const suffixEllipsis = ctxEndIdx < tokens.length ? '…' : ''
+
+  if (!hasDiff) {
+    const pos = fromIdx < tokens.length ? tokens[fromIdx].start : rawEnd
+    const before = raw.slice(rawStart, pos)
+    const after = raw.slice(pos, rawEnd)
+    return `${prefixEllipsis}${before}⟪缺失⟫${after}${suffixEllipsis}`
+  }
+
+  const diffRawStart = tokens[fromIdx].start
+  const diffRawEnd = tokens[toIdx - 1].end
+  const before = raw.slice(rawStart, diffRawStart)
+  const mid = raw.slice(diffRawStart, diffRawEnd)
+  const after = raw.slice(diffRawEnd, rawEnd)
+  return `${prefixEllipsis}${before}**${mid}**${after}${suffixEllipsis}`
+}
+
+/**
  * Build a deterministic Markdown diff report comparing primary vs compare ASR texts.
+ * Aligns tokens via LCS (windowed for long transcripts) so differing sentence boundaries never cause drift.
  * Does NOT call any LLM.
  * @param {string} primaryText
  * @param {string} compareText
  * @param {{ primaryProfile?: string, compareProfile?: string, compareStatus?: string }} [meta]
  */
 export function buildCompareDiffMd(primaryText, compareText, meta = {}) {
-  const splitUnits = (s) =>
-    String(s ?? '')
-      .split(/(?<=[。！？.!?\n])/)
-      .map((x) => x.trim())
-      .filter(Boolean)
-
-  const a = splitUnits(primaryText)
-  const b = splitUnits(compareText)
-  const normA = normalizeForMatch(primaryText)
-  const normB = normalizeForMatch(compareText)
+  const rawA = String(primaryText ?? '')
+  const rawB = String(compareText ?? '')
+  const normA = normalizeForMatch(rawA)
+  const normB = normalizeForMatch(rawB)
   const identical = normA === normB
 
   const lines = [
@@ -215,22 +329,49 @@ export function buildCompareDiffMd(primaryText, compareText, meta = {}) {
     return `${lines.join('\n')}\n`
   }
 
-  const maxLen = Math.max(a.length, b.length)
+  const tokensA = tokenizeForDiff(rawA)
+  const tokensB = tokenizeForDiff(rawB)
+  const pairs = alignTokens(tokensA, tokensB)
+
+  const rawHunks = []
+  let prevA = 0
+  let prevB = 0
+  for (const [mA, mB] of pairs) {
+    if (mA > prevA || mB > prevB) {
+      rawHunks.push({ aStart: prevA, aEnd: mA, bStart: prevB, bEnd: mB })
+    }
+    prevA = mA + 1
+    prevB = mB + 1
+  }
+  if (prevA < tokensA.length || prevB < tokensB.length) {
+    rawHunks.push({ aStart: prevA, aEnd: tokensA.length, bStart: prevB, bEnd: tokensB.length })
+  }
+
+  // Coalesce closely adjacent hunks (gap <= 3 matching tokens on both sides) for readability
+  const hunks = []
+  for (const h of rawHunks) {
+    const last = hunks[hunks.length - 1]
+    if (last && h.aStart - last.aEnd <= 3 && h.bStart - last.bEnd <= 3) {
+      last.aEnd = h.aEnd
+      last.bEnd = h.bEnd
+    } else {
+      hunks.push({ ...h })
+    }
+  }
+
   lines.push('## 差异片段', '')
   let diffCount = 0
-  for (let i = 0; i < maxLen; i += 1) {
-    const la = a[i] ?? ''
-    const lb = b[i] ?? ''
-    if (normalizeForMatch(la) !== normalizeForMatch(lb)) {
-      diffCount += 1
-      lines.push(`### #${diffCount}（段 ${i + 1}）`)
-      lines.push(`- 主稿: ${la || '（空）'}`)
-      lines.push(`- 对照: ${lb || '（空）'}`)
-      lines.push('')
-      if (diffCount >= 200) {
-        lines.push(`> 差异超过 200 段，后续已省略。`)
-        break
-      }
+  for (const h of hunks) {
+    diffCount += 1
+    const labelA = h.aStart < h.aEnd ? `${h.aStart + 1}–${h.aEnd}` : `位 ${h.aStart}`
+    const labelB = h.bStart < h.bEnd ? `${h.bStart + 1}–${h.bEnd}` : `位 ${h.bStart}`
+    lines.push(`### #${diffCount}（主稿词位 ${labelA} / 对照词位 ${labelB}）`)
+    lines.push(`- 主稿: ${sliceWithHighlight(rawA, tokensA, h.aStart, h.aEnd)}`)
+    lines.push(`- 对照: ${sliceWithHighlight(rawB, tokensB, h.bStart, h.bEnd)}`)
+    lines.push('')
+    if (diffCount >= 200) {
+      lines.push(`> 差异超过 200 处，后续已省略。`)
+      break
     }
   }
   return `${lines.join('\n')}\n`

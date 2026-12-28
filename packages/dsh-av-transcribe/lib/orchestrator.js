@@ -1200,11 +1200,17 @@ export function createOrchestrator({
     }
     await saveTask(pre.cfg.outputRoot, task)
 
-    const started = startUnownedJob({
-      kind: 'av_transcribe',
-      label: `av transcribe ${newTaskId}`,
-      runner: (ctx) => executeTranscribePipeline({ taskId: newTaskId, ...ctx }),
-    })
+    let started
+    try {
+      started = startUnownedJob({
+        kind: 'av_transcribe',
+        label: `av transcribe ${newTaskId}`,
+        runner: (ctx) => executeTranscribePipeline({ taskId: newTaskId, ...ctx }),
+      })
+    } catch (err) {
+      await rm(paths.dir, { recursive: true, force: true }).catch(() => {})
+      throw err
+    }
 
     return {
       task_id: newTaskId,
