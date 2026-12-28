@@ -45,5 +45,14 @@
     "video",
     "media-models"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wellsoren/dsh-av-suite.git"
+  },
+  "homepage": "https://github.com/wellsoren/dsh-av-suite#readme",
+  "bugs": {
+    "url": "https://github.com/wellsoren/dsh-av-suite/issues"
+  },
+  "author": "wellsoren",
   "license": "MIT"
 }
