@@ -10,6 +10,7 @@ window.__ModuleLoader__.load({
     const TEST_API = '/api/dsh-media-models/test-connection'
     const PROFILE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
     const CREDENTIAL_REF_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
+    const MAX_DESCRIBE_REFS = 64
 
     // Convenience form templates only — zero models are hardcoded into Host runtime logic.
     const PRESETS = [
@@ -486,6 +487,18 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function unwrapRemote(res, fallbackMessage) {
+      if (res && typeof res === 'object' && typeof res.ok === 'boolean') {
+        if (res.ok) return { ok: true, value: res.value }
+        return {
+          ok: false,
+          code: res.error?.code,
+          message: res.error?.message || fallbackMessage || 'Remote request failed',
+        }
+      }
+      return { ok: true, value: res }
+    }
+
     function validateUrlClient(raw) {
       if (!raw || !raw.trim()) return false
       try {
@@ -549,6 +562,7 @@ window.__ModuleLoader__.load({
     function createPanel(ctx, t) {
       return function MediaModelsPanel() {
         const [loading, setLoading] = useState(true)
+        const [loadError, setLoadError] = useState(null)
         const [writable, setWritable] = useState(true)
         const [ns, setNs] = useState(null)
         const [revision, setRevision] = useState(undefined)
@@ -581,8 +595,14 @@ window.__ModuleLoader__.load({
 
         const loadAll = useCallback(async () => {
           try {
-            const desc = await ctx.remote.settings.describe()
+            const descRes = unwrapRemote(await ctx.remote.settings.describe(), 'Failed to load settings')
             if (!mountedRef.current) return
+            if (!descRes.ok) {
+              setLoadError(descRes.message)
+              return
+            }
+            setLoadError(null)
+            const desc = descRes.value && typeof descRes.value === 'object' ? descRes.value : {}
             setWritable(Boolean(desc?.writable))
             const entry = findMediaNamespace(desc)
             if (!entry) {
@@ -609,8 +629,19 @@ window.__ModuleLoader__.load({
             )
             if (refs.length > 0 && ctx.remote.credentials?.describe) {
               try {
-                const map = await ctx.remote.credentials.describe(refs)
-                if (mountedRef.current) setCredMap(map || {})
+                const merged = {}
+                let hadOk = false
+                for (let i = 0; i < refs.length; i += MAX_DESCRIBE_REFS) {
+                  const chunkRes = unwrapRemote(
+                    await ctx.remote.credentials.describe(refs.slice(i, i + MAX_DESCRIBE_REFS)),
+                    'Failed to describe credentials',
+                  )
+                  if (chunkRes.ok && chunkRes.value && typeof chunkRes.value === 'object') {
+                    Object.assign(merged, chunkRes.value)
+                    hadOk = true
+                  }
+                }
+                if (mountedRef.current && hadOk) setCredMap(merged)
               } catch {
                 // Keep previous credMap on transient error
               }
@@ -619,7 +650,7 @@ window.__ModuleLoader__.load({
             }
           } catch (err) {
             if (mountedRef.current) {
-              setNotice({ kind: 'err', text: String(err?.message || err) })
+              setLoadError(String(err?.message || err))
             }
           } finally {
             if (mountedRef.current) setLoading(false)
@@ -656,9 +687,22 @@ window.__ModuleLoader__.load({
                 profiles: nextProfiles,
                 defaults: nextDefault ? { asr: nextDefault } : {},
               }
-              const updated = await ctx.remote.settings.replace(ns, payload, revision)
+              const replaceRes = unwrapRemote(
+                await ctx.remote.settings.replace(ns, payload, revision),
+                'Failed to save settings',
+              )
               if (!mountedRef.current) return false
-              setRevision(updated?.revision)
+              if (!replaceRes.ok) {
+                const msg = replaceRes.message
+                if (replaceRes.code === 'settings/conflict' || /conflict|revision/i.test(msg)) {
+                  await loadAll()
+                  setNotice({ kind: 'err', text: t('notice.conflict') })
+                } else {
+                  setNotice({ kind: 'err', text: msg })
+                }
+                return false
+              }
+              setRevision(replaceRes.value?.revision)
               await loadAll()
               setNotice({ kind: 'ok', text: t('notice.saved') })
               return true
@@ -771,7 +815,11 @@ window.__ModuleLoader__.load({
           const secretToWrite = form.apiKeyWrite
           if (credentialRef && secretToWrite && secretToWrite.trim()) {
             try {
-              await ctx.remote.credentials.set(credentialRef, secretToWrite.trim())
+              const keyRes = unwrapRemote(
+                await ctx.remote.credentials.set(credentialRef, secretToWrite.trim()),
+                'Failed to save API key',
+              )
+              if (!keyRes.ok) return setFormError(keyRes.message)
             } catch (err) {
               return setFormError(String(err?.message || err))
             }
@@ -857,7 +905,14 @@ window.__ModuleLoader__.load({
           setKeySaving(true)
           setKeyError(null)
           try {
-            await ctx.remote.credentials.set(keyModalRef, keyInput.trim())
+            const res = unwrapRemote(
+              await ctx.remote.credentials.set(keyModalRef, keyInput.trim()),
+              'Failed to save API key',
+            )
+            if (!res.ok) {
+              setKeyError(res.message)
+              return
+            }
             setKeyInput('')
             setKeyModalRef(null)
             setNotice({ kind: 'ok', text: t('notice.keySaved') })
@@ -874,7 +929,14 @@ window.__ModuleLoader__.load({
           setKeySaving(true)
           setKeyError(null)
           try {
-            await ctx.remote.credentials.unset(keyModalRef)
+            const res = unwrapRemote(
+              await ctx.remote.credentials.unset(keyModalRef),
+              'Failed to clear API key',
+            )
+            if (!res.ok) {
+              setKeyError(res.message)
+              return
+            }
             setKeyConfirmClear(false)
             setKeyInput('')
             setKeyModalRef(null)
@@ -936,15 +998,16 @@ window.__ModuleLoader__.load({
                     className: 'mm-btn mm-btn-primary',
                     type: 'button',
                     onClick: openAddForm,
-                    disabled: !writable || !ns || saving,
+                    disabled: loading || !writable || !ns || saving,
                   },
                   t('action.add'),
                 ),
               ),
             ),
 
-            !writable ? h('div', { className: 'mm-banner mm-banner-err' }, t('notice.readOnly')) : null,
-            !loading && !ns ? h('div', { className: 'mm-banner mm-banner-err' }, t('notice.nsMissing')) : null,
+            loadError ? h('div', { className: 'mm-banner mm-banner-err' }, loadError) : null,
+            !loading && !loadError && !writable ? h('div', { className: 'mm-banner mm-banner-err' }, t('notice.readOnly')) : null,
+            !loading && !loadError && !ns ? h('div', { className: 'mm-banner mm-banner-err' }, t('notice.nsMissing')) : null,
             notice
               ? h(
                   'div',
