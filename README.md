@@ -18,7 +18,7 @@
 2. **侧栏管理与只写密钥**：左侧栏入口打开主区“媒体模型”页，增删改、启停、设默认，通过 DSH 标准凭据服务只写录入/替换密钥。
 3. **内置连接测试**：提供免费 `GET /models` 测试与可选 0.5 秒静音 WAV `/audio/transcriptions` 音频探针，结果含延迟、HTTP 状态与请求 ID。
 4. **长音频确定性流水线**：ffmpeg 抽音（零 `ffprobe`）、静音切块与重叠去重、动态重切、双层独占锁 + stale lock 回收、断点续跑与 unowned 后台任务。
-5. **人工校对定稿工作台**：左侧栏「转写工作台」提供任务列表、HTTP Range 流式音频播放（倍速/快捷键）、词级差异高亮与定位、在线编辑保存草稿、一键确认定稿并异步启动 Markdown 排版规整（同时保留 `/av-confirm` 快捷命令）。
+5. **人工校对定稿工作台**：左侧栏「转写工作台」提供任务列表、HTTP Range 流式音频播放（倍速/快捷键）、三类词级差异对比（AI 改动 / 双 ASR 差异 / 人工校对对比）、在线编辑保存草稿、一键确认定稿并异步启动 Markdown 排版规整。
 
 ## 适用场景
 
@@ -50,8 +50,7 @@ dsh --profile web --dump-config
 4. 在 `av-transcribe` 设置中配置 `outputRoot`（绝对路径，如 `/home/user/av-transcribe-output`）与 `asr.primaryProfile`（例如 `local-asr`）。
 5. 常用交互：
    - Agent 工具：`media_model_list`、`media_asr_transcribe`、`av_transcribe`、`av_status`
-   - 推荐人工定稿方式：打开左侧栏 **转写工作台**，听音频、对比差异、编辑修改后点击 **确认定稿并开始规整**（无需记忆任务 ID）
-   - 快捷命令（可选）：`/av-confirm`（无参列出待校对任务），或 `/av-confirm <task-id> [human|draft|raw]`
+   - 人工校对定稿：打开左侧栏 **转写工作台**，边听音频边对比差异（支持切换 **AI 改动对比 / 双 ASR 差异 / 人工校对对比**），编辑修改后点击 **确认定稿并开始规整**（不提供斜杠命令或 AI 定稿工具）
 
 运行本地单元测试（无需真实密钥或联网）：
 

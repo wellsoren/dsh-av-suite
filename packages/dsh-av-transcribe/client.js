@@ -65,11 +65,17 @@ window.__ModuleLoader__.load({
       'mode.diff': '差异总览',
       'ref.proofreadDiff': 'AI 改动对比',
       'ref.compareDiff': '双 ASR 差异',
+      'ref.humanDiff': '人工校对对比',
+      'humanBase.draft': '对比 AI 校对稿',
+      'humanBase.primary': '对比主 ASR 原稿',
+      'action.saveAndCompare': '保存草稿并查看对比',
+      'empty.noHumanDiff': '尚未保存人工编辑草稿。修改右侧文本并保存后，可在这里逐词对比你改了哪些地方。',
       'ref.primary': '主 ASR 原稿',
       'ref.compare': '对照 ASR 原稿',
       'ref.draft': 'AI 校对稿',
       'tab.transcriptMd': '规整版 Markdown',
       'tab.transcriptTxt': '正式纯文本',
+      'tab.humanDiff': '人工校对对比',
       'tab.proofreadDiff': 'AI 改动对比',
       'tab.compareDiff': '双 ASR 差异',
       'tab.failedDraft': '失败排版草稿',
@@ -170,11 +176,17 @@ window.__ModuleLoader__.load({
       'mode.diff': 'Diff Overview',
       'ref.proofreadDiff': 'AI Changes',
       'ref.compareDiff': 'Dual ASR Diff',
+      'ref.humanDiff': 'Human Edit Diff',
+      'humanBase.draft': 'vs AI Draft',
+      'humanBase.primary': 'vs Raw ASR',
+      'action.saveAndCompare': 'Save & Compare',
+      'empty.noHumanDiff': 'No saved human draft yet. Edit the transcript and save to see your token-level changes here.',
       'ref.primary': 'Primary ASR',
       'ref.compare': 'Compare ASR',
       'ref.draft': 'AI Draft',
       'tab.transcriptMd': 'Formatted Markdown',
       'tab.transcriptTxt': 'Final Plain Text',
+      'tab.humanDiff': 'Human Edit Diff',
       'tab.proofreadDiff': 'AI Changes',
       'tab.compareDiff': 'Dual ASR Diff',
       'tab.failedDraft': 'Failed Format Draft',
@@ -795,8 +807,9 @@ window.__ModuleLoader__.load({
 
         // View tabs
         const [viewMode, setViewMode] = useState('split') // 'split' | 'edit' | 'diff'
-        const [refTab, setRefTab] = useState('proofreadDiff') // 'proofreadDiff' | 'compareDiff' | 'primary' | 'compare' | 'draft'
+        const [refTab, setRefTab] = useState('proofreadDiff') // 'proofreadDiff' | 'compareDiff' | 'humanDiff' | 'primary' | 'compare' | 'draft'
         const [doneTab, setDoneTab] = useState('transcriptMd')
+        const [humanDiffBase, setHumanDiffBase] = useState('draft') // 'draft' | 'primary'
         const [activeDiffIdx, setActiveDiffIdx] = useState(0)
         const [copiedKey, setCopiedKey] = useState(null)
 
@@ -863,7 +876,10 @@ window.__ModuleLoader__.load({
                 setActiveDiffIdx(0)
                 if (res.diffs?.proofread) setRefTab('proofreadDiff')
                 else if (res.diffs?.compare) setRefTab('compareDiff')
+                else if (res.diffs?.humanVsDraft || res.diffs?.humanVsPrimary) setRefTab('humanDiff')
                 else setRefTab('primary')
+                if (res.diffs?.humanVsDraft) setHumanDiffBase('draft')
+                else if (res.diffs?.humanVsPrimary) setHumanDiffBase('primary')
                 if (res.texts?.transcriptMd) setDoneTab('transcriptMd')
                 else setDoneTab('transcriptTxt')
               }
@@ -982,7 +998,7 @@ window.__ModuleLoader__.load({
           setNotice(null)
         }
 
-        const handleSaveDraft = async () => {
+        const handleSaveDraft = async ({ openDiff = false } = {}) => {
           if (!selectedId || !editorText.trim()) return
           setSavingDraft(true)
           setNotice(null)
@@ -996,6 +1012,10 @@ window.__ModuleLoader__.load({
             setNotice({ kind: 'ok', text: t('notice.draftSaved') })
             await loadDetail(selectedId, { silent: true, preserveEditor: true })
             await loadList({ silent: true })
+            if (openDiff) {
+              setRefTab('humanDiff')
+              setActiveDiffIdx(0)
+            }
           } catch (err) {
             setNotice({ kind: 'err', text: String(err?.message ?? err) })
           } finally {
@@ -1087,12 +1107,26 @@ window.__ModuleLoader__.load({
           else el.pause()
         }
 
+        const resolveHumanDiffObj = useCallback(() => {
+          if (!detail) return null
+          if (humanDiffBase === 'primary' && detail.diffs?.humanVsPrimary) return detail.diffs.humanVsPrimary
+          if (detail.diffs?.humanVsDraft) return detail.diffs.humanVsDraft
+          return detail.diffs?.humanVsPrimary ?? null
+        }, [detail, humanDiffBase])
+
         const activeDiffObj = useMemo(() => {
           if (!detail) return null
+          if (detail.task?.confirmed) {
+            if (doneTab === 'humanDiff') return resolveHumanDiffObj()
+            if (doneTab === 'compareDiff') return detail.diffs?.compare ?? null
+            if (doneTab === 'proofreadDiff') return detail.diffs?.proofread ?? null
+            return null
+          }
+          if (refTab === 'humanDiff') return resolveHumanDiffObj()
           if (refTab === 'compareDiff') return detail.diffs?.compare ?? null
           if (refTab === 'proofreadDiff') return detail.diffs?.proofread ?? null
           return null
-        }, [detail, refTab])
+        }, [detail, refTab, doneTab, resolveHumanDiffObj])
 
         const stepDiff = (delta) => {
           const total = activeDiffObj?.diffCount ?? 0
@@ -1160,8 +1194,85 @@ window.__ModuleLoader__.load({
           )
         }
 
+        const renderHumanDiffPane = ({ allowSaveAction = false } = {}) => {
+          const hasDraftDiff = Boolean(detail?.diffs?.humanVsDraft)
+          const hasPrimaryDiff = Boolean(detail?.diffs?.humanVsPrimary)
+          const hasAny = hasDraftDiff || hasPrimaryDiff
+          if (!hasAny) {
+            return h(
+              'div',
+              { className: 'avw-empty', style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' } },
+              h('div', null, t('empty.noHumanDiff')),
+              allowSaveAction && editorText.trim()
+                ? h(
+                    'button',
+                    {
+                      className: 'avw-btn avw-btn-primary',
+                      type: 'button',
+                      disabled: savingDraft,
+                      onClick: () => void handleSaveDraft({ openDiff: true }),
+                    },
+                    savingDraft ? t('action.saving') : t('action.saveAndCompare'),
+                  )
+                : null,
+            )
+          }
+          const activeHumanDiff = resolveHumanDiffObj()
+          const effectiveBase = humanDiffBase === 'primary' && hasPrimaryDiff ? 'primary' : hasDraftDiff ? 'draft' : 'primary'
+          return h(
+            'div',
+            null,
+            hasDraftDiff && hasPrimaryDiff
+              ? h(
+                  'div',
+                  { style: { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '10px', flexWrap: 'wrap' } },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: `avw-speed-btn${effectiveBase === 'draft' ? ' is-active' : ''}`,
+                      onClick: () => {
+                        setHumanDiffBase('draft')
+                        setActiveDiffIdx(0)
+                      },
+                    },
+                    t('humanBase.draft'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: `avw-speed-btn${effectiveBase === 'primary' ? ' is-active' : ''}`,
+                      onClick: () => {
+                        setHumanDiffBase('primary')
+                        setActiveDiffIdx(0)
+                      },
+                    },
+                    t('humanBase.primary'),
+                  ),
+                  allowSaveAction && dirty
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'avw-btn avw-btn-sm',
+                          disabled: savingDraft,
+                          onClick: () => void handleSaveDraft({ openDiff: true }),
+                        },
+                        savingDraft ? t('action.saving') : t('action.saveAndCompare'),
+                      )
+                    : null,
+                )
+              : null,
+            renderDiffContent(activeHumanDiff),
+          )
+        }
+
         const renderRefPaneBody = (currentRefTab) => {
           if (!detail) return null
+          if (currentRefTab === 'humanDiff') {
+            return renderHumanDiffPane({ allowSaveAction: true })
+          }
           if (currentRefTab === 'proofreadDiff') {
             return detail.diffs?.proofread
               ? renderDiffContent(detail.diffs.proofread)
@@ -1249,6 +1360,7 @@ window.__ModuleLoader__.load({
             [
               { id: 'proofreadDiff', label: t('ref.proofreadDiff'), show: Boolean(detail?.diffs?.proofread) },
               { id: 'compareDiff', label: t('ref.compareDiff'), show: Boolean(detail?.diffs?.compare) },
+              { id: 'humanDiff', label: t('ref.humanDiff'), show: true },
               { id: 'primary', label: t('ref.primary'), show: true },
               { id: 'compare', label: t('ref.compare'), show: Boolean(detail?.texts?.compare) },
               { id: 'draft', label: t('ref.draft'), show: Boolean(detail?.texts?.draft) },
@@ -1470,6 +1582,7 @@ window.__ModuleLoader__.load({
                   [
                     { id: 'transcriptMd', label: t('tab.transcriptMd'), show: true },
                     { id: 'transcriptTxt', label: t('tab.transcriptTxt'), show: true },
+                    { id: 'humanDiff', label: t('tab.humanDiff'), show: Boolean(detail.diffs?.humanVsDraft || detail.diffs?.humanVsPrimary) },
                     { id: 'proofreadDiff', label: t('tab.proofreadDiff'), show: Boolean(detail.diffs?.proofread) },
                     { id: 'compareDiff', label: t('tab.compareDiff'), show: Boolean(detail.diffs?.compare) },
                     { id: 'failedDraft', label: t('tab.failedDraft'), show: Boolean(detail.texts?.formatFailedDraft) },
@@ -1483,13 +1596,18 @@ window.__ModuleLoader__.load({
                           key: tab.id,
                           type: 'button',
                           className: `avw-tab${doneTab === tab.id ? ' is-active' : ''}`,
-                          onClick: () => setDoneTab(tab.id),
+                          onClick: () => {
+                            setDoneTab(tab.id)
+                            setActiveDiffIdx(0)
+                          },
                         },
                         tab.label,
                       ),
                     ),
                 ),
-                doneTab === 'transcriptMd' && detail.texts?.transcriptMd
+                (doneTab === 'humanDiff' || doneTab === 'proofreadDiff' || doneTab === 'compareDiff') && activeDiffObj?.diffCount > 0
+                  ? renderDiffNavBar(activeDiffObj)
+                  : doneTab === 'transcriptMd' && detail.texts?.transcriptMd
                   ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void handleCopy('md', detail.texts.transcriptMd) }, copiedKey === 'md' ? t('action.copied') : t('action.copy'))
                   : doneTab === 'transcriptTxt' && detail.texts?.transcript
                     ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void handleCopy('txt', detail.texts.transcript) }, copiedKey === 'txt' ? t('action.copied') : t('action.copy'))
@@ -1502,6 +1620,8 @@ window.__ModuleLoader__.load({
                   ? detail.texts?.transcriptMd || h('div', { className: 'avw-empty' }, t('label.noMd'))
                   : doneTab === 'transcriptTxt'
                     ? detail.texts?.transcript || ''
+                    : doneTab === 'humanDiff'
+                      ? renderHumanDiffPane({ allowSaveAction: false })
                     : doneTab === 'proofreadDiff'
                       ? renderDiffContent(detail.diffs?.proofread)
                       : doneTab === 'compareDiff'

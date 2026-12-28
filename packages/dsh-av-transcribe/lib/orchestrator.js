@@ -1394,7 +1394,8 @@ export function createOrchestrator({
     }
     if (humanText !== null && draftText !== null) {
       diffs.humanVsDraft = computeTokenDiff(draftText, humanText)
-    } else if (humanText !== null && primaryText !== null) {
+    }
+    if (humanText !== null && primaryText !== null) {
       diffs.humanVsPrimary = computeTokenDiff(primaryText, humanText)
     }
 
@@ -1555,7 +1556,7 @@ export function createOrchestrator({
   }
 
   /**
-   * Human-only confirmation logic (used by both the Workbench UI and `/av-confirm`).
+   * Human-only confirmation logic invoked by the authenticated Workbench UI.
    * Supports `choice: 'human' | 'draft' | 'raw'` and optional inline `editedText`.
    * Validates artifact integrity (missing source video only warns), backs up
    * `transcript.txt` to `history/`, atomically replaces it, records `sourceKind`,

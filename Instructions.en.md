@@ -22,7 +22,7 @@ dsh-av-suite/
         tools.js                  # media_model_list / media_asr_transcribe
         routes.js                 # POST /api/dsh-media-models/test-connection
     dsh-av-transcribe/            # Host + Client orchestrator & human proofreading workbench
-      index.js                    # inject: tools, commands, jobs, llm, mediaModels (optional inject connection for routes)
+      index.js                    # inject: tools, jobs, llm, mediaModels (optional inject connection for routes)
       client.js                   # Lazy-CJS Web Client (sidebar "Transcripts" entry + review/diff/edit/confirm UI)
       lib/
         config.js                 # Pure static validators & snapshots (zero external deps)
@@ -38,7 +38,6 @@ dsh-av-suite/
         orchestrator.js           # Full pipeline, human draft save, confirmation gate, audio info, async format, resume
         routes.js                 # /api/dsh-av-transcribe/* authenticated routes (incl. HTTP Range 206 audio streaming)
         tools.js                  # av_transcribe / av_status
-        commands.js               # /av-confirm (lists pending tasks when called without args; supports human|draft|raw)
 ```
 
 ## 2. `ctx.mediaModels` Service Contract (`apiVersion: 1`)
@@ -102,7 +101,7 @@ dsh-av-suite/
 - Task directory lock: `<outputRoot>/<taskId>/.task.lock`
 - Both record `{ pid, token, taskId, jobId, startedAt, heartbeatAt }` with heartbeat renewal and safe stale-lock recovery when the PID is dead or heartbeat expires.
 - Jobs are started via `ctx.jobs.start` **without `owner`** (unowned mode) so long tasks outlive the originating session; disk `task.json` and `av_status` are the source of truth.
-- Confirmation via the **Transcripts** workbench or `/av-confirm` verifies task artifact integrity (missing source media only adds a warning), supports saving `proofread/human.txt`, records `sourceKind: 'human_edited' | 'llm_draft' | 'rule_fallback_draft' | 'raw_asr'`, backs up `transcript.txt` into `history/`, atomically replaces `transcript.txt`, starts an async unowned `av_format` job, and returns immediately.
+- Confirmation is performed exclusively through the **Transcripts** workbench (no slash command and no LLM confirm tool): verifies task artifact integrity (missing source media only adds a warning), supports saving `proofread/human.txt` (with inline token-level Human Edit Diff against both AI draft and primary ASR), records `sourceKind: 'human_edited' | 'llm_draft' | 'rule_fallback_draft' | 'raw_asr'`, backs up `transcript.txt` into `history/`, atomically replaces `transcript.txt`, starts an async unowned `av_format` job, and returns immediately.
 - Workbench routes (all registered via `ctx.connection.fetch.register()`, owner-authenticated same-origin):
   - `GET /api/dsh-av-transcribe/tasks` — task list with summary flags (`needs_review`, `confirmed`, `has_audio`, etc.)
   - `GET /api/dsh-av-transcribe/task?taskId=...` — task detail, texts, reports, token-level diffs, and history

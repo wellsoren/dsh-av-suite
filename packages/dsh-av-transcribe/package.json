@@ -1,7 +1,7 @@
 {
   "name": "dsh-av-transcribe",
   "version": "0.1.0",
-  "description": "Deterministic local audio/video transcription orchestrator for DeepSeek Harness: ffmpeg extraction, silence-aware chunking, overlap merge, checkpoints, dual locks, LLM proofreading/formatting, and /av-confirm.",
+  "description": "Deterministic local audio/video transcription orchestrator and visual human proofreading workbench for DeepSeek Harness: ffmpeg extraction, silence-aware chunking, overlap merge, checkpoints, dual locks, LLM proofreading/formatting, and one-click confirmation UI.",
   "type": "module",
   "main": "./index.js",
   "exports": {

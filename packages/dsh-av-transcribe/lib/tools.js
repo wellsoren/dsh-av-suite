@@ -3,7 +3,7 @@
  * - av_transcribe
  * - av_status
  *
- * Notice: NO confirm tool exists here. Only the human `/av-confirm` command can finalize transcript.txt.
+ * Notice: NO confirm tool exists here. Only human confirmation in the sidebar "转写工作台" (Transcripts) workbench can finalize transcript.txt.
  */
 import { defineTool } from '@deepseek-ai/dsh-tools'
 
@@ -21,7 +21,7 @@ const JSON_OBJECT_OUTPUT = {
 export function createAvTools(orchestrator) {
   const transcribeTool = defineTool({
     name: 'av_transcribe',
-    description: 'Start a new local audio/video transcription task or resume an existing task_id in an unowned background job. Returns immediately with task_id and job_id. Never confirms or finalizes transcripts (users must run /av-confirm).',
+    description: 'Start a new local audio/video transcription task or resume an existing task_id in an unowned background job. Returns immediately with task_id and job_id. Never confirms or finalizes transcripts (users review, edit, and confirm in the sidebar Transcripts workbench).',
     parameters: {
       source: {
         type: 'string',

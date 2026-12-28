@@ -18,7 +18,7 @@ Key capabilities:
 2. **Sidebar UI & write-only credentials**: Left-sidebar entry opening a main-area **Media Models** page for full CRUD, enable/disable, default selection, and write-only credential entry/replacement via DSH `remote.credentials`.
 3. **Built-in connection testing**: Free `GET /models` check plus an optional 0.5s silent-WAV `/audio/transcriptions` audio probe returning latency, HTTP status, and request ID.
 4. **Deterministic long-audio pipeline**: `ffmpeg` extraction (zero `ffprobe`), silence-aware chunking, overlap anchor deduplication, dynamic resplitting, dual exclusive locks with stale-lock recovery, and unowned background jobs.
-5. **Human proofreading & confirmation workbench**: Left-sidebar **Transcripts** panel with task list, HTTP Range audio streaming (speed & hotkeys), token-level diff highlighting/navigation, inline editing & draft saving, and one-click confirm + async Markdown formatting (plus `/av-confirm` shortcut).
+5. **Human proofreading & confirmation workbench**: Left-sidebar **Transcripts** panel with task list, HTTP Range audio streaming (speed & hotkeys), three token-level diff views (AI Changes / Dual ASR Diff / Human Edit Diff), inline editing & draft saving, and one-click confirm + async Markdown formatting.
 
 ## Use Cases
 
@@ -48,8 +48,7 @@ Both `dsh-media-models` and `dsh-av-transcribe` also include their own `cordis.p
 4. Configure `outputRoot` (absolute path) and `asr.primaryProfile` in `av-transcribe`.
 5. Use:
    - Agent tools: `media_model_list`, `media_asr_transcribe`, `av_transcribe`, `av_status`
-   - Recommended human review: open **Transcripts** in the left sidebar to listen, compare diffs, edit, and click **Confirm & Format** (no task IDs to memorize)
-   - Optional command shortcut: `/av-confirm` (lists pending tasks when called with no args), or `/av-confirm <task-id> [human|draft|raw]`
+   - Human review & confirmation: open **Transcripts** in the left sidebar to listen, compare diffs (**AI Changes / Dual ASR Diff / Human Edit Diff**), edit, and click **Confirm & Format** (no slash command or LLM confirm tool)
 
 Run local unit tests (no API keys or network required):
 

@@ -22,7 +22,7 @@ dsh-av-suite/
         tools.js                  # media_model_list / media_asr_transcribe
         routes.js                 # POST /api/dsh-media-models/test-connection
     dsh-av-transcribe/            # Host + Client 编排与人工校对工作台
-      index.js                    # inject: tools, commands, jobs, llm, mediaModels（可选 inject connection 注册工作台路由）
+      index.js                    # inject: tools, jobs, llm, mediaModels（可选 inject connection 注册工作台路由）
       client.js                   # lazy-CJS Web Client（左侧栏“转写工作台”入口 + 听审/差异/编辑/定稿主区）
       lib/
         config.js                 # 静态校验与快照（零外部依赖）
@@ -38,7 +38,6 @@ dsh-av-suite/
         orchestrator.js           # 完整流水线、人工草稿、确认门禁、音频信息、异步规整与续跑
         routes.js                 # /api/dsh-av-transcribe/* 认证同源路由（含 HTTP Range 206 音频流）
         tools.js                  # av_transcribe / av_status
-        commands.js               # /av-confirm（无参列待校对任务，支持 human|draft|raw）
 ```
 
 ## 2. `ctx.mediaModels` 服务契约（`apiVersion: 1`）
@@ -102,7 +101,7 @@ dsh-av-suite/
 - 任务目录锁：`<outputRoot>/<taskId>/.task.lock`
 - 锁字段：`{ pid, token, taskId, jobId, startedAt, heartbeatAt }`；定时续租，若 PID 已退出或心跳超时，安全回收 stale lock 并记录 warning。
 - 后台任务：`ctx.jobs.start` **不传 `owner`**（unowned 模式），使长任务脱离原会话生命周期存活；终态以磁盘 `task.json` 与 `av_status` 为准。
-- 确认流程：「转写工作台」或 `/av-confirm` 校验任务产物完整性（原视频消失仅写 warning）→ 支持先保存 `proofread/human.txt` → 写 `sourceKind: 'human_edited' | 'llm_draft' | 'rule_fallback_draft' | 'raw_asr'` → 备份到 `history/` → 原子替换 `transcript.txt` → 异步启动 `av_format` 后台任务并立即返回 `job_id`。
+- 确认流程：仅通过「转写工作台」执行（无斜杠命令、无 AI 定稿工具）→ 校验任务产物完整性（原视频消失仅写 warning）→ 支持先保存 `proofread/human.txt`（并在工作台同时提供相对 AI 校对稿与主 ASR 原稿的词级人工校对对比）→ 写 `sourceKind: 'human_edited' | 'llm_draft' | 'rule_fallback_draft' | 'raw_asr'` → 备份到 `history/` → 原子替换 `transcript.txt` → 异步启动 `av_format` 后台任务并立即返回 `job_id`。
 - 工作台路由（均为 `ctx.connection.fetch.register()` 认证同源路由，仅 owner 可访问）：
   - `GET /api/dsh-av-transcribe/tasks`：任务列表与状态标志（`needs_review`、`confirmed`、`has_audio` 等）
   - `GET /api/dsh-av-transcribe/task?taskId=...`：任务详情、各版本文本、报告、词级 diff 与历史备份
