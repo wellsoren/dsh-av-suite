@@ -37,6 +37,7 @@ export function apply(ctx, config) {
     jobs: ctx.jobs,
     logger,
   })
+  ctx.effect?.(() => () => orchestrator.dispose())
 
   // Register model-facing tools (av_transcribe, av_status — NO confirm tool)
   for (const tool of createAvTools(orchestrator)) {

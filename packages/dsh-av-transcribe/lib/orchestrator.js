@@ -11,6 +11,7 @@
  * - Human-only confirmation with artifact integrity checks + async unowned format job
  * - Standalone format retry for already-confirmed tasks
  */
+import { randomBytes } from 'node:crypto'
 import { copyFile, mkdir, readFile, rm, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { snapshotAvConfig, validateStaticConfig } from './config.js'
@@ -980,35 +981,97 @@ export function createOrchestrator({
 
   /**
    * Launch an unowned background job (omits `owner` so long jobs survive session disposal).
+   * Supports real DSH `jobs.start()` returning a string JobId (as well as `{ id }` test doubles).
+   * When no global job controller serves unscoped host plugins (JOB_CONTROLLER_UNAVAILABLE,
+   * the default when `@deepseek-ai/dsh-tool-jobs` is only mounted inside agent presets),
+   * falls back cleanly to a detached in-process runner whose progress/state lives on disk.
    */
+  const localJobs = new Map()
+
+  function runDetachedLocal({ kind, label, runner }) {
+    const id = `${kind}-${randomBytes(8).toString('hex')}`
+    const controller = new AbortController()
+    const handle = {
+      id,
+      append() {},
+      updateProgress(line) {
+        logger?.debug?.(`dsh-av-transcribe [${id}] ${line}`)
+      },
+    }
+    const done = Promise.resolve()
+      .then(() => runner({ signal: controller.signal, job: handle }))
+      .then(
+        (outcome) => ({
+          status: outcome?.status ?? 'completed',
+          ...(outcome?.detail ? { detail: outcome.detail } : {}),
+        }),
+        (err) => {
+          logger?.warn?.(`dsh-av-transcribe [${id}] ${label} failed: ${err?.message ?? err}`)
+          return {
+            status: controller.signal.aborted ? 'killed' : 'failed',
+            detail: String(err?.message ?? err).slice(0, 300),
+          }
+        },
+      )
+      .finally(() => {
+        localJobs.delete(id)
+      })
+    localJobs.set(id, { id, kind, label, controller, done })
+    return { id }
+  }
+
   function startUnownedJob({ kind, label, runner }) {
     const controller = new AbortController()
-    const started = jobs.start({
-      kind,
-      label,
-      // Explicitly omit `owner` -> unowned job survives session destruction
-      run(jobHandle) {
-        const done = Promise.resolve()
-          .then(() => runner({ signal: controller.signal, job: jobHandle }))
-          .then(
-            (outcome) => ({
-              status: outcome?.status ?? 'completed',
-              ...(outcome?.detail ? { detail: outcome.detail } : {}),
-            }),
-            (err) => ({
-              status: controller.signal.aborted ? 'killed' : 'failed',
-              detail: String(err?.message ?? err).slice(0, 300),
-            }),
-          )
-        return {
-          cancel(reason) {
-            controller.abort(reason ? new Error(String(reason)) : undefined)
-          },
-          done,
-        }
-      },
-    })
-    return started
+    try {
+      const started = jobs.start({
+        kind,
+        label,
+        // Explicitly omit `owner` -> unowned job survives session destruction
+        run(jobHandle) {
+          const done = Promise.resolve()
+            .then(() => runner({ signal: controller.signal, job: jobHandle }))
+            .then(
+              (outcome) => ({
+                status: outcome?.status ?? 'completed',
+                ...(outcome?.detail ? { detail: outcome.detail } : {}),
+              }),
+              (err) => ({
+                status: controller.signal.aborted ? 'killed' : 'failed',
+                detail: String(err?.message ?? err).slice(0, 300),
+              }),
+            )
+          return {
+            cancel(reason) {
+              controller.abort(reason ? new Error(String(reason)) : undefined)
+            },
+            done,
+          }
+        },
+      })
+      const jobId = typeof started === 'string' ? started : started?.id
+      if (!jobId) {
+        throw makeError('AV_JOB_START_FAILED', 'jobs.start() did not return a job ID')
+      }
+      return { id: jobId }
+    } catch (err) {
+      if (
+        err?.code === 'JOB_CONTROLLER_UNAVAILABLE' ||
+        /no job controller serves this agent/i.test(String(err?.message ?? ''))
+      ) {
+        logger?.info?.(
+          `dsh-av-transcribe: no global job controller attached; running ${kind} ("${label}") as detached local task`,
+        )
+        return runDetachedLocal({ kind, label, runner })
+      }
+      throw err
+    }
+  }
+
+  function dispose() {
+    for (const entry of localJobs.values()) {
+      entry.controller.abort(new Error('dsh-av-transcribe unloaded'))
+    }
+    localJobs.clear()
   }
 
   /**
@@ -1284,5 +1347,6 @@ export function createOrchestrator({
     startOrResume,
     getStatus,
     confirmTask,
+    dispose,
   }
 }
