@@ -53,6 +53,8 @@ function defaultSleep(ms, signal) {
  */
 async function callStreamOnce(llm, { provider, model, system, prompt, signal }) {
   let text = ''
+  let sawTextDelta = false
+  let blockEndText = ''
   let usage
   let finishReason = 'unknown'
   let finishFailure
@@ -74,13 +76,28 @@ async function callStreamOnce(llm, { provider, model, system, prompt, signal }) 
   for await (const chunk of stream) {
     if (!chunk || typeof chunk !== 'object') continue
     if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
+      sawTextDelta = true
       text += chunk.text
+    } else if (chunk.type === 'block-end' && chunk.block?.type === 'text' && typeof chunk.block.text === 'string') {
+      blockEndText += chunk.block.text
     } else if (chunk.type === 'usage') {
       usage = chunk.usage
     } else if (chunk.type === 'finish') {
-      finishReason = chunk.reason ?? 'unknown'
-      if (chunk.failure) finishFailure = chunk.failure
+      // DSH 0.3+ sends `chunk.reason` as `{ kind, failure? }`; keep string fallback for older test doubles.
+      if (typeof chunk.reason === 'string') {
+        finishReason = chunk.reason
+        if (chunk.failure) finishFailure = chunk.failure
+      } else if (chunk.reason && typeof chunk.reason === 'object') {
+        finishReason = chunk.reason.kind ?? 'unknown'
+        if (chunk.reason.failure || chunk.failure) {
+          finishFailure = chunk.reason.failure ?? chunk.failure
+        }
+      }
     }
+  }
+
+  if (!sawTextDelta && blockEndText) {
+    text = blockEndText
   }
 
   if (finishReason === 'aborted' || signal?.aborted) {
@@ -95,7 +112,7 @@ async function callStreamOnce(llm, { provider, model, system, prompt, signal }) 
     err.failure = finishFailure
     throw err
   }
-  if (finishReason === 'length') {
+  if (finishReason === 'length' || finishReason === 'max-tokens') {
     const err = new Error('LLM output truncated (finish reason: length)')
     err.code = 'TRUNCATED'
     throw err
@@ -193,7 +210,11 @@ export function createStickyLlmRunner({
     return {
       ok: false,
       authFailed: Boolean(authFatalError),
-      error: authFatalError ? String(authFatalError.message ?? authFatalError) : 'All configured models failed',
+      error: authFatalError
+        ? String(authFatalError.message ?? authFatalError)
+        : (attempts.length > 0
+          ? `All configured models failed (last: ${attempts[attempts.length - 1].reason || 'unknown'})`
+          : 'All configured models failed'),
       attempts,
     }
   }
