@@ -32,6 +32,8 @@ Key capabilities:
 ### Install
 
 ```bash
+# Local directory link-install: populate internal sub-package links first
+cd /path/to/dsh-av-suite && pnpm install --ignore-scripts
 dsh plugin --profile web add /path/to/dsh-av-suite
 dsh --profile web --dump-config
 ```

@@ -32,7 +32,8 @@
 ### 安装
 
 ```bash
-# 从本地目录安装到指定 profile（例如 web）
+# 从本地目录安装到指定 profile（本地 link 安装需先在组合包目录生成内部 node_modules）
+cd /path/to/dsh-av-suite && pnpm install --ignore-scripts
 dsh plugin --profile web add /path/to/dsh-av-suite
 
 # 安装后做配置回归验证
