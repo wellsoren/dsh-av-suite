@@ -6,9 +6,14 @@ import { join, relative, resolve } from 'node:path'
 import { atomicWriteJson, fileExists, readJsonIfExists } from './fs-utils.js'
 
 export const TASK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+export const ARCHIVE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/
 
 export function isValidTaskId(taskId) {
   return typeof taskId === 'string' && TASK_ID_RE.test(taskId) && !taskId.includes('..')
+}
+
+export function isValidArchiveId(archiveId) {
+  return typeof archiveId === 'string' && ARCHIVE_ID_RE.test(archiveId) && !archiveId.includes('..')
 }
 
 export function resolveSafeTaskDir(outputRoot, taskId) {
@@ -107,10 +112,32 @@ export async function listHistoryEntries(outputRoot, taskId) {
         kind: 'backup',
         timestamp: f.name.replace(/-transcript\.txt$/, ''),
       })
+    } else if (f.name.endsWith('-proofread.json')) {
+      const archiveId = f.name.replace(/-proofread\.json$/, '')
+      const meta = await readJsonIfExists(join(historyDir, f.name)).catch(() => null)
+      const hasText = await fileExists(join(historyDir, `${archiveId}-proofread-draft.txt`))
+      entries.push({
+        file: f.name,
+        archiveId,
+        kind: 'proofread',
+        timestamp: meta?.archivedAt ?? meta?.updatedAt ?? archiveId,
+        provider: meta?.provider ?? null,
+        model: meta?.stickyModel ?? null,
+        stickyKey: meta?.stickyKey ?? null,
+        status: meta?.status ?? null,
+        charCount: typeof meta?.charCount === 'number' ? meta.charCount : null,
+        riskCount: typeof meta?.riskCount === 'number' ? meta.riskCount : 0,
+        hasText,
+      })
     }
   }
   entries.sort((a, b) => String(b.file).localeCompare(String(a.file)))
   return entries
+}
+
+export async function listProofreadVersions(outputRoot, taskId) {
+  const entries = await listHistoryEntries(outputRoot, taskId)
+  return entries.filter((e) => e.kind === 'proofread' && e.hasText)
 }
 
 export function summarizeTask(task) {

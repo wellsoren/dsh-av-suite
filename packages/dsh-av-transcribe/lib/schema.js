@@ -18,10 +18,17 @@ const AsrSchema = z.object({
   retryMaxDelayMs: z.number().step(500).min(500).default(30_000).description('Max backoff delay in ms.'),
 })
 
+const LlmCandidateSchema = z.object({
+  provider: z.string().default('').description('DSH LLM provider route name (e.g. openai, tokendance).'),
+  model: z.string().default('').description('Text LLM model ID under this provider.'),
+})
+
 const LlmStageSchema = z.object({
   enabled: z.boolean().default(false).description('Enable this LLM stage.'),
-  provider: z.string().default('').description('DSH LLM provider route name (e.g. openai, tokendance).'),
-  models: z.array(z.string()).default([]).description('Ordered list of text LLM model IDs (sticky across chunks).'),
+  followDefault: z.boolean().default(false).description('Use DSH current default chat model as the first candidate.'),
+  candidates: z.array(LlmCandidateSchema).default([]).description('Ordered cross-provider fallback candidates [{ provider, model }].'),
+  provider: z.string().default('').description('Legacy DSH LLM provider route name (still supported for backward compatibility).'),
+  models: z.array(z.string()).default([]).description('Legacy ordered list of text LLM model IDs under `provider`.'),
   unitMaxChars: z.number().step(100).min(200).default(4_000).description('Max characters per LLM processing unit.'),
   maxAttemptsPerModel: z.number().step(1).min(1).max(5).default(2).description('Max retries per model for transient errors.'),
 })

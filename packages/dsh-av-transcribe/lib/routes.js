@@ -8,10 +8,15 @@
  * Endpoints:
  * - GET  /api/dsh-av-transcribe/tasks
  * - GET  /api/dsh-av-transcribe/task?taskId=...
+ * - GET  /api/dsh-av-transcribe/llm-options
+ * - GET  /api/dsh-av-transcribe/asr-options
+ * - GET  /api/dsh-av-transcribe/proofread-diff?taskId=...&base=...&target=...
  * - GET|HEAD /api/dsh-av-transcribe/audio?taskId=...  (HTTP Range 206 streaming)
+ * - POST /api/dsh-av-transcribe/start                 (create a new transcription task)
  * - POST /api/dsh-av-transcribe/draft                 (save human edited draft)
+ * - POST /api/dsh-av-transcribe/reproofread           (re-run AI proofreading from cached ASR)
  * - POST /api/dsh-av-transcribe/confirm               (human confirmation + async format)
- * - POST /api/dsh-av-transcribe/retry-format          (retry format on confirmed task)
+ * - POST /api/dsh-av-transcribe/retry-format          (retry/rerun format on confirmed task)
  * - POST /api/dsh-av-transcribe/resume                (resume failed/cancelled task)
  */
 import { createReadStream } from 'node:fs'
@@ -36,6 +41,18 @@ function errorStatusFromCode(code) {
     case 'AV_CONFIRM_INVALID':
     case 'AV_DRAFT_EMPTY':
     case 'AV_CONFIG_INVALID':
+    case 'AV_LLM_OVERRIDE_INVALID':
+    case 'AV_INVALID_ARGS':
+    case 'AV_INVALID_SOURCE':
+    case 'AV_INVALID_TERMS':
+    case 'AV_PROFILE_NOT_FOUND':
+    case 'AV_PROFILE_DISABLED':
+    case 'AV_CREDENTIAL_MISSING':
+    case 'AV_FFMPEG_INVALID':
+    case 'AV_LLM_PROVIDER_MISSING':
+    case 'AV_LLM_UNAVAILABLE':
+    case 'AV_DISK_LOW':
+    case 'AV_OUTPUT_UNWRITABLE':
       return 400
     case 'AV_TASK_NOT_FOUND':
     case 'AV_AUDIO_NOT_FOUND':
@@ -143,6 +160,79 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
       },
     },
     {
+      path: `${ROUTE_PREFIX}/llm-options`,
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const url = new URL(request.url)
+          const refresh = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true'
+          const data = await orchestrator.listLlmOptions({ refresh })
+          return jsonResponse({ ok: true, ...data }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'GET /llm-options')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/asr-options`,
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: async () => {
+        try {
+          const data = await orchestrator.listAsrOptions()
+          return jsonResponse({ ok: true, ...data }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'GET /asr-options')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/proofread-diff`,
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const url = new URL(request.url)
+          const taskId = String(url.searchParams.get('taskId') ?? '').trim()
+          const base = String(url.searchParams.get('base') ?? 'primary').trim()
+          const target = String(url.searchParams.get('target') ?? 'current').trim()
+          const data = await orchestrator.getProofreadDiff({ taskId, base, target })
+          return jsonResponse({ ok: true, ...data }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'GET /proofread-diff')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/start`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const body = await readJsonBody(request)
+          const source = typeof body.source === 'string' ? body.source.trim() : ''
+          if (!source) {
+            throw Object.assign(new Error('source path is required'), { status: 400, code: 'AV_INVALID_SOURCE' })
+          }
+          const until = body.until === 'asr' ? 'asr' : 'proofread'
+          const res = await orchestrator.startOrResume({
+            source,
+            primaryProfile: typeof body.primaryProfile === 'string' && body.primaryProfile.trim() ? body.primaryProfile.trim() : undefined,
+            compareProfile: typeof body.compareProfile === 'string' ? body.compareProfile.trim() : undefined,
+            termsPath: typeof body.termsPath === 'string' && body.termsPath.trim() ? body.termsPath.trim() : undefined,
+            language: typeof body.language === 'string' && body.language.trim() ? body.language.trim() : undefined,
+            until,
+            forceNew: Boolean(body.forceNew),
+            proofreadOverride: body.proofreadOverride && typeof body.proofreadOverride === 'object' ? body.proofreadOverride : null,
+          })
+          return jsonResponse({ ok: true, ...res }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /start')
+        }
+      },
+    },
+    {
       path: `${ROUTE_PREFIX}/audio`,
       methods: ['GET', 'HEAD'],
       requestBody: 'buffered',
@@ -216,6 +306,22 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
       },
     },
     {
+      path: `${ROUTE_PREFIX}/reproofread`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const body = await readJsonBody(request)
+          const taskId = typeof body.taskId === 'string' ? body.taskId.trim() : ''
+          const llmOverride = body.llmOverride && typeof body.llmOverride === 'object' ? body.llmOverride : null
+          const res = await orchestrator.reproofread({ taskId, llmOverride })
+          return jsonResponse({ ok: true, ...res }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /reproofread')
+        }
+      },
+    },
+    {
       path: `${ROUTE_PREFIX}/confirm`,
       methods: ['POST'],
       requestBody: 'buffered',
@@ -225,10 +331,12 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
           const taskId = typeof body.taskId === 'string' ? body.taskId.trim() : ''
           const choice = typeof body.choice === 'string' ? body.choice.trim().toLowerCase() : 'draft'
           const editedText = typeof body.editedText === 'string' ? body.editedText : undefined
+          const formatOverride = body.formatOverride && typeof body.formatOverride === 'object' ? body.formatOverride : null
           const res = await orchestrator.confirmTask({
             taskId,
             choice,
             editedText,
+            formatOverride,
             operator: 'user',
           })
           return jsonResponse({ ok: true, ...res }, 200)
@@ -245,7 +353,9 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
         try {
           const body = await readJsonBody(request)
           const taskId = typeof body.taskId === 'string' ? body.taskId.trim() : ''
-          const res = await orchestrator.retryFormat({ taskId })
+          const llmOverride = body.llmOverride && typeof body.llmOverride === 'object' ? body.llmOverride : null
+          const force = Boolean(body.force)
+          const res = await orchestrator.retryFormat({ taskId, llmOverride, force })
           return jsonResponse({ ok: true, ...res }, 200)
         } catch (err) {
           return errorResponse(err, logger, 'POST /retry-format')

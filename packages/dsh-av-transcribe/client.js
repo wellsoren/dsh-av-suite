@@ -135,6 +135,85 @@ window.__ModuleLoader__.load({
       'follow.overlayClean': '纯净',
       'follow.overlayAi': '标出 AI 改动',
       'follow.empty': '暂无可同步的句子时间轴',
+      'action.llmSettings': '模型设置',
+      'action.refreshModels': '刷新模型列表',
+      'action.reproofread': '重新 AI 校对',
+      'action.reproofreading': '提交中…',
+      'action.retryWithModel': '换模型重跑',
+      'action.reformatWithModel': '重新规整',
+      'action.saveSettings': '保存设置',
+      'action.addCandidate': '添加候选模型',
+      'action.manualInput': '手动输入',
+      'action.useList': '选择列表',
+      'action.moveUp': '上移',
+      'action.moveDown': '下移',
+      'action.remove': '删除',
+      'action.close': '关闭',
+      'llm.defaultOption': '按默认设置',
+      'llm.followDefault': '跟随当前默认模型',
+      'llm.skipOption': '跳过此步骤',
+      'llm.proofreadLabel': '校对模型',
+      'llm.formatLabel': '规整模型',
+      'llm.settingsTitle': 'LLM 默认模型设置',
+      'llm.settingsSubtitle': '为 AI 校对与 Markdown 规整配置默认策略与跨提供商故障回退链（严格无工具调用，不发起计费探测）',
+      'llm.stageProofread': 'AI 校对（proofread）',
+      'llm.stageFormat': 'Markdown 规整（format）',
+      'llm.enableStage': '启用此阶段',
+      'llm.followDefaultToggle': '优先跟随 DSH 当前默认对话模型',
+      'llm.candidatesTitle': '有序候选模型链（前一项失败/402/429 时自动回退到下一项）',
+      'llm.noCandidates': '尚未添加候选模型。',
+      'llm.provider': '提供商',
+      'llm.model': '模型',
+      'llm.unitMaxChars': '单单元字数上限',
+      'llm.maxAttempts': '每模型重试次数',
+      'llm.settingsSaved': '模型设置已保存并立即生效。',
+      'llm.settingsConflict': '设置已被其他地方修改，已重新加载最新版本，请再保存一次。',
+      'llm.settingsReadOnly': '当前环境不支持直接写入配置（remote.settings 不可用），请改为手动编辑 cordis.patch.yml。',
+      'llm.settingsNsMissing': '未找到 av-transcribe 的设置命名空间，请确认 Host 插件已启用。',
+      'llm.reproofreadStarted': '已启动重新 AI 校对（复用缓存 ASR 文本，零 ASR 费用），请稍候自动刷新。',
+      'llm.reproofreadSkipped': '已跳过 AI 校对。',
+      'llm.formatSkipped': '已跳过 Markdown 规整。',
+      'llm.catalogError': '拉取模型列表失败',
+      'llm.noDefaultSelected': '当前未检测到 DSH 默认对话模型',
+      'llm.failedTarget': '失败模型',
+      'llm.actualModel': '实际模型',
+      'llm.dormantProviders': '未激活的提供商',
+      'llm.draftUpdatedHint': 'AI 校对稿已更新，不会覆盖你已编辑的人工内容。如需采用新稿，请点击编辑器右上角“载入 AI 校对稿”。',
+      'llm.manualPlaceholder': '输入模型 ID',
+      'action.newTask': '新建',
+      'action.startTask': '启动转写',
+      'action.startingTask': '启动中…',
+      'ref.versionsDiff': '校对版本对比',
+      'tab.versionsDiff': '校对版本对比',
+      'versions.base': '基准版本',
+      'versions.target': '对比版本',
+      'versions.primary': '主 ASR 原稿',
+      'versions.current': '当前 AI 校对稿',
+      'versions.human': '人工编辑草稿',
+      'versions.archived': '归档校对稿',
+      'versions.empty': '暂无可对比的历史校对版本。使用“重新 AI 校对”后，旧稿会自动归档到这里方便 A/B 对比。',
+      'versions.loading': '正在计算差异…',
+      'history.proofreadArchive': 'AI 校对归档',
+      'newTask.title': '新建音视频转写任务',
+      'newTask.subtitle': '从本机绝对路径发起后台转写任务（不上传原始文件到浏览器，无需回会话调用工具）',
+      'newTask.source': '音视频绝对路径',
+      'newTask.sourcePlaceholder': '/绝对路径/to/audio.mp3 或 video.mp4',
+      'newTask.primaryAsr': '主 ASR 模型',
+      'newTask.compareAsr': '对照 ASR 模型（可选）',
+      'newTask.noCompare': '不使用对照模型',
+      'newTask.language': '语言提示（可选）',
+      'newTask.languagePlaceholder': '如 zh、en（留空自动）',
+      'newTask.termsPath': '术语表文件绝对路径（可选）',
+      'newTask.termsPlaceholder': '/绝对路径/to/terms.txt',
+      'newTask.until': '执行阶段',
+      'newTask.untilProofread': 'ASR + AI 校对',
+      'newTask.untilAsr': '仅 ASR（跳过校对）',
+      'newTask.forceNew': '强制新建任务（即使同源文件已有未定稿任务）',
+      'newTask.created': '任务已启动，正在后台执行。',
+      'newTask.reused': '已找到同一源文件的未定稿任务，已为你打开。',
+      'newTask.disabled': '已禁用',
+      'newTask.noKey': '缺密钥',
+      'newTask.noAsr': '未检测到已配置的 ASR 模型，请先在左侧“媒体模型”中添加。',
     }
 
     const en = {
@@ -262,6 +341,85 @@ window.__ModuleLoader__.load({
       'follow.overlayClean': 'Clean',
       'follow.overlayAi': 'Show AI Changes',
       'follow.empty': 'No sentence timeline available yet',
+      'action.llmSettings': 'LLM Settings',
+      'action.refreshModels': 'Refresh Models',
+      'action.reproofread': 'Re-run AI Proofread',
+      'action.reproofreading': 'Starting…',
+      'action.retryWithModel': 'Retry with Model',
+      'action.reformatWithModel': 'Re-format',
+      'action.saveSettings': 'Save Settings',
+      'action.addCandidate': 'Add Candidate',
+      'action.manualInput': 'Manual ID',
+      'action.useList': 'Pick List',
+      'action.moveUp': 'Up',
+      'action.moveDown': 'Down',
+      'action.remove': 'Remove',
+      'action.close': 'Close',
+      'llm.defaultOption': 'Use Default Setting',
+      'llm.followDefault': 'Follow Current Default',
+      'llm.skipOption': 'Skip This Stage',
+      'llm.proofreadLabel': 'Proofread LLM',
+      'llm.formatLabel': 'Format LLM',
+      'llm.settingsTitle': 'Default LLM Settings',
+      'llm.settingsSubtitle': 'Configure defaults and ordered cross-provider fallback chains for proofreading and Markdown formatting (no tools, no billable probes).',
+      'llm.stageProofread': 'AI Proofreading (proofread)',
+      'llm.stageFormat': 'Markdown Formatting (format)',
+      'llm.enableStage': 'Enable stage',
+      'llm.followDefaultToggle': 'Prefer DSH current default chat model first',
+      'llm.candidatesTitle': 'Ordered candidate chain (falls back on failure / HTTP 402 / 429)',
+      'llm.noCandidates': 'No candidate models configured yet.',
+      'llm.provider': 'Provider',
+      'llm.model': 'Model',
+      'llm.unitMaxChars': 'Unit max chars',
+      'llm.maxAttempts': 'Attempts / model',
+      'llm.settingsSaved': 'LLM settings saved and applied immediately.',
+      'llm.settingsConflict': 'Settings changed elsewhere; reloaded latest revision. Please save again.',
+      'llm.settingsReadOnly': 'Direct settings write is unavailable (remote.settings missing). Edit cordis.patch.yml instead.',
+      'llm.settingsNsMissing': 'Could not find the av-transcribe settings namespace. Verify the Host plugin is active.',
+      'llm.reproofreadStarted': 'AI re-proofreading started (reusing cached ASR text; zero ASR cost). Refreshing automatically.',
+      'llm.reproofreadSkipped': 'AI proofreading skipped.',
+      'llm.formatSkipped': 'Markdown formatting skipped.',
+      'llm.catalogError': 'Failed to list models',
+      'llm.noDefaultSelected': 'No DSH default chat model detected',
+      'llm.failedTarget': 'Failed model',
+      'llm.actualModel': 'Model',
+      'llm.dormantProviders': 'Inactive providers',
+      'llm.draftUpdatedHint': 'New AI draft ready without overwriting your edits. Click "Load AI Draft" to switch.',
+      'llm.manualPlaceholder': 'Enter model ID',
+      'action.newTask': 'New',
+      'action.startTask': 'Start Transcription',
+      'action.startingTask': 'Starting…',
+      'ref.versionsDiff': 'Version A/B',
+      'tab.versionsDiff': 'Version A/B',
+      'versions.base': 'Base',
+      'versions.target': 'Compare',
+      'versions.primary': 'Primary ASR',
+      'versions.current': 'Current AI Draft',
+      'versions.human': 'Human Draft',
+      'versions.archived': 'Archived Draft',
+      'versions.empty': 'No archived proofread versions yet. Re-running AI proofread automatically archives the previous draft for A/B comparison.',
+      'versions.loading': 'Computing diff…',
+      'history.proofreadArchive': 'AI Draft Archive',
+      'newTask.title': 'New Transcription Task',
+      'newTask.subtitle': 'Launch a background transcription from a local absolute path right inside the workbench.',
+      'newTask.source': 'Media absolute path',
+      'newTask.sourcePlaceholder': '/abs/path/to/audio.mp3 or video.mp4',
+      'newTask.primaryAsr': 'Primary ASR profile',
+      'newTask.compareAsr': 'Compare ASR profile (optional)',
+      'newTask.noCompare': 'None',
+      'newTask.language': 'Language hint (optional)',
+      'newTask.languagePlaceholder': 'e.g. zh, en (auto if empty)',
+      'newTask.termsPath': 'Terminology glossary path (optional)',
+      'newTask.termsPlaceholder': '/abs/path/to/terms.txt',
+      'newTask.until': 'Run until',
+      'newTask.untilProofread': 'ASR + AI Proofread',
+      'newTask.untilAsr': 'ASR only',
+      'newTask.forceNew': 'Force new task even if an unconfirmed task exists for the same source',
+      'newTask.created': 'Task started in the background.',
+      'newTask.reused': 'Found an existing unconfirmed task for this file and selected it.',
+      'newTask.disabled': 'disabled',
+      'newTask.noKey': 'no key',
+      'newTask.noAsr': 'No ASR profiles configured yet. Add one in "Media Models" first.',
     }
 
     const CSS = `
@@ -853,6 +1011,105 @@ window.__ModuleLoader__.load({
   outline: none;
   box-sizing: border-box;
 }
+.avw-select {
+  height: 28px;
+  max-width: 240px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.28));
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+.avw-input {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.28));
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+.avw-inline-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.avw-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 23, 42, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.avw-modal {
+  width: min(760px, 96vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.25));
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: var(--dsw-alias-label-primary, #1f2937);
+  box-shadow: 0 18px 48px rgba(0,0,0,0.22);
+  overflow: hidden;
+}
+.avw-modal-head {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.18));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.avw-modal-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.avw-modal-body {
+  padding: 14px 18px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.avw-modal-foot {
+  padding: 12px 18px;
+  border-top: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.18));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.avw-stage-card {
+  border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.22));
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.03));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.avw-cand-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+@media (max-width: 640px) {
+  .avw-cand-row {
+    grid-template-columns: 1fr;
+  }
+}
 `
 
     function countNormChars(str) {
@@ -950,6 +1207,88 @@ window.__ModuleLoader__.load({
       return data
     }
 
+    function unwrapRemote(res, fallbackMessage) {
+      if (res && typeof res === 'object' && typeof res.ok === 'boolean') {
+        if (res.ok) return { ok: true, value: res.value }
+        return {
+          ok: false,
+          code: res.error?.code,
+          message: res.error?.message || fallbackMessage || 'Remote request failed',
+        }
+      }
+      return { ok: true, value: res }
+    }
+
+    function findAvNamespace(describeResult) {
+      const list = Array.isArray(describeResult?.namespaces) ? describeResult.namespaces : []
+      return (
+        list.find((n) => n.ns === 'av-transcribe') ||
+        list.find((n) => n.ns === 'dsh-av-transcribe') ||
+        list.find((n) => typeof n.ns === 'string' && n.ns.includes('av-transcribe')) ||
+        null
+      )
+    }
+
+    function encodeModelValue(provider, model) {
+      return `model:${provider}::${model}`
+    }
+
+    function decodeLlmChoice(val) {
+      if (!val) return null
+      if (val === '__follow__') return { mode: 'follow_default' }
+      if (val === '__skip__') return { mode: 'skip' }
+      if (String(val).startsWith('model:')) {
+        const rest = String(val).slice(6)
+        const sep = rest.indexOf('::')
+        if (sep > 0) {
+          const provider = rest.slice(0, sep)
+          const model = rest.slice(sep + 2)
+          if (provider && model) return { provider, model }
+        }
+      }
+      return null
+    }
+
+    function stageToEditable(stage) {
+      const s = stage && typeof stage === 'object' ? stage : {}
+      const cands = []
+      const seen = new Set()
+      const push = (provider, model, manual = false) => {
+        const p = String(provider ?? '').trim()
+        const m = String(model ?? '').trim()
+        const key = `${p}/${m}`
+        if (p && m && seen.has(key)) return
+        if (p && m) seen.add(key)
+        cands.push({
+          key: `c-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          provider: p,
+          model: m,
+          manual,
+        })
+      }
+      if (Array.isArray(s.candidates)) {
+        for (const c of s.candidates) push(c?.provider, c?.model, false)
+      }
+      if (s.provider && Array.isArray(s.models)) {
+        for (const m of s.models) push(s.provider, m, false)
+      }
+      return {
+        enabled: Boolean(s.enabled),
+        followDefault: Boolean(s.followDefault),
+        candidates: cands,
+        unitMaxChars: Number.isFinite(Number(s.unitMaxChars)) && Number(s.unitMaxChars) >= 200 ? Number(s.unitMaxChars) : 4000,
+        maxAttemptsPerModel: Number.isFinite(Number(s.maxAttemptsPerModel)) && Number(s.maxAttemptsPerModel) >= 1 ? Number(s.maxAttemptsPerModel) : 2,
+      }
+    }
+
+    function formatModelLabel(obj) {
+      if (!obj) return ''
+      if (obj.stickyKey) return obj.stickyKey
+      if (obj.provider && obj.stickyModel) return `${obj.provider}/${obj.stickyModel}`
+      if (obj.provider && obj.model) return `${obj.provider}/${obj.model}`
+      return obj.stickyModel || obj.model || ''
+    }
+
     function TranscriptIcon() {
       return h(
         'svg',
@@ -971,7 +1310,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function createPanel(t) {
+    function createPanel(ctx, t) {
       return function AvWorkbenchPanel() {
         const [loadingList, setLoadingList] = useState(true)
         const [outputRootConfigured, setOutputRootConfigured] = useState(true)
@@ -1018,7 +1357,255 @@ window.__ModuleLoader__.load({
         const [editingSentIdx, setEditingSentIdx] = useState(null)
         const [editingSentDraft, setEditingSentDraft] = useState('')
 
+        // LLM selection & settings modal state
+        const [llmOptions, setLlmOptions] = useState(null)
+        const [loadingLlmOptions, setLoadingLlmOptions] = useState(false)
+        const [reproofreadChoice, setReproofreadChoice] = useState('')
+        const [confirmFormatChoice, setConfirmFormatChoice] = useState('')
+        const [reformatChoice, setReformatChoice] = useState('')
+        const [reproofreading, setReproofreading] = useState(false)
+        const [reformatting, setReformatting] = useState(false)
+        const [settingsOpen, setSettingsOpen] = useState(false)
+        const [settingsLoading, setSettingsLoading] = useState(false)
+        const [settingsSaving, setSettingsSaving] = useState(false)
+        const [settingsWritable, setSettingsWritable] = useState(false)
+        const [settingsNs, setSettingsNs] = useState(null)
+        const [settingsRevision, setSettingsRevision] = useState(undefined)
+        const [settingsFullVal, setSettingsFullVal] = useState(null)
+        const [settingsError, setSettingsError] = useState(null)
+        const [settingsDraft, setSettingsDraft] = useState(null) // { proofread, format }
+
+        // Phase 2: Proofread version A/B diff & New Task modal state
+        const [verBaseId, setVerBaseId] = useState('primary')
+        const [verTargetId, setVerTargetId] = useState('current')
+        const [verDiffData, setVerDiffData] = useState(null)
+        const [verDiffLoading, setVerDiffLoading] = useState(false)
+        const [verDiffError, setVerDiffError] = useState(null)
+        const [newTaskOpen, setNewTaskOpen] = useState(false)
+        const [asrOptions, setAsrOptions] = useState(null)
+        const [newTaskForm, setNewTaskForm] = useState({
+          source: '',
+          primaryProfile: '',
+          compareProfile: '',
+          language: '',
+          termsPath: '',
+          until: 'proofread',
+          proofreadChoice: '',
+          forceNew: false,
+        })
+        const [newTaskSubmitting, setNewTaskSubmitting] = useState(false)
+        const [newTaskError, setNewTaskError] = useState(null)
+
         const dirty = editorText !== savedText
+
+        const loadLlmOptions = useCallback(async ({ refresh = false } = {}) => {
+          setLoadingLlmOptions(true)
+          try {
+            const res = await apiJson(`${API}/llm-options${refresh ? '?refresh=1' : ''}`)
+            setLlmOptions(res)
+            return res
+          } catch {
+            return null
+          } finally {
+            setLoadingLlmOptions(false)
+          }
+        }, [])
+
+        const loadSettingsDoc = useCallback(async (opts = null) => {
+          if (!ctx.remote?.settings?.describe) {
+            setSettingsWritable(false)
+            setSettingsNs(null)
+            const fallbackCfg = opts?.config || llmOptions?.config || {}
+            setSettingsDraft({
+              proofread: stageToEditable(fallbackCfg.proofread),
+              format: stageToEditable(fallbackCfg.format),
+            })
+            return
+          }
+          setSettingsLoading(true)
+          setSettingsError(null)
+          try {
+            const descRes = unwrapRemote(await ctx.remote.settings.describe(), 'Failed to load settings')
+            if (!descRes.ok) {
+              setSettingsError(descRes.message)
+              return
+            }
+            const desc = descRes.value && typeof descRes.value === 'object' ? descRes.value : {}
+            setSettingsWritable(Boolean(desc?.writable))
+            const entry = findAvNamespace(desc)
+            if (!entry) {
+              setSettingsNs(null)
+              setSettingsError(t('llm.settingsNsMissing'))
+              return
+            }
+            setSettingsNs(entry.ns)
+            setSettingsRevision(entry.revision)
+            const val = entry.value && typeof entry.value === 'object' ? entry.value : {}
+            setSettingsFullVal(val)
+            setSettingsDraft({
+              proofread: stageToEditable(val.proofread),
+              format: stageToEditable(val.format),
+            })
+          } catch (err) {
+            setSettingsError(String(err?.message ?? err))
+          } finally {
+            setSettingsLoading(false)
+          }
+        }, [llmOptions, t])
+
+        const openSettingsModal = async () => {
+          setSettingsOpen(true)
+          setSettingsError(null)
+          const opts = await loadLlmOptions({ refresh: false })
+          await loadSettingsDoc(opts)
+        }
+
+        const handleSaveSettings = async () => {
+          if (!settingsDraft || !settingsNs || !ctx.remote?.settings?.replace) return
+          setSettingsSaving(true)
+          setSettingsError(null)
+          try {
+            const serializeStage = (st) => ({
+              enabled: Boolean(st.enabled),
+              followDefault: Boolean(st.followDefault),
+              candidates: (st.candidates || [])
+                .map((c) => ({ provider: String(c.provider || '').trim(), model: String(c.model || '').trim() }))
+                .filter((c) => c.provider && c.model),
+              provider: '',
+              models: [],
+              unitMaxChars: Math.max(200, Math.floor(Number(st.unitMaxChars) || 4000)),
+              maxAttemptsPerModel: Math.min(5, Math.max(1, Math.floor(Number(st.maxAttemptsPerModel) || 2))),
+            })
+            const payload = {
+              ...(settingsFullVal || {}),
+              proofread: serializeStage(settingsDraft.proofread),
+              format: serializeStage(settingsDraft.format),
+            }
+            const repRes = unwrapRemote(
+              await ctx.remote.settings.replace(settingsNs, payload, settingsRevision),
+              'Failed to save settings',
+            )
+            if (!repRes.ok) {
+              if (repRes.code === 'settings/conflict' || /conflict|revision/i.test(repRes.message)) {
+                await loadSettingsDoc()
+                setSettingsError(t('llm.settingsConflict'))
+              } else {
+                setSettingsError(repRes.message)
+              }
+              return
+            }
+            setSettingsRevision(repRes.value?.revision)
+            setSettingsFullVal(payload)
+            await loadLlmOptions({ refresh: false })
+            setSettingsOpen(false)
+            setNotice({ kind: 'ok', text: t('llm.settingsSaved') })
+          } catch (err) {
+            setSettingsError(String(err?.message ?? err))
+          } finally {
+            setSettingsSaving(false)
+          }
+        }
+
+        useEffect(() => {
+          void loadLlmOptions({ refresh: false })
+        }, [loadLlmOptions])
+
+        const openNewTaskModal = async () => {
+          setNewTaskError(null)
+          setNewTaskOpen(true)
+          const [asrRes] = await Promise.all([
+            apiJson(`${API}/asr-options`).catch((err) => ({ ok: false, error: String(err?.message ?? err), profiles: [] })),
+            loadLlmOptions({ refresh: false }),
+          ])
+          setAsrOptions(asrRes)
+          if (asrRes && Array.isArray(asrRes.profiles)) {
+            setNewTaskForm((prev) => ({
+              ...prev,
+              primaryProfile: prev.primaryProfile || asrRes.defaults?.primaryProfile || asrRes.profiles.find((p) => p.enabled)?.id || '',
+              compareProfile: prev.compareProfile || asrRes.defaults?.compareProfile || '',
+            }))
+          }
+        }
+
+        const handleStartNewTask = async () => {
+          const source = newTaskForm.source.trim()
+          if (!source) {
+            setNewTaskError(t('newTask.source'))
+            return
+          }
+          setNewTaskSubmitting(true)
+          setNewTaskError(null)
+          try {
+            const proofreadOverride = newTaskForm.until === 'proofread' ? decodeLlmChoice(newTaskForm.proofreadChoice) : null
+            const res = await apiJson(`${API}/start`, {
+              method: 'POST',
+              body: JSON.stringify({
+                source,
+                ...(newTaskForm.primaryProfile ? { primaryProfile: newTaskForm.primaryProfile } : {}),
+                compareProfile: newTaskForm.compareProfile || '',
+                ...(newTaskForm.language.trim() ? { language: newTaskForm.language.trim() } : {}),
+                ...(newTaskForm.termsPath.trim() ? { termsPath: newTaskForm.termsPath.trim() } : {}),
+                until: newTaskForm.until,
+                forceNew: Boolean(newTaskForm.forceNew),
+                ...(proofreadOverride ? { proofreadOverride } : {}),
+              }),
+            })
+            setNewTaskOpen(false)
+            setNewTaskForm((prev) => ({ ...prev, source: '', termsPath: '', forceNew: false }))
+            await loadList({ silent: true })
+            if (res.task_id) {
+              setSelectedId(res.task_id)
+              await loadDetail(res.task_id, { silent: false, preserveEditor: false })
+            }
+            setNotice({
+              kind: 'ok',
+              text: res.status === 'existing_unconfirmed' ? t('newTask.reused') : t('newTask.created'),
+            })
+          } catch (err) {
+            setNewTaskError(String(err?.message ?? err))
+          } finally {
+            setNewTaskSubmitting(false)
+          }
+        }
+
+        // Reset version diff selectors when task changes
+        useEffect(() => {
+          const versions = detail?.proofreadVersions || []
+          if (versions.length > 0) {
+            setVerBaseId(versions[0].archiveId)
+            setVerTargetId(detail?.texts?.draft !== null && detail?.texts?.draft !== undefined ? 'current' : 'primary')
+          } else {
+            setVerBaseId('primary')
+            setVerTargetId('current')
+          }
+          setVerDiffData(null)
+          setVerDiffError(null)
+        }, [detail?.task?.task_id, detail?.proofreadVersions?.length])
+
+        // Fetch proofread A/B diff on demand when versionsDiff tab is open
+        useEffect(() => {
+          const inVerTab = detail?.task?.confirmed ? doneTab === 'versionsDiff' : refTab === 'versionsDiff'
+          if (!inVerTab || !selectedId || !verBaseId || !verTargetId) return undefined
+          let cancelled = false
+          setVerDiffLoading(true)
+          setVerDiffError(null)
+          apiJson(
+            `${API}/proofread-diff?taskId=${encodeURIComponent(selectedId)}&base=${encodeURIComponent(verBaseId)}&target=${encodeURIComponent(verTargetId)}`,
+          )
+            .then((res) => {
+              if (!cancelled) setVerDiffData(res)
+            })
+            .catch((err) => {
+              if (!cancelled) {
+                setVerDiffData(null)
+                setVerDiffError(String(err?.message ?? err))
+              }
+            })
+            .finally(() => {
+              if (!cancelled) setVerDiffLoading(false)
+            })
+          return () => { cancelled = true }
+        }, [detail?.task?.confirmed, doneTab, refTab, selectedId, verBaseId, verTargetId])
 
         const loadList = useCallback(async ({ silent = false } = {}) => {
           if (!silent) setLoadingList(true)
@@ -1255,12 +1842,18 @@ window.__ModuleLoader__.load({
                 ? { taskId: selectedId, choice: 'human', editedText: editorText }
                 : { taskId: selectedId, choice: editorBase === 'primary' ? 'raw' : 'draft' }
             }
+            const formatOverride = decodeLlmChoice(confirmFormatChoice)
+            if (formatOverride) body.formatOverride = formatOverride
             await apiJson(`${API}/confirm`, {
               method: 'POST',
               body: JSON.stringify(body),
             })
             setPendingConfirm(null)
-            setNotice({ kind: 'ok', text: t('notice.confirmed') })
+            setConfirmFormatChoice('')
+            setNotice({
+              kind: 'ok',
+              text: formatOverride?.mode === 'skip' ? t('llm.formatSkipped') : t('notice.confirmed'),
+            })
             await loadList({ silent: true })
             await loadDetail(selectedId, { silent: false, preserveEditor: false })
           } catch (err) {
@@ -1270,19 +1863,56 @@ window.__ModuleLoader__.load({
           }
         }
 
-        const handleRetryFormat = async () => {
+        const handleRetryFormat = async ({ overrideVal = reformatChoice, force = false } = {}) => {
           if (!selectedId) return
+          setReformatting(true)
           setNotice(null)
           try {
+            const llmOverride = decodeLlmChoice(overrideVal)
             await apiJson(`${API}/retry-format`, {
               method: 'POST',
-              body: JSON.stringify({ taskId: selectedId }),
+              body: JSON.stringify({
+                taskId: selectedId,
+                ...(llmOverride ? { llmOverride } : {}),
+                ...(force ? { force: true } : {}),
+              }),
             })
-            setNotice({ kind: 'ok', text: t('notice.formatStarted') })
+            setNotice({
+              kind: 'ok',
+              text: llmOverride?.mode === 'skip' ? t('llm.formatSkipped') : t('notice.formatStarted'),
+            })
             await loadList({ silent: true })
             await loadDetail(selectedId, { silent: true, preserveEditor: false })
           } catch (err) {
             setNotice({ kind: 'err', text: String(err?.message ?? err) })
+          } finally {
+            setReformatting(false)
+          }
+        }
+
+        const handleReproofread = async ({ overrideVal = reproofreadChoice } = {}) => {
+          if (!selectedId) return
+          setReproofreading(true)
+          setNotice(null)
+          try {
+            const llmOverride = decodeLlmChoice(overrideVal)
+            const res = await apiJson(`${API}/reproofread`, {
+              method: 'POST',
+              body: JSON.stringify({
+                taskId: selectedId,
+                ...(llmOverride ? { llmOverride } : {}),
+              }),
+            })
+            setNotice({
+              kind: 'ok',
+              text: res?.status === 'skipped' ? t('llm.reproofreadSkipped') : t('llm.reproofreadStarted'),
+            })
+            await loadList({ silent: true })
+            await loadDetail(selectedId, { silent: true, preserveEditor: Boolean(dirty || editorBase === 'human') })
+          } catch (err) {
+            setNotice({ kind: 'err', text: String(err?.message ?? err) })
+          } finally {
+            setReproofreading(false)
           }
         }
 
@@ -1576,13 +2206,15 @@ window.__ModuleLoader__.load({
             if (doneTab === 'humanDiff') return resolveHumanDiffObj()
             if (doneTab === 'compareDiff') return detail.diffs?.compare ?? null
             if (doneTab === 'proofreadDiff') return detail.diffs?.proofread ?? null
+            if (doneTab === 'versionsDiff') return verDiffData?.diff ?? null
             return null
           }
           if (refTab === 'humanDiff') return resolveHumanDiffObj()
           if (refTab === 'compareDiff') return detail.diffs?.compare ?? null
           if (refTab === 'proofreadDiff') return detail.diffs?.proofread ?? null
+          if (refTab === 'versionsDiff') return verDiffData?.diff ?? null
           return null
-        }, [detail, refTab, doneTab, resolveHumanDiffObj])
+        }, [detail, refTab, doneTab, resolveHumanDiffObj, verDiffData])
 
         const stepDiff = (delta) => {
           const total = activeDiffObj?.diffCount ?? 0
@@ -1724,10 +2356,60 @@ window.__ModuleLoader__.load({
           )
         }
 
+        const renderVersionsDiffPane = () => {
+          const versions = detail?.proofreadVersions || []
+          if (!versions.length) {
+            return h('div', { className: 'avw-empty' }, t('versions.empty'))
+          }
+          const options = [
+            { id: 'primary', label: t('versions.primary') },
+            ...(detail?.texts?.draft !== null && detail?.texts?.draft !== undefined
+              ? [{ id: 'current', label: `${t('versions.current')}${formatModelLabel(detail.reports?.proofread || detail.task?.proofread) ? ` (${formatModelLabel(detail.reports?.proofread || detail.task?.proofread)})` : ''}` }]
+              : []),
+            ...(detail?.texts?.human !== null && detail?.texts?.human !== undefined
+              ? [{ id: 'human', label: t('versions.human') }]
+              : []),
+            ...versions.map((v) => ({
+              id: v.archiveId,
+              label: `${t('versions.archived')}: ${v.stickyKey || v.model || v.archiveId} · ${formatShortTime(v.timestamp)}`,
+            })),
+          ]
+          return h(
+            'div',
+            { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+            h(
+              'div',
+              { className: 'avw-inline-ctrl' },
+              h('span', { className: 'avw-hint' }, `${t('versions.base')}:`),
+              h(
+                'select',
+                { className: 'avw-select', value: verBaseId, onChange: (ev) => { setVerBaseId(ev.target.value); setActiveDiffIdx(0) } },
+                options.map((o) => h('option', { key: o.id, value: o.id }, o.label)),
+              ),
+              h('span', { className: 'avw-hint' }, `→ ${t('versions.target')}:`),
+              h(
+                'select',
+                { className: 'avw-select', value: verTargetId, onChange: (ev) => { setVerTargetId(ev.target.value); setActiveDiffIdx(0) } },
+                options.map((o) => h('option', { key: o.id, value: o.id }, o.label)),
+              ),
+            ),
+            verDiffError
+              ? h('div', { className: 'avw-banner avw-banner-err' }, verDiffError)
+              : verDiffLoading
+                ? h('div', { className: 'avw-empty' }, t('versions.loading'))
+                : verDiffData?.diff
+                  ? renderDiffContent(verDiffData.diff)
+                  : null,
+          )
+        }
+
         const renderRefPaneBody = (currentRefTab) => {
           if (!detail) return null
           if (currentRefTab === 'humanDiff') {
             return renderHumanDiffPane({ allowSaveAction: true })
+          }
+          if (currentRefTab === 'versionsDiff') {
+            return renderVersionsDiffPane()
           }
           if (currentRefTab === 'proofreadDiff') {
             return detail.diffs?.proofread
@@ -1820,6 +2502,7 @@ window.__ModuleLoader__.load({
               { id: 'proofreadDiff', label: t('ref.proofreadDiff'), show: Boolean(detail?.diffs?.proofread) },
               { id: 'compareDiff', label: t('ref.compareDiff'), show: Boolean(detail?.diffs?.compare) },
               { id: 'humanDiff', label: t('ref.humanDiff'), show: true },
+              { id: 'versionsDiff', label: t('ref.versionsDiff'), show: Boolean(detail?.proofreadVersions?.length) },
               { id: 'primary', label: t('ref.primary'), show: true },
               { id: 'compare', label: t('ref.compare'), show: Boolean(detail?.texts?.compare) },
               { id: 'draft', label: t('ref.draft'), show: Boolean(detail?.texts?.draft) },
@@ -1842,6 +2525,339 @@ window.__ModuleLoader__.load({
               ),
           )
 
+        const renderLlmSelect = ({ value, onChange, allowSkip = false, ariaLabel, disabled = false }) => {
+          const providers = Array.isArray(llmOptions?.providers) ? llmOptions.providers : []
+          const defSel = llmOptions?.defaultSelection
+          const followLabel = defSel
+            ? `${t('llm.followDefault')} (${defSel.provider}/${defSel.model})`
+            : `${t('llm.followDefault')} (${t('llm.noDefaultSelected')})`
+          return h(
+            'select',
+            {
+              className: 'avw-select',
+              value,
+              disabled,
+              'aria-label': ariaLabel,
+              onChange: (ev) => onChange(ev.target.value),
+            },
+            h('option', { value: '' }, t('llm.defaultOption')),
+            h('option', { value: '__follow__', disabled: !defSel }, followLabel),
+            allowSkip ? h('option', { value: '__skip__' }, t('llm.skipOption')) : null,
+            providers.map((p) =>
+              p.models && p.models.length > 0
+                ? h(
+                    'optgroup',
+                    { key: p.id, label: p.name || p.id },
+                    p.models.map((m) =>
+                      h(
+                        'option',
+                        { key: `${p.id}/${m.id}`, value: encodeModelValue(p.id, m.id) },
+                        m.name && m.name !== m.id ? `${m.name} (${m.id})` : m.id,
+                      ),
+                    ),
+                  )
+                : null,
+            ),
+          )
+        }
+
+        const updateStageDraft = (stageKey, patch) => {
+          setSettingsDraft((prev) => {
+            if (!prev) return prev
+            return { ...prev, [stageKey]: { ...prev[stageKey], ...patch } }
+          })
+        }
+
+        const addCandidateRow = (stageKey) => {
+          const providers = Array.isArray(llmOptions?.providers) ? llmOptions.providers : []
+          const firstP = providers[0]
+          const firstM = firstP?.models?.[0]?.id || ''
+          const row = {
+            key: `c-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            provider: firstP?.id || '',
+            model: firstM,
+            manual: !firstM,
+          }
+          setSettingsDraft((prev) => {
+            if (!prev) return prev
+            return {
+              ...prev,
+              [stageKey]: {
+                ...prev[stageKey],
+                candidates: [...(prev[stageKey].candidates || []), row],
+              },
+            }
+          })
+        }
+
+        const updateCandidateRow = (stageKey, rowKey, patch) => {
+          setSettingsDraft((prev) => {
+            if (!prev) return prev
+            const next = (prev[stageKey].candidates || []).map((c) => (c.key === rowKey ? { ...c, ...patch } : c))
+            return { ...prev, [stageKey]: { ...prev[stageKey], candidates: next } }
+          })
+        }
+
+        const moveCandidateRow = (stageKey, idx, delta) => {
+          setSettingsDraft((prev) => {
+            if (!prev) return prev
+            const list = [...(prev[stageKey].candidates || [])]
+            const target = idx + delta
+            if (target < 0 || target >= list.length) return prev
+            const [item] = list.splice(idx, 1)
+            list.splice(target, 0, item)
+            return { ...prev, [stageKey]: { ...prev[stageKey], candidates: list } }
+          })
+        }
+
+        const removeCandidateRow = (stageKey, rowKey) => {
+          setSettingsDraft((prev) => {
+            if (!prev) return prev
+            return {
+              ...prev,
+              [stageKey]: {
+                ...prev[stageKey],
+                candidates: (prev[stageKey].candidates || []).filter((c) => c.key !== rowKey),
+              },
+            }
+          })
+        }
+
+        const renderStageSettingsCard = (stageKey, title) => {
+          const st = settingsDraft?.[stageKey]
+          if (!st) return null
+          const providers = Array.isArray(llmOptions?.providers) ? llmOptions.providers : []
+          const defSel = llmOptions?.defaultSelection
+          return h(
+            'div',
+            { className: 'avw-stage-card' },
+            h(
+              'div',
+              { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+              h('strong', { style: { fontSize: '13px' } }, title),
+              h(
+                'label',
+                { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px' } },
+                h('input', {
+                  type: 'checkbox',
+                  checked: st.enabled,
+                  onChange: (ev) => updateStageDraft(stageKey, { enabled: ev.target.checked }),
+                }),
+                t('llm.enableStage'),
+              ),
+            ),
+            h(
+              'label',
+              { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px' } },
+              h('input', {
+                type: 'checkbox',
+                checked: st.followDefault,
+                onChange: (ev) => updateStageDraft(stageKey, { followDefault: ev.target.checked }),
+              }),
+              h('span', null, t('llm.followDefaultToggle')),
+              defSel
+                ? h('span', { className: 'avw-badge avw-badge-accent avw-mono' }, `${defSel.provider}/${defSel.model}`)
+                : h('span', { className: 'avw-hint' }, `(${t('llm.noDefaultSelected')})`),
+            ),
+            h(
+              'div',
+              { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+              h(
+                'div',
+                { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+                h('span', { className: 'avw-hint' }, t('llm.candidatesTitle')),
+                h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => addCandidateRow(stageKey) }, `+ ${t('action.addCandidate')}`),
+              ),
+              st.candidates.length === 0
+                ? h('div', { className: 'avw-hint' }, t('llm.noCandidates'))
+                : st.candidates.map((row, idx) => {
+                    const provObj = providers.find((p) => p.id === row.provider)
+                    const models = provObj?.models || []
+                    const useManual = row.manual || models.length === 0
+                    return h(
+                      'div',
+                      { key: row.key, className: 'avw-cand-row' },
+                      providers.length > 0
+                        ? h(
+                            'select',
+                            {
+                              className: 'avw-select',
+                              style: { maxWidth: '100%' },
+                              value: row.provider,
+                              onChange: (ev) => {
+                                const nextP = ev.target.value
+                                const nextObj = providers.find((p) => p.id === nextP)
+                                const firstM = nextObj?.models?.[0]?.id || ''
+                                updateCandidateRow(stageKey, row.key, { provider: nextP, model: firstM, manual: !firstM })
+                              },
+                            },
+                            !providers.some((p) => p.id === row.provider) && row.provider
+                              ? h('option', { value: row.provider }, row.provider)
+                              : null,
+                            providers.map((p) => h('option', { key: p.id, value: p.id }, p.name || p.id)),
+                          )
+                        : h('input', {
+                            className: 'avw-input',
+                            placeholder: t('llm.provider'),
+                            value: row.provider,
+                            onChange: (ev) => updateCandidateRow(stageKey, row.key, { provider: ev.target.value }),
+                          }),
+                      useManual
+                        ? h('input', {
+                            className: 'avw-input',
+                            placeholder: t('llm.manualPlaceholder'),
+                            value: row.model,
+                            onChange: (ev) => updateCandidateRow(stageKey, row.key, { model: ev.target.value }),
+                          })
+                        : h(
+                            'select',
+                            {
+                              className: 'avw-select',
+                              style: { maxWidth: '100%' },
+                              value: row.model,
+                              onChange: (ev) => updateCandidateRow(stageKey, row.key, { model: ev.target.value }),
+                            },
+                            !models.some((m) => m.id === row.model) && row.model
+                              ? h('option', { value: row.model }, row.model)
+                              : null,
+                            models.map((m) =>
+                              h('option', { key: m.id, value: m.id }, m.name && m.name !== m.id ? `${m.name} (${m.id})` : m.id),
+                            ),
+                          ),
+                      h(
+                        'div',
+                        { style: { display: 'inline-flex', gap: '4px' } },
+                        models.length > 0
+                          ? h(
+                              'button',
+                              {
+                                className: 'avw-btn avw-btn-sm',
+                                type: 'button',
+                                onClick: () => updateCandidateRow(stageKey, row.key, { manual: !row.manual }),
+                              },
+                              row.manual ? t('action.useList') : t('action.manualInput'),
+                            )
+                          : null,
+                        h('button', { className: 'avw-btn avw-btn-sm', type: 'button', disabled: idx === 0, onClick: () => moveCandidateRow(stageKey, idx, -1) }, '↑'),
+                        h('button', { className: 'avw-btn avw-btn-sm', type: 'button', disabled: idx === st.candidates.length - 1, onClick: () => moveCandidateRow(stageKey, idx, 1) }, '↓'),
+                        h('button', { className: 'avw-btn avw-btn-sm avw-btn-danger', type: 'button', onClick: () => removeCandidateRow(stageKey, row.key) }, '×'),
+                      ),
+                    )
+                  }),
+            ),
+            h(
+              'div',
+              { style: { display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', fontSize: '12px' } },
+              h(
+                'label',
+                { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+                h('span', { className: 'avw-hint' }, t('llm.unitMaxChars')),
+                h('input', {
+                  className: 'avw-input',
+                  type: 'number',
+                  min: 200,
+                  step: 200,
+                  style: { width: '90px' },
+                  value: st.unitMaxChars,
+                  onChange: (ev) => updateStageDraft(stageKey, { unitMaxChars: Number(ev.target.value) }),
+                }),
+              ),
+              h(
+                'label',
+                { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+                h('span', { className: 'avw-hint' }, t('llm.maxAttempts')),
+                h('input', {
+                  className: 'avw-input',
+                  type: 'number',
+                  min: 1,
+                  max: 5,
+                  style: { width: '64px' },
+                  value: st.maxAttemptsPerModel,
+                  onChange: (ev) => updateStageDraft(stageKey, { maxAttemptsPerModel: Number(ev.target.value) }),
+                }),
+              ),
+            ),
+          )
+        }
+
+        const renderSettingsModal = () => {
+          if (!settingsOpen) return null
+          const failedProviders = (llmOptions?.providers || []).filter((p) => p.ok === false)
+          return h(
+            'div',
+            { className: 'avw-modal-backdrop', onClick: (ev) => { if (ev.target === ev.currentTarget) setSettingsOpen(false) } },
+            h(
+              'div',
+              { className: 'avw-modal' },
+              h(
+                'div',
+                { className: 'avw-modal-head' },
+                h(
+                  'div',
+                  null,
+                  h('h3', { className: 'avw-modal-title' }, t('llm.settingsTitle')),
+                  h('div', { className: 'avw-hint' }, t('llm.settingsSubtitle')),
+                ),
+                h(
+                  'div',
+                  { style: { display: 'flex', gap: '6px' } },
+                  h(
+                    'button',
+                    { className: 'avw-btn avw-btn-sm', type: 'button', disabled: loadingLlmOptions, onClick: () => void loadLlmOptions({ refresh: true }) },
+                    loadingLlmOptions ? t('label.loading') : t('action.refreshModels'),
+                  ),
+                  h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => setSettingsOpen(false) }, t('action.close')),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'avw-modal-body' },
+                !settingsWritable && !settingsLoading
+                  ? h('div', { className: 'avw-banner avw-banner-warn' }, t('llm.settingsReadOnly'))
+                  : null,
+                settingsError
+                  ? h('div', { className: 'avw-banner avw-banner-err' }, settingsError)
+                  : null,
+                failedProviders.length > 0
+                  ? h(
+                      'div',
+                      { className: 'avw-banner avw-banner-warn' },
+                      failedProviders.map((p) => `${p.id}: ${t('llm.catalogError')} (${p.error || 'error'})`).join(' · '),
+                    )
+                  : null,
+                settingsLoading || !settingsDraft
+                  ? h('div', { className: 'avw-empty' }, t('label.loading'))
+                  : h(
+                      React.Fragment,
+                      null,
+                      renderStageSettingsCard('proofread', t('llm.stageProofread')),
+                      renderStageSettingsCard('format', t('llm.stageFormat')),
+                    ),
+              ),
+              h(
+                'div',
+                { className: 'avw-modal-foot' },
+                h('span', { className: 'avw-hint' }, settingsNs ? `namespace: ${settingsNs}` : ''),
+                h(
+                  'div',
+                  { style: { display: 'flex', gap: '8px' } },
+                  h('button', { className: 'avw-btn', type: 'button', onClick: () => setSettingsOpen(false) }, t('action.cancel')),
+                  h(
+                    'button',
+                    {
+                      className: 'avw-btn avw-btn-primary',
+                      type: 'button',
+                      disabled: settingsSaving || settingsLoading || !settingsWritable || !settingsNs || !settingsDraft,
+                      onClick: () => void handleSaveSettings(),
+                    },
+                    settingsSaving ? t('action.saving') : t('action.saveSettings'),
+                  ),
+                ),
+              ),
+            ),
+          )
+        }
+
         const renderReviewBody = () => {
           const risks = []
           const units = detail?.reports?.proofread?.units ?? []
@@ -1851,6 +2867,9 @@ window.__ModuleLoader__.load({
             }
           }
           const isFallback = detail.task.proofread?.status === 'failed'
+          const prModelLabel = formatModelLabel(detail.reports?.proofread || detail.task.proofread)
+          const prFailed = detail.task.proofread?.lastFailedTarget
+          const prErrorText = detail.task.proofread?.lastError || detail.reports?.proofread?.lastError || ''
           const editorChars = countNormChars(editorText)
           const baseLabel = editorBase === 'human' ? t('base.human') : editorBase === 'primary' ? t('base.primary') : t('base.draft')
 
@@ -1858,7 +2877,34 @@ window.__ModuleLoader__.load({
             React.Fragment,
             null,
             h('div', { className: 'avw-hint' }, t('notice.workflow')),
-            isFallback ? h('div', { className: 'avw-banner avw-banner-warn' }, t('notice.ruleFallback')) : null,
+            isFallback
+              ? h(
+                  'div',
+                  { className: 'avw-banner avw-banner-warn', style: { flexDirection: 'column', alignItems: 'stretch', gap: '8px' } },
+                  h(
+                    'div',
+                    null,
+                    h('div', null, t('notice.ruleFallback')),
+                    prFailed || prErrorText
+                      ? h(
+                          'div',
+                          { className: 'avw-hint avw-mono', style: { marginTop: '4px' } },
+                          `${prFailed ? `${t('llm.failedTarget')}: ${prFailed.provider}/${prFailed.model}${prFailed.httpStatus ? ` (HTTP ${prFailed.httpStatus})` : ''} · ` : ''}${prErrorText}`,
+                        )
+                      : null,
+                  ),
+                  h(
+                    'div',
+                    { className: 'avw-inline-ctrl' },
+                    renderLlmSelect({ value: reproofreadChoice, onChange: setReproofreadChoice, ariaLabel: t('llm.proofreadLabel'), disabled: reproofreading }),
+                    h(
+                      'button',
+                      { className: 'avw-btn avw-btn-sm avw-btn-primary', type: 'button', disabled: reproofreading, onClick: () => void handleReproofread() },
+                      reproofreading ? t('action.reproofreading') : t('action.retryWithModel'),
+                    ),
+                  ),
+                )
+              : null,
             risks.length > 0
               ? h(
                   'div',
@@ -1897,7 +2943,18 @@ window.__ModuleLoader__.load({
                   ),
                 ),
               ),
-              viewMode !== 'edit' && viewMode !== 'follow' && activeDiffObj?.diffCount > 0 ? renderDiffNavBar(activeDiffObj) : null,
+              h(
+                'div',
+                { className: 'avw-inline-ctrl' },
+                prModelLabel ? h('span', { className: 'avw-badge avw-mono' }, prModelLabel) : null,
+                renderLlmSelect({ value: reproofreadChoice, onChange: setReproofreadChoice, ariaLabel: t('llm.proofreadLabel'), disabled: reproofreading }),
+                h(
+                  'button',
+                  { className: 'avw-btn avw-btn-sm', type: 'button', disabled: reproofreading, onClick: () => void handleReproofread() },
+                  reproofreading ? t('action.reproofreading') : t('action.reproofread'),
+                ),
+                viewMode !== 'edit' && viewMode !== 'follow' && activeDiffObj?.diffCount > 0 ? renderDiffNavBar(activeDiffObj) : null,
+              ),
             ),
             pendingReplaceSource
               ? h(
@@ -1976,12 +3033,191 @@ window.__ModuleLoader__.load({
           )
         }
 
+        const renderNewTaskModal = () => {
+          if (!newTaskOpen) return null
+          const profiles = Array.isArray(asrOptions?.profiles) ? asrOptions.profiles : []
+          return h(
+            'div',
+            { className: 'avw-modal-backdrop', onClick: (ev) => { if (ev.target === ev.currentTarget) setNewTaskOpen(false) } },
+            h(
+              'div',
+              { className: 'avw-modal', style: { width: 'min(580px, 96vw)' } },
+              h(
+                'div',
+                { className: 'avw-modal-head' },
+                h(
+                  'div',
+                  null,
+                  h('h3', { className: 'avw-modal-title' }, t('newTask.title')),
+                  h('div', { className: 'avw-hint' }, t('newTask.subtitle')),
+                ),
+                h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => setNewTaskOpen(false) }, t('action.close')),
+              ),
+              h(
+                'div',
+                { className: 'avw-modal-body' },
+                newTaskError ? h('div', { className: 'avw-banner avw-banner-err' }, newTaskError) : null,
+                asrOptions && profiles.length === 0
+                  ? h('div', { className: 'avw-banner avw-banner-warn' }, t('newTask.noAsr'))
+                  : null,
+                h(
+                  'label',
+                  { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                  h('span', { className: 'avw-hint' }, t('newTask.source')),
+                  h('input', {
+                    className: 'avw-input',
+                    style: { width: '100%' },
+                    placeholder: t('newTask.sourcePlaceholder'),
+                    value: newTaskForm.source,
+                    onChange: (ev) => setNewTaskForm((prev) => ({ ...prev, source: ev.target.value })),
+                  }),
+                ),
+                h(
+                  'div',
+                  { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' } },
+                  h(
+                    'label',
+                    { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                    h('span', { className: 'avw-hint' }, t('newTask.primaryAsr')),
+                    h(
+                      'select',
+                      {
+                        className: 'avw-select',
+                        style: { maxWidth: '100%' },
+                        value: newTaskForm.primaryProfile,
+                        onChange: (ev) => setNewTaskForm((prev) => ({ ...prev, primaryProfile: ev.target.value })),
+                      },
+                      profiles.map((p) =>
+                        h(
+                          'option',
+                          { key: p.id, value: p.id, disabled: !p.enabled || !p.credentialConfigured },
+                          `${p.label || p.id}${!p.enabled ? ` (${t('newTask.disabled')})` : !p.credentialConfigured ? ` (${t('newTask.noKey')})` : ''}`,
+                        ),
+                      ),
+                    ),
+                  ),
+                  h(
+                    'label',
+                    { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                    h('span', { className: 'avw-hint' }, t('newTask.compareAsr')),
+                    h(
+                      'select',
+                      {
+                        className: 'avw-select',
+                        style: { maxWidth: '100%' },
+                        value: newTaskForm.compareProfile,
+                        onChange: (ev) => setNewTaskForm((prev) => ({ ...prev, compareProfile: ev.target.value })),
+                      },
+                      h('option', { value: '' }, t('newTask.noCompare')),
+                      profiles.map((p) =>
+                        h(
+                          'option',
+                          { key: p.id, value: p.id, disabled: !p.enabled || !p.credentialConfigured },
+                          `${p.label || p.id}${!p.enabled ? ` (${t('newTask.disabled')})` : !p.credentialConfigured ? ` (${t('newTask.noKey')})` : ''}`,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                h(
+                  'div',
+                  { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' } },
+                  h(
+                    'label',
+                    { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                    h('span', { className: 'avw-hint' }, t('newTask.until')),
+                    h(
+                      'select',
+                      {
+                        className: 'avw-select',
+                        style: { maxWidth: '100%' },
+                        value: newTaskForm.until,
+                        onChange: (ev) => setNewTaskForm((prev) => ({ ...prev, until: ev.target.value })),
+                      },
+                      h('option', { value: 'proofread' }, t('newTask.untilProofread')),
+                      h('option', { value: 'asr' }, t('newTask.untilAsr')),
+                    ),
+                  ),
+                  h(
+                    'label',
+                    { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                    h('span', { className: 'avw-hint' }, t('newTask.language')),
+                    h('input', {
+                      className: 'avw-input',
+                      style: { width: '100%' },
+                      placeholder: t('newTask.languagePlaceholder'),
+                      value: newTaskForm.language,
+                      onChange: (ev) => setNewTaskForm((prev) => ({ ...prev, language: ev.target.value })),
+                    }),
+                  ),
+                ),
+                newTaskForm.until === 'proofread'
+                  ? h(
+                      'label',
+                      { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                      h('span', { className: 'avw-hint' }, t('llm.proofreadLabel')),
+                      renderLlmSelect({
+                        value: newTaskForm.proofreadChoice,
+                        onChange: (v) => setNewTaskForm((prev) => ({ ...prev, proofreadChoice: v })),
+                        ariaLabel: t('llm.proofreadLabel'),
+                      }),
+                    )
+                  : null,
+                h(
+                  'label',
+                  { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                  h('span', { className: 'avw-hint' }, t('newTask.termsPath')),
+                  h('input', {
+                    className: 'avw-input',
+                    style: { width: '100%' },
+                    placeholder: t('newTask.termsPlaceholder'),
+                    value: newTaskForm.termsPath,
+                    onChange: (ev) => setNewTaskForm((prev) => ({ ...prev, termsPath: ev.target.value })),
+                  }),
+                ),
+                h(
+                  'label',
+                  { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px' } },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: newTaskForm.forceNew,
+                    onChange: (ev) => setNewTaskForm((prev) => ({ ...prev, forceNew: ev.target.checked })),
+                  }),
+                  t('newTask.forceNew'),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'avw-modal-foot' },
+                h('span', { className: 'avw-hint' }, ''),
+                h(
+                  'div',
+                  { style: { display: 'flex', gap: '8px' } },
+                  h('button', { className: 'avw-btn', type: 'button', onClick: () => setNewTaskOpen(false) }, t('action.cancel')),
+                  h(
+                    'button',
+                    {
+                      className: 'avw-btn avw-btn-primary',
+                      type: 'button',
+                      disabled: newTaskSubmitting || !newTaskForm.source.trim(),
+                      onClick: () => void handleStartNewTask(),
+                    },
+                    newTaskSubmitting ? t('action.startingTask') : t('action.startTask'),
+                  ),
+                ),
+              ),
+            ),
+          )
+        }
+
         const renderConfirmedBody = () => {
           const conf = detail.task.confirmation
           const fmt = detail.task.format ?? {}
           const fmtReport = detail.reports?.format
           const guard = fmtReport?.contentGuard
           const sourceKindLabel = conf?.sourceKind ? t(`source.${conf.sourceKind}`) || conf.sourceKind : '-'
+          const fmtModelLabel = formatModelLabel(fmtReport || fmt)
+          const fmtFailed = fmt.lastFailedTarget || fmtReport?.lastFailedTarget
 
           return h(
             React.Fragment,
@@ -1999,17 +3235,21 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'avw-badge avw-badge-accent' }, `${t('label.sourceKind')}: ${sourceKindLabel}`),
                   conf?.confirmedAt ? h('span', { className: 'avw-hint' }, `${t('label.confirmedAt')}: ${conf.confirmedAt}`) : null,
                 ),
-                fmt.status === 'failed' || fmt.status === 'skipped' || fmt.status === 'pending'
-                  ? h(
-                      'button',
-                      {
-                        className: 'avw-btn avw-btn-sm avw-btn-primary',
-                        type: 'button',
-                        onClick: () => void handleRetryFormat(),
-                      },
-                      t('action.retryFormat'),
-                    )
-                  : null,
+                h(
+                  'div',
+                  { className: 'avw-inline-ctrl' },
+                  renderLlmSelect({ value: reformatChoice, onChange: setReformatChoice, allowSkip: true, ariaLabel: t('llm.formatLabel'), disabled: reformatting }),
+                  h(
+                    'button',
+                    {
+                      className: `avw-btn avw-btn-sm${fmt.status === 'failed' || fmt.status === 'skipped' ? ' avw-btn-primary' : ''}`,
+                      type: 'button',
+                      disabled: reformatting,
+                      onClick: () => void handleRetryFormat({ force: fmt.status === 'ok' }),
+                    },
+                    t('action.reformatWithModel'),
+                  ),
+                ),
               ),
               fmt.status === 'pending' || detail.task.phase === 'formatting'
                 ? h('div', { className: 'avw-banner' }, t('label.formatPending'))
@@ -2020,13 +3260,30 @@ window.__ModuleLoader__.load({
                       guard?.ok
                         ? h('span', { className: 'avw-badge avw-badge-ok' }, `${t('label.guardOk')} (${guard.srcLen}/${guard.outLen} ${t('label.chars')})`)
                         : null,
-                      fmt.stickyModel ? h('span', { className: 'avw-hint avw-mono' }, fmt.stickyModel) : null,
+                      fmtModelLabel ? h('span', { className: 'avw-hint avw-mono' }, `${t('llm.actualModel')}: ${fmtModelLabel}`) : null,
                     )
                   : fmt.status === 'failed'
                     ? h(
                         'div',
-                        { className: 'avw-banner avw-banner-err' },
-                        h('div', null, `${t('status.formatFailed')}: ${fmt.reason || ''} — ${t('label.formatFailedHint')}`),
+                        { className: 'avw-banner avw-banner-err', style: { flexDirection: 'column', alignItems: 'stretch', gap: '8px' } },
+                        h(
+                          'div',
+                          null,
+                          h('div', null, `${t('status.formatFailed')}: ${fmt.reason || ''} — ${t('label.formatFailedHint')}`),
+                          fmtFailed
+                            ? h('div', { className: 'avw-hint avw-mono', style: { marginTop: '4px' } }, `${t('llm.failedTarget')}: ${fmtFailed.provider}/${fmtFailed.model}${fmtFailed.httpStatus ? ` (HTTP ${fmtFailed.httpStatus})` : ''}`)
+                            : null,
+                        ),
+                        h(
+                          'div',
+                          { className: 'avw-inline-ctrl' },
+                          renderLlmSelect({ value: reformatChoice, onChange: setReformatChoice, ariaLabel: t('llm.formatLabel'), disabled: reformatting }),
+                          h(
+                            'button',
+                            { className: 'avw-btn avw-btn-sm avw-btn-primary', type: 'button', disabled: reformatting, onClick: () => void handleRetryFormat({ force: true }) },
+                            t('action.retryWithModel'),
+                          ),
+                        ),
                       )
                     : fmt.status === 'skipped'
                       ? h('div', { className: 'avw-hint' }, t('status.formatSkipped'))
@@ -2046,6 +3303,7 @@ window.__ModuleLoader__.load({
                     { id: 'transcriptTxt', label: t('tab.transcriptTxt'), show: true },
                     { id: 'follow', label: t('tab.follow'), show: Boolean(detail.timeline?.sentences?.length) },
                     { id: 'humanDiff', label: t('tab.humanDiff'), show: Boolean(detail.diffs?.humanVsDraft || detail.diffs?.humanVsPrimary) },
+                    { id: 'versionsDiff', label: t('tab.versionsDiff'), show: Boolean(detail.proofreadVersions?.length) },
                     { id: 'proofreadDiff', label: t('tab.proofreadDiff'), show: Boolean(detail.diffs?.proofread) },
                     { id: 'compareDiff', label: t('tab.compareDiff'), show: Boolean(detail.diffs?.compare) },
                     { id: 'failedDraft', label: t('tab.failedDraft'), show: Boolean(detail.texts?.formatFailedDraft) },
@@ -2068,7 +3326,7 @@ window.__ModuleLoader__.load({
                       ),
                     ),
                 ),
-                (doneTab === 'humanDiff' || doneTab === 'proofreadDiff' || doneTab === 'compareDiff') && activeDiffObj?.diffCount > 0
+                (doneTab === 'humanDiff' || doneTab === 'versionsDiff' || doneTab === 'proofreadDiff' || doneTab === 'compareDiff') && activeDiffObj?.diffCount > 0
                   ? renderDiffNavBar(activeDiffObj)
                   : doneTab === 'transcriptMd' && detail.texts?.transcriptMd
                   ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void handleCopy('md', detail.texts.transcriptMd) }, copiedKey === 'md' ? t('action.copied') : t('action.copy'))
@@ -2087,6 +3345,8 @@ window.__ModuleLoader__.load({
                     ? detail.texts?.transcript || ''
                     : doneTab === 'humanDiff'
                       ? renderHumanDiffPane({ allowSaveAction: false })
+                    : doneTab === 'versionsDiff'
+                      ? renderVersionsDiffPane()
                     : doneTab === 'proofreadDiff'
                       ? renderDiffContent(detail.diffs?.proofread)
                       : doneTab === 'compareDiff'
@@ -2107,7 +3367,9 @@ window.__ModuleLoader__.load({
                                       { className: 'avw-hint' },
                                       entry.kind === 'confirm'
                                         ? `${entry.sourceKind ? t(`source.${entry.sourceKind}`) || entry.sourceKind : ''} · ${entry.timestamp}`
-                                        : entry.timestamp,
+                                        : entry.kind === 'proofread'
+                                          ? `${t('history.proofreadArchive')} · ${entry.stickyKey || entry.model || '-'} · ${entry.status || ''} · ${entry.timestamp}`
+                                          : entry.timestamp,
                                     ),
                                   ),
                                 ),
@@ -2233,6 +3495,12 @@ window.__ModuleLoader__.load({
                           'div',
                           { style: { display: 'flex', gap: '8px' } },
                           h(
+                            'div',
+                            { className: 'avw-inline-ctrl' },
+                            h('span', { className: 'avw-hint' }, `${t('llm.formatLabel')}:`),
+                            renderLlmSelect({ value: confirmFormatChoice, onChange: setConfirmFormatChoice, allowSkip: true, ariaLabel: t('llm.formatLabel'), disabled: confirming }),
+                          ),
+                          h(
                             'button',
                             { className: 'avw-btn avw-btn-sm', type: 'button', disabled: confirming, onClick: () => setPendingConfirm(null) },
                             t('action.cancel'),
@@ -2309,7 +3577,13 @@ window.__ModuleLoader__.load({
                   'div',
                   { className: 'avw-side-title-row' },
                   h('h1', { className: 'avw-side-title' }, t('panel.title')),
-                  h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void handleRefresh() }, t('action.refresh')),
+                  h(
+                    'div',
+                    { style: { display: 'flex', gap: '4px' } },
+                    h('button', { className: 'avw-btn avw-btn-sm avw-btn-primary', type: 'button', onClick: () => void openNewTaskModal() }, `+ ${t('action.newTask')}`),
+                    h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void openSettingsModal() }, `⚙ ${t('action.llmSettings')}`),
+                    h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void handleRefresh() }, t('action.refresh')),
+                  ),
                 ),
                 h(
                   'div',
@@ -2367,12 +3641,14 @@ window.__ModuleLoader__.load({
             ),
             h('main', { className: 'avw-main' }, renderMainContent()),
           ),
+          renderSettingsModal(),
+          renderNewTaskModal(),
         )
       }
     }
 
     return {
-      inject: ['slots', 'locale'],
+      inject: ['slots', 'locale', 'remote', 'remote.settings'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), `${NS}: locale dictionaries`)
         const t = ctx.locale.bind(NS)
@@ -2402,7 +3678,7 @@ window.__ModuleLoader__.load({
           ),
         )
 
-        const AvWorkbenchPanel = createPanel(t)
+        const AvWorkbenchPanel = createPanel(ctx, t)
         ctx.slots.inject('main', () =>
           ctx.slots.register(
             {

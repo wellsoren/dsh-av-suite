@@ -37,6 +37,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   },
   proofread: {
     enabled: false,
+    followDefault: false,
+    candidates: [],
     provider: '',
     models: [],
     unitMaxChars: 4_000,
@@ -44,6 +46,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   },
   format: {
     enabled: false,
+    followDefault: false,
+    candidates: [],
     provider: '',
     models: [],
     unitMaxChars: 4_000,
@@ -51,6 +55,125 @@ export const DEFAULT_CONFIG = Object.freeze({
   },
   maxConcurrentTasks: 1,
 })
+
+/**
+ * Normalize an array of `{ provider, model }` candidate objects without deduplicating empty items.
+ * @param {any} raw
+ * @returns {Array<{ provider: string, model: string }>}
+ */
+export function normalizeCandidates(raw) {
+  if (!Array.isArray(raw)) return []
+  const out = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const provider = String(item.provider ?? '').trim()
+    const model = String(item.model ?? '').trim()
+    if (!provider && !model) continue
+    out.push({ provider, model })
+  }
+  return out
+}
+
+/**
+ * Validate & normalize a per-action LLM override payload from HTTP routes or tools.
+ * Accepts:
+ * - undefined / null -> null (use live stage config)
+ * - { mode: 'skip' } -> { mode: 'skip' }
+ * - { mode: 'follow_default' } -> { mode: 'follow_default' }
+ * - { provider, model } -> { mode: 'custom', candidates: [{ provider, model }] }
+ * - { candidates: [{ provider, model }, ...] } -> { mode: 'custom', candidates: [...] }
+ * @param {any} raw
+ * @returns {{ ok: true, value: object | null } | { ok: false, error: string }}
+ */
+export function normalizeLlmOverride(raw) {
+  if (raw === undefined || raw === null) return { ok: true, value: null }
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: 'llmOverride must be an object' }
+  }
+  if (raw.mode === 'skip') return { ok: true, value: { mode: 'skip' } }
+  if (raw.mode === 'follow_default') return { ok: true, value: { mode: 'follow_default' } }
+  if (Array.isArray(raw.candidates)) {
+    const list = normalizeCandidates(raw.candidates).filter((c) => c.provider && c.model)
+    if (list.length === 0) {
+      return { ok: false, error: 'llmOverride.candidates must contain at least one { provider, model } entry' }
+    }
+    return { ok: true, value: { mode: 'custom', candidates: list } }
+  }
+  const provider = typeof raw.provider === 'string' ? raw.provider.trim() : ''
+  const model = typeof raw.model === 'string' ? raw.model.trim() : ''
+  if (provider && model) {
+    return { ok: true, value: { mode: 'custom', candidates: [{ provider, model }] } }
+  }
+  return { ok: false, error: 'llmOverride must specify mode ("skip" | "follow_default"), { provider, model }, or candidates[]' }
+}
+
+/**
+ * Resolve effective ordered, deduplicated cross-provider LLM candidates for a stage.
+ * @param {any} stageCfg
+ * @param {{ defaultModel?: { provider: string, model: string } | null, override?: object | null }} [opts]
+ */
+export function resolveStageCandidates(stageCfg, { defaultModel = null, override = null } = {}) {
+  const seen = new Set()
+  const candidates = []
+  const pushUnique = (provider, model, extra = {}) => {
+    const p = String(provider ?? '').trim()
+    const m = String(model ?? '').trim()
+    if (!p || !m) return
+    const key = `${p}/${m}`
+    if (seen.has(key)) return
+    seen.add(key)
+    candidates.push({ provider: p, model: m, ...extra })
+  }
+
+  if (override) {
+    if (override.mode === 'skip') {
+      return { skipped: true, reason: 'skipped by override', followDefault: false, candidates: [], effectiveProvider: '' }
+    }
+    if (override.mode === 'follow_default') {
+      if (defaultModel?.provider && defaultModel?.model) {
+        pushUnique(defaultModel.provider, defaultModel.model, { isDefault: true })
+      }
+      return {
+        skipped: false,
+        followDefault: true,
+        candidates,
+        effectiveProvider: candidates[0]?.provider ?? '',
+      }
+    }
+    if (Array.isArray(override.candidates)) {
+      for (const c of override.candidates) pushUnique(c.provider, c.model)
+    } else if (override.provider && override.model) {
+      pushUnique(override.provider, override.model)
+    }
+    return {
+      skipped: false,
+      followDefault: false,
+      candidates,
+      effectiveProvider: candidates[0]?.provider ?? '',
+    }
+  }
+
+  if (!stageCfg?.enabled) {
+    return { skipped: true, reason: 'stage disabled', followDefault: Boolean(stageCfg?.followDefault), candidates: [], effectiveProvider: '' }
+  }
+
+  if (stageCfg.followDefault && defaultModel?.provider && defaultModel?.model) {
+    pushUnique(defaultModel.provider, defaultModel.model, { isDefault: true })
+  }
+  if (Array.isArray(stageCfg.candidates)) {
+    for (const c of stageCfg.candidates) pushUnique(c.provider, c.model)
+  }
+  if (stageCfg.provider && Array.isArray(stageCfg.models)) {
+    for (const m of stageCfg.models) pushUnique(stageCfg.provider, m)
+  }
+
+  return {
+    skipped: false,
+    followDefault: Boolean(stageCfg.followDefault),
+    candidates,
+    effectiveProvider: candidates[0]?.provider ?? '',
+  }
+}
 
 function readVolatile(field, fallback) {
   if (field && typeof field.get === 'function') {
@@ -95,6 +218,8 @@ export function snapshotAvConfig(raw) {
     },
     proofread: {
       enabled: Boolean(proofread.enabled ?? DEFAULT_CONFIG.proofread.enabled),
+      followDefault: Boolean(proofread.followDefault ?? DEFAULT_CONFIG.proofread.followDefault),
+      candidates: normalizeCandidates(proofread.candidates),
       provider: String(proofread.provider ?? '').trim(),
       models: Array.isArray(proofread.models)
         ? proofread.models.map((x) => String(x).trim()).filter(Boolean)
@@ -104,6 +229,8 @@ export function snapshotAvConfig(raw) {
     },
     format: {
       enabled: Boolean(format.enabled ?? DEFAULT_CONFIG.format.enabled),
+      followDefault: Boolean(format.followDefault ?? DEFAULT_CONFIG.format.followDefault),
+      candidates: normalizeCandidates(format.candidates),
       provider: String(format.provider ?? '').trim(),
       models: Array.isArray(format.models)
         ? format.models.map((x) => String(x).trim()).filter(Boolean)
@@ -186,6 +313,19 @@ export function validateStaticConfig(cfg, opts = {}) {
   // Proofread & format checks
   for (const key of ['proofread', 'format']) {
     const stage = cfg[key]
+    const seenCandidates = new Set()
+    for (let i = 0; i < (stage.candidates?.length ?? 0); i += 1) {
+      const c = stage.candidates[i]
+      if (!c.provider || !c.model) {
+        errors.push(`${key}.candidates[${i}]: both provider and model are required`)
+        continue
+      }
+      const ck = `${c.provider}/${c.model}`
+      if (seenCandidates.has(ck)) {
+        errors.push(`${key}.candidates: duplicate candidate "${ck}"`)
+      }
+      seenCandidates.add(ck)
+    }
     const seenModels = new Set()
     for (const m of stage.models) {
       if (seenModels.has(m)) {
@@ -194,8 +334,12 @@ export function validateStaticConfig(cfg, opts = {}) {
       seenModels.add(m)
     }
     if (stage.enabled && requireRuntime) {
-      if (!stage.provider) errors.push(`${key}.provider: required when ${key}.enabled is true`)
-      if (stage.models.length === 0) errors.push(`${key}.models: must contain at least one model when ${key}.enabled is true`)
+      const hasCandidates = (stage.candidates?.some((c) => c.provider && c.model)) ?? false
+      const hasLegacy = Boolean(stage.provider) && stage.models.length > 0
+      if (!stage.followDefault && !hasCandidates && !hasLegacy) {
+        if (!stage.provider) errors.push(`${key}.provider: required when ${key}.enabled is true`)
+        if (stage.models.length === 0) errors.push(`${key}.models: must contain at least one model when ${key}.enabled is true`)
+      }
     }
     if (!Number.isInteger(stage.unitMaxChars) || stage.unitMaxChars < 200) {
       errors.push(`${key}.unitMaxChars: must be an integer >= 200`)
@@ -207,4 +351,3 @@ export function validateStaticConfig(cfg, opts = {}) {
 
   return errors.length === 0 ? { ok: true } : { ok: false, errors }
 }
-

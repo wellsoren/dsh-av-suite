@@ -94,6 +94,8 @@ dsh-av-suite/
 | `asr.compareRequired` | `false` | 对照稿失败是否阻断主任务 |
 | `proofread.enabled` | `false` | 是否启用机器校对（需填 `provider` 与 `models[]`） |
 | `format.enabled` | `false` | 是否启用确认后异步规整（需填 `provider` 与 `models[]`） |
+| `proofread.followDefault` / `format.followDefault` | `false` | 为 `true` 时优先使用 DSH `agentDefaultModel.currentSelection()` 作为首个候选 |
+| `proofread.candidates` / `format.candidates` | `[]` | 有序跨提供商候选链 `[{ provider, model }]`（兼容旧 `provider` + `models[]`；401/403 仅跳过同提供商，402/429/5xx 直接回退到下一项） |
 | `maxConcurrentTasks` | `1` | v1 固定为 1 |
 
 ## 4. 任务目录与锁机制
@@ -106,10 +108,15 @@ dsh-av-suite/
 - 工作台路由（均为 `ctx.connection.fetch.register()` 认证同源路由，仅 owner 可访问）：
   - `GET /api/dsh-av-transcribe/tasks`：任务列表与状态标志（`needs_review`、`confirmed`、`has_audio` 等）
   - `GET /api/dsh-av-transcribe/task?taskId=...`：任务详情、各版本文本、报告、词级 diff、`timeline` 句级时间轴与历史备份
+  - `GET /api/dsh-av-transcribe/llm-options?refresh=1`：读取已注册 LLM 提供商/模型列表（30s 缓存、单提供商 4s 超时隔离、无密钥与计费探测）及当前默认配置
+  - `GET /api/dsh-av-transcribe/asr-options`：读取 `ctx.mediaModels.list('asr')` 脱敏 ASR profile 列表供「新建转写」弹窗使用
+  - `GET /api/dsh-av-transcribe/proofread-diff?taskId=...&base=...&target=...`：任意两版校对/ASR 稿件词级 A/B 对比（`primary` / `current` / `human` / `archiveId`，严格符号链接与路径穿越校验）
   - `GET|HEAD /api/dsh-av-transcribe/audio?taskId=...`：归档 `audio.wav` 流式输出（支持 RFC 7233 `Range` / `206` / `416`）
+  - `POST /api/dsh-av-transcribe/start`：在工作台直接启动新转写任务（支持单任务 `proofreadOverride`）
   - `POST /api/dsh-av-transcribe/draft`：保存人工编辑草稿 `proofread/human.txt`（已定稿返回 `409`）
-  - `POST /api/dsh-av-transcribe/confirm`：人工确认定稿（支持 `human` / `draft` / `raw` 或直接传 `editedText`）
-  - `POST /api/dsh-av-transcribe/retry-format`：已定稿任务重试异步排版规整
+  - `POST /api/dsh-av-transcribe/reproofread`：复用缓存 `asr/primary.txt` 重跑 AI 校对（零 ASR 费用；重跑前自动归档旧稿至 `history/*-proofread-draft.txt` + `*-proofread.json`；不覆盖 `human.txt`）
+  - `POST /api/dsh-av-transcribe/confirm`：人工确认定稿（支持 `human` / `draft` / `raw`、`editedText` 与可选 `formatOverride` 含 `{ mode: 'skip' }`）
+  - `POST /api/dsh-av-transcribe/retry-format`：已定稿任务重试/换模型重跑异步排版规整（支持 `llmOverride` 与 `force: true`）
   - `POST /api/dsh-av-transcribe/resume`：失败/取消任务断点续跑
 
 ## 5. 发布与独立分发提示

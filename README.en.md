@@ -18,7 +18,7 @@ Key capabilities:
 2. **Sidebar UI & write-only credentials**: Left-sidebar entry opening a main-area **Media Models** page for full CRUD, enable/disable, default selection, and write-only credential entry/replacement via DSH `remote.credentials`.
 3. **Built-in connection testing**: Free `GET /models` check plus an optional 0.5s silent-WAV `/audio/transcriptions` audio probe returning latency, HTTP status, and request ID.
 4. **Deterministic long-audio pipeline**: `ffmpeg` extraction (zero `ffprobe`), silence-aware chunking, overlap anchor deduplication, dynamic resplitting, dual exclusive locks with stale-lock recovery, and unowned background jobs.
-5. **Human proofreading & confirmation workbench**: Left-sidebar **Transcripts** panel with task list, HTTP Range audio streaming (speed & hotkeys), **lyric-sync sentence follow** (real `verbose_json` segment timestamps with cross-track LCS projection and local silence-pause fallback; click timestamp to seek, click text to edit inline), three token-level diff views (AI Changes / Dual ASR Diff / Human Edit Diff), and one-click confirm + async Markdown formatting.
+5. **Human proofreading & confirmation workbench**: Left-sidebar **Transcripts** panel with a **New Task** dialog, **LLM default & cross-provider fallback settings** (including "Follow Current Default" and per-action overrides with one-click retry on failure), HTTP Range audio streaming (speed & hotkeys), **lyric-sync sentence follow** (real `verbose_json` segment timestamps with cross-track LCS projection and local silence-pause fallback; click timestamp to seek, click text to edit inline), three token-level diff views plus **archived AI draft A/B comparison**, and one-click confirm + async Markdown formatting.
 
 ## Use Cases
 
@@ -48,7 +48,7 @@ Both `dsh-media-models` and `dsh-av-transcribe` also include their own `cordis.p
 4. Configure `outputRoot` (absolute path) and `asr.primaryProfile` in `av-transcribe`.
 5. Use:
    - Agent tools: `media_model_list`, `media_asr_transcribe`, `av_transcribe`, `av_status`
-   - Human review & confirmation: open **Transcripts** in the left sidebar to listen, compare diffs (**AI Changes / Dual ASR Diff / Human Edit Diff**), edit, and click **Confirm & Format** (no slash command or LLM confirm tool)
+   - Human review & model selection: open **Transcripts** in the left sidebar to click **+ New** to launch a task or **⚙ LLM Settings** to configure defaults and cross-provider fallback chains; override models inline when re-running AI proofread (auto-archiving previous drafts for A/B diff) or re-formatting, then click **Confirm & Format** (no slash command or LLM confirm tool)
 
 Run local unit tests (no API keys or network required):
 
@@ -82,7 +82,7 @@ See [Instructions.en.md](Instructions.en.md) for architecture details, configura
 
 ## Performance and Security
 
-- Local test suite: `29/29` passing in `~1.64s` (including local `ffmpeg` extraction, FLAC encoding, workbench routes, HTTP Range 206/416, `verbose_json` fallback & cross-track timestamp projection, silence-pause detection, and traversal protection).
+- Local test suite: `33/33` passing in `~1.93s` (including local `ffmpeg` extraction, FLAC encoding, workbench routes, HTTP Range 206/416, `verbose_json` fallback & cross-track timestamp projection, silence-pause detection, cross-provider LLM fallback on 401/402, `llm-options` caching/timeout isolation, proofread archive A/B diff, new-task route, and traversal protection).
 - Zero secrets stored in plugin config, logs, errors, or browser responses; the test route strictly whitelists request fields and ignores any injected raw key.
 - `POST /api/dsh-media-models/test-connection` and `/api/dsh-av-transcribe/*` are registered through `ctx.connection.fetch.register()`, automatically inheriting DSH Host/Origin trust checks and owner authentication (no loopback-only hacks; works behind `--trusted-host` proxies and Desktop).
 - Audio streaming validates `taskId`, rejects symlinks/path traversal, and streams byte ranges directly from disk via HTTP `Range` without buffering whole recordings in memory.

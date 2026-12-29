@@ -35,6 +35,7 @@ export function apply(ctx, config) {
     mediaModels: ctx.mediaModels,
     llm: ctx.llm,
     jobs: ctx.jobs,
+    getAgentDefaultModel: () => ctx.get?.('agentDefaultModel') ?? null,
     logger,
   })
   ctx.effect?.(() => () => orchestrator.dispose())

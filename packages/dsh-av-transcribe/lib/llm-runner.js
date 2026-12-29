@@ -123,45 +123,82 @@ async function callStreamOnce(llm, { provider, model, system, prompt, signal }) 
 
 /**
  * Create a sticky-model runner scoped to one task/stage.
- * Starts from the last verified successful model in this task instead of resetting
- * to `models[0]` on every unit, reducing cross-chunk style drift and wasted retries.
+ * Supports both cross-provider `candidates: [{ provider, model }]` and legacy `{ provider, models }`.
+ * Starts from the last verified successful candidate in this task instead of resetting
+ * to index 0 on every unit, reducing cross-chunk style drift and wasted retries.
  */
 export function createStickyLlmRunner({
   llm,
   provider,
   models,
+  candidates: rawCandidates,
   maxAttemptsPerModel = 2,
   initialStickyModel,
+  initialStickyKey,
   sleepFn = defaultSleep,
 }) {
-  const modelList = Array.isArray(models) ? models.filter(Boolean) : []
-  let stickyModel = initialStickyModel && modelList.includes(initialStickyModel) ? initialStickyModel : modelList[0]
-  const switches = []
+  const candidateList = []
+  const seenKeys = new Set()
+  const pushCandidate = (p, m) => {
+    const prov = String(p ?? '').trim()
+    const mod = String(m ?? '').trim()
+    if (!prov || !mod) return
+    const key = `${prov}/${mod}`
+    if (seenKeys.has(key)) return
+    seenKeys.add(key)
+    candidateList.push({ provider: prov, model: mod, key })
+  }
+  if (Array.isArray(rawCandidates) && rawCandidates.length > 0) {
+    for (const c of rawCandidates) {
+      if (c && typeof c === 'object') pushCandidate(c.provider, c.model)
+    }
+  } else if (Array.isArray(models)) {
+    for (const m of models) pushCandidate(provider, m)
+  }
 
-  function orderedModels() {
-    if (!stickyModel || !modelList.includes(stickyModel)) return [...modelList]
-    const idx = modelList.indexOf(stickyModel)
-    return [...modelList.slice(idx), ...modelList.slice(0, idx)]
+  let sticky = null
+  if (initialStickyKey) {
+    sticky = candidateList.find((c) => c.key === initialStickyKey) ?? null
+  }
+  if (!sticky && initialStickyModel) {
+    sticky = candidateList.find((c) => c.model === initialStickyModel && (!provider || c.provider === provider)) ?? null
+  }
+  if (!sticky && candidateList.length > 0) {
+    sticky = candidateList[0]
+  }
+
+  const switches = []
+  const failedAuthProviders = new Set()
+
+  function orderedCandidates() {
+    if (!sticky) return [...candidateList]
+    const idx = candidateList.findIndex((c) => c.key === sticky.key)
+    if (idx <= 0) return [...candidateList]
+    return [...candidateList.slice(idx), ...candidateList.slice(0, idx)]
   }
 
   /**
    * Run one unit through the ordered sticky model chain with optional output validator.
    */
   async function runUnit({ unitId, system, prompt, validate, signal }) {
-    const candidates = orderedModels()
+    const candidates = orderedCandidates()
     const attempts = []
-    let authFatalError = null
+    let lastAuthError = null
 
-    for (const model of candidates) {
+    for (const cand of candidates) {
+      // Skip remaining models on a provider that already failed with shared auth error (401/403),
+      // while still allowing fallback to other providers in the candidate chain.
+      if (failedAuthProviders.has(cand.provider)) continue
+
       for (let attempt = 1; attempt <= maxAttemptsPerModel; attempt += 1) {
         const startedAt = Date.now()
         try {
-          const res = await callStreamOnce(llm, { provider, model, system, prompt, signal })
+          const res = await callStreamOnce(llm, { provider: cand.provider, model: cand.model, system, prompt, signal })
           const check = typeof validate === 'function' ? validate(res.text) : { ok: Boolean(res.text.trim()) }
           attempts.push({
             unitId,
-            provider,
-            model,
+            provider: cand.provider,
+            model: cand.model,
             attempt,
             ok: Boolean(check.ok),
             durationMs: Date.now() - startedAt,
@@ -169,11 +206,24 @@ export function createStickyLlmRunner({
             ...(check.ok ? {} : { reason: check.reason || 'validation_failed' }),
           })
           if (check.ok) {
-            if (stickyModel !== model) {
-              switches.push({ unitId, from: stickyModel, to: model })
-              stickyModel = model
+            if (!sticky || sticky.key !== cand.key) {
+              switches.push({
+                unitId,
+                from: sticky?.key ?? null,
+                to: cand.key,
+              })
+              sticky = cand
             }
-            return { ok: true, model, text: res.text, usage: res.usage, check, attempts }
+            return {
+              ok: true,
+              provider: cand.provider,
+              model: cand.model,
+              stickyKey: cand.key,
+              text: res.text,
+              usage: res.usage,
+              check,
+              attempts,
+            }
           }
           // Output failed validation guard — move directly to next model
           break
@@ -184,8 +234,8 @@ export function createStickyLlmRunner({
           const fatalAuth = isSharedAuthFailure(err)
           attempts.push({
             unitId,
-            provider,
-            model,
+            provider: cand.provider,
+            model: cand.model,
             attempt,
             ok: false,
             durationMs: Date.now() - startedAt,
@@ -194,7 +244,8 @@ export function createStickyLlmRunner({
             reason: String(err?.message ?? err).slice(0, 300),
           })
           if (fatalAuth) {
-            authFatalError = err
+            failedAuthProviders.add(cand.provider)
+            lastAuthError = err
             break
           }
           if (isRetryableLlmFailure(err) && attempt < maxAttemptsPerModel) {
@@ -204,16 +255,20 @@ export function createStickyLlmRunner({
           break
         }
       }
-      if (authFatalError) break
     }
+
+    const remainingNonAuth = attempts.some((a) => !a.ok && !failedAuthProviders.has(a.provider))
+    const allFailedByAuth = candidateList.length > 0 && candidateList.every((c) => failedAuthProviders.has(c.provider))
+    const lastAttempt = attempts.length > 0 ? attempts[attempts.length - 1] : null
 
     return {
       ok: false,
-      authFailed: Boolean(authFatalError),
-      error: authFatalError
-        ? String(authFatalError.message ?? authFatalError)
-        : (attempts.length > 0
-          ? `All configured models failed (last: ${attempts[attempts.length - 1].reason || 'unknown'})`
+      authFailed: allFailedByAuth && !remainingNonAuth,
+      failedTarget: lastAttempt ? { provider: lastAttempt.provider, model: lastAttempt.model, httpStatus: lastAttempt.httpStatus, reason: lastAttempt.reason } : null,
+      error: allFailedByAuth && lastAuthError
+        ? String(lastAuthError.message ?? lastAuthError)
+        : (lastAttempt
+          ? `All configured models failed (last ${lastAttempt.provider}/${lastAttempt.model}: ${lastAttempt.reason || 'unknown'})`
           : 'All configured models failed'),
       attempts,
     }
@@ -221,7 +276,10 @@ export function createStickyLlmRunner({
 
   return {
     runUnit,
-    getStickyModel: () => stickyModel,
+    getStickyCandidate: () => (sticky ? { provider: sticky.provider, model: sticky.model, key: sticky.key } : null),
+    getStickyProvider: () => sticky?.provider ?? null,
+    getStickyModel: () => sticky?.model ?? null,
+    getStickyKey: () => sticky?.key ?? null,
     getSwitches: () => [...switches],
   }
 }

@@ -94,6 +94,8 @@ dsh-av-suite/
 | `asr.compareRequired` | `false` | Whether compare-track failure fails the task |
 | `proofread.enabled` | `false` | Enable machine proofreading (`provider` + `models[]`) |
 | `format.enabled` | `false` | Enable post-confirmation formatting (`provider` + `models[]`) |
+| `proofread.followDefault` / `format.followDefault` | `false` | When `true`, prepends DSH `agentDefaultModel.currentSelection()` as the first candidate |
+| `proofread.candidates` / `format.candidates` | `[]` | Ordered cross-provider fallback chain `[{ provider, model }]` (backward-compatible with legacy `provider` + `models[]`; 401/403 skips only the failing provider, 402/429/5xx falls back immediately) |
 | `maxConcurrentTasks` | `1` | Fixed to `1` in v1 |
 
 ## 4. Locking, Jobs, and Confirmation
@@ -106,10 +108,15 @@ dsh-av-suite/
 - Workbench routes (all registered via `ctx.connection.fetch.register()`, owner-authenticated same-origin):
   - `GET /api/dsh-av-transcribe/tasks` — task list with summary flags (`needs_review`, `confirmed`, `has_audio`, etc.)
   - `GET /api/dsh-av-transcribe/task?taskId=...` — task detail, texts, reports, token-level diffs, sentence `timeline`, and history
+  - `GET /api/dsh-av-transcribe/llm-options?refresh=1` — registered LLM providers/models (30s cache, 4s per-provider timeout isolation, zero secrets/probes) plus live config & default selection
+  - `GET /api/dsh-av-transcribe/asr-options` — sanitized `ctx.mediaModels.list('asr')` profiles for the Workbench New Task modal
+  - `GET /api/dsh-av-transcribe/proofread-diff?taskId=...&base=...&target=...` — token-level A/B diff between any two versions (`primary` / `current` / `human` / `archiveId`) with symlink/traversal guards
   - `GET|HEAD /api/dsh-av-transcribe/audio?taskId=...` — archived `audio.wav` streaming (RFC 7233 `Range` / `206` / `416`)
+  - `POST /api/dsh-av-transcribe/start` — launch a new transcription task from the workbench (supports per-task `proofreadOverride`)
   - `POST /api/dsh-av-transcribe/draft` — save human-edited draft `proofread/human.txt` (`409` if already confirmed)
-  - `POST /api/dsh-av-transcribe/confirm` — confirm finalization (`human` / `draft` / `raw` or inline `editedText`)
-  - `POST /api/dsh-av-transcribe/retry-format` — retry async Markdown formatting on a confirmed task
+  - `POST /api/dsh-av-transcribe/reproofread` — re-run AI proofreading from cached `asr/primary.txt` (zero ASR cost; archives previous draft into `history/`; never overwrites `human.txt`)
+  - `POST /api/dsh-av-transcribe/confirm` — confirm finalization (`human` / `draft` / `raw`, inline `editedText`, and optional `formatOverride` incl. `{ mode: 'skip' }`)
+  - `POST /api/dsh-av-transcribe/retry-format` — retry or force re-run async Markdown formatting on a confirmed task (`llmOverride`, `force: true`)
   - `POST /api/dsh-av-transcribe/resume` — resume a failed/cancelled task
 
 ## 5. Publishing Notes

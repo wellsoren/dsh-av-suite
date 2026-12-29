@@ -14,7 +14,7 @@
 import { randomBytes } from 'node:crypto'
 import { copyFile, lstat, mkdir, readdir, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
-import { snapshotAvConfig, validateStaticConfig } from './config.js'
+import { normalizeLlmOverride, resolveStageCandidates, snapshotAvConfig, validateStaticConfig } from './config.js'
 import { checkFfmpegCapabilities, encodeUploadChunk, extractAudioToWav } from './ffmpeg.js'
 import {
   acquireTaskLocks,
@@ -29,6 +29,7 @@ import {
 import { createStickyLlmRunner } from './llm-runner.js'
 import { buildCompareDiffMd, cleanAsrText, computeTokenDiff, mergeChunkTexts } from './merge.js'
 import {
+  isValidArchiveId,
   isValidTaskId,
   listHistoryEntries,
   listRecentTasks,
@@ -112,12 +113,126 @@ export function createOrchestrator({
   mediaModels,
   llm,
   jobs,
+  agentDefaultModel = null,
+  getAgentDefaultModel = null,
   logger = console,
   sleepFn = defaultSleep,
   lockOptions = {},
+  llmOptionsCacheTtlMs = 30_000,
+  llmListModelsTimeoutMs = 4_000,
 }) {
   function readConfig() {
     return snapshotAvConfig(getConfig())
+  }
+
+  function readDefaultLlmSelection() {
+    try {
+      const svc = typeof getAgentDefaultModel === 'function' ? getAgentDefaultModel() : agentDefaultModel
+      const sel = svc?.currentSelection?.()
+      if (sel && typeof sel.provider === 'string' && typeof sel.model === 'string') {
+        const provider = sel.provider.trim()
+        const model = sel.model.trim()
+        if (provider && model) return { provider, model }
+      }
+    } catch {}
+    return null
+  }
+
+  function withTimeout(promise, ms, label) {
+    let timer
+    return Promise.race([
+      Promise.resolve(promise),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`${label} timed out after ${ms}ms`))
+        }, ms)
+        timer.unref?.()
+      }),
+    ]).finally(() => {
+      if (timer) clearTimeout(timer)
+    })
+  }
+
+  let llmOptionsCache = { expiresAt: 0, value: null }
+
+  /**
+   * Discover registered text LLM providers/models from `ctx.llm` without exposing secrets
+   * or triggering any billable inference requests.
+   */
+  async function listLlmOptions({ refresh = false } = {}) {
+    const cfg = readConfig()
+    const defaultSelection = readDefaultLlmSelection()
+    const now = Date.now()
+    let catalog = null
+    if (!refresh && llmOptionsCache.value && llmOptionsCache.expiresAt > now) {
+      catalog = llmOptionsCache.value
+    } else {
+      const rawProviders = typeof llm?.listProviders === 'function' ? llm.listProviders() : []
+      const providers = await Promise.all(
+        (Array.isArray(rawProviders) ? rawProviders : []).map(async (p) => {
+          const id = typeof p === 'string' ? p : String(p?.id ?? '').trim()
+          const name = typeof p === 'string' ? p : String(p?.name ?? id).trim() || id
+          if (!id) return null
+          if (typeof llm?.listModels !== 'function') {
+            return { id, name, ok: true, models: [] }
+          }
+          try {
+            const list = await withTimeout(llm.listModels(id), llmListModelsTimeoutMs, `listModels(${id})`)
+            const models = (Array.isArray(list) ? list : [])
+              .map((m) => {
+                const modelId = typeof m === 'string' ? m : String(m?.id ?? '').trim()
+                if (!modelId) return null
+                return {
+                  id: modelId,
+                  name: typeof m === 'object' && m?.name ? String(m.name) : modelId,
+                  ...(typeof m?.description === 'string' && m.description ? { description: m.description } : {}),
+                  ...(Array.isArray(m?.inputModalities) ? { inputModalities: [...m.inputModalities] } : {}),
+                  ...(typeof m?.contextWindow === 'number' ? { contextWindow: m.contextWindow } : {}),
+                  ...(m?.badge ? { badge: m.badge } : {}),
+                }
+              })
+              .filter(Boolean)
+            return { id, name, ok: true, models }
+          } catch (err) {
+            return {
+              id,
+              name,
+              ok: false,
+              error: String(err?.message ?? err).slice(0, 200),
+              models: [],
+            }
+          }
+        }),
+      )
+
+      let configurableProviders = []
+      if (typeof llm?.listConfigurableProviders === 'function') {
+        try {
+          const list = llm.listConfigurableProviders()
+          configurableProviders = (Array.isArray(list) ? list : []).map((cp) => ({
+            provider: String(cp?.provider ?? ''),
+            displayName: String(cp?.displayName ?? cp?.provider ?? ''),
+            ...(cp?.error ? { error: String(cp.error) } : {}),
+          })).filter((cp) => cp.provider)
+        } catch {}
+      }
+
+      catalog = {
+        providers: providers.filter(Boolean),
+        configurableProviders,
+        fetchedAt: new Date(now).toISOString(),
+      }
+      llmOptionsCache = { expiresAt: now + llmOptionsCacheTtlMs, value: catalog }
+    }
+
+    return {
+      ...catalog,
+      defaultSelection,
+      config: {
+        proofread: cfg.proofread,
+        format: cfg.format,
+      },
+    }
   }
 
   async function readChunkRecords(dir) {
@@ -154,6 +269,139 @@ export function createOrchestrator({
     }
   }
 
+  async function readSafeHistoryText(safeTaskDir, filename) {
+    const historyDir = join(safeTaskDir, 'history')
+    const target = join(historyDir, filename)
+    let lst
+    try {
+      lst = await lstat(target)
+    } catch {
+      return null
+    }
+    if (!lst.isFile() || lst.isSymbolicLink()) return null
+    const [realHist, realTarget] = await Promise.all([realpath(historyDir), realpath(target)])
+    const rel = relative(resolve(realHist), resolve(realTarget))
+    if (!rel || rel.startsWith('..') || rel.includes('/') || rel.includes('\\')) return null
+    return readFile(realTarget, 'utf8')
+  }
+
+  async function archivePreviousProofreadDraft(paths) {
+    const existingDraft = await readTextIfExists(paths.proofreadDraftTxt)
+    if (!existingDraft || !existingDraft.trim()) return null
+    const prevReport = await readJsonIfExists(paths.proofreadReportJson).catch(() => null)
+    await mkdir(paths.historyDir, { recursive: true })
+    const stamp = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(2).toString('hex')}`
+    const charCount = existingDraft.replace(/[\s\p{P}\p{S}]+/gu, '').length
+    const riskCount = Array.isArray(prevReport?.units)
+      ? prevReport.units.reduce((acc, u) => acc + (Array.isArray(u?.risks) ? u.risks.length : 0), 0)
+      : 0
+    await atomicWriteFile(join(paths.historyDir, `${stamp}-proofread-draft.txt`), existingDraft)
+    await atomicWriteJson(join(paths.historyDir, `${stamp}-proofread.json`), {
+      archiveId: stamp,
+      archivedAt: new Date().toISOString(),
+      updatedAt: prevReport?.updatedAt ?? null,
+      status: prevReport?.status ?? 'unknown',
+      provider: prevReport?.provider ?? null,
+      stickyModel: prevReport?.stickyModel ?? null,
+      stickyKey: prevReport?.stickyKey ?? (prevReport?.provider && prevReport?.stickyModel ? `${prevReport.provider}/${prevReport.stickyModel}` : null),
+      warnings: Array.isArray(prevReport?.warnings) ? prevReport.warnings : [],
+      charCount,
+      riskCount,
+    })
+    return stamp
+  }
+
+  /**
+   * List sanitized ASR profiles from `ctx.mediaModels` for the Workbench "New Task" dialog.
+   */
+  async function listAsrOptions() {
+    const cfg = readConfig()
+    const outputRootConfigured = Boolean(cfg.outputRoot && isAbsolute(cfg.outputRoot))
+    if (!mediaModels || mediaModels.apiVersion !== 1 || typeof mediaModels.list !== 'function') {
+      return {
+        outputRootConfigured,
+        defaults: { primaryProfile: cfg.asr.primaryProfile, compareProfile: cfg.asr.compareProfile },
+        profiles: [],
+        error: 'ctx.mediaModels is unavailable',
+      }
+    }
+    const list = await mediaModels.list('asr')
+    const profiles = (Array.isArray(list) ? list : []).map((p) => ({
+      id: p.id,
+      label: p.label || p.id,
+      model: p.model || '',
+      enabled: p.enabled !== false,
+      credentialConfigured: Boolean(p.credentialConfigured),
+      adapter: p.adapter || '',
+    }))
+    return {
+      outputRootConfigured,
+      defaults: { primaryProfile: cfg.asr.primaryProfile, compareProfile: cfg.asr.compareProfile },
+      profiles,
+    }
+  }
+
+  /**
+   * Compute token-level diff between any two proofread/ASR versions of a task.
+   * Allowed IDs: `primary`, `current`, `human`, or an archived `archiveId`.
+   */
+  async function getProofreadDiff({ taskId, base = 'primary', target = 'current' } = {}) {
+    requireValidTaskId(taskId)
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    const safeDir = resolveSafeTaskDir(cfg.outputRoot, taskId)
+    if (!safeDir) throw makeError('AV_INVALID_TASK_ID', `Invalid task id "${taskId}"`)
+    const task = await loadTask(cfg.outputRoot, taskId)
+    if (!task) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+    const paths = taskPaths(cfg.outputRoot, taskId)
+
+    const loadVersion = async (idRaw) => {
+      const id = String(idRaw ?? '').trim()
+      if (id === 'primary') {
+        const text = await readTextIfExists(paths.asrPrimaryTxt)
+        if (text === null) throw makeError('AV_ARTIFACT_MISSING', 'asr/primary.txt not found')
+        return { id, label: 'primary', text }
+      }
+      if (id === 'current') {
+        const text = await readTextIfExists(paths.proofreadDraftTxt)
+        if (text === null) throw makeError('AV_ARTIFACT_MISSING', 'proofread/draft.txt not found')
+        const report = await readJsonIfExists(paths.proofreadReportJson).catch(() => null)
+        return {
+          id,
+          label: report?.stickyKey || report?.stickyModel || 'current',
+          text,
+        }
+      }
+      if (id === 'human') {
+        const text = await readTextIfExists(paths.proofreadHumanTxt)
+        if (text === null) throw makeError('AV_ARTIFACT_MISSING', 'proofread/human.txt not found')
+        return { id, label: 'human', text }
+      }
+      if (!isValidArchiveId(id)) {
+        throw makeError('AV_INVALID_ARGS', `Invalid proofread archive id "${id}"`)
+      }
+      const text = await readSafeHistoryText(safeDir, `${id}-proofread-draft.txt`)
+      if (text === null) throw makeError('AV_ARTIFACT_MISSING', `Archived proofread draft "${id}" not found`)
+      const meta = await readJsonIfExists(join(paths.historyDir, `${id}-proofread.json`)).catch(() => null)
+      return {
+        id,
+        label: meta?.stickyKey || meta?.stickyModel || id,
+        timestamp: meta?.archivedAt ?? meta?.updatedAt ?? null,
+        text,
+      }
+    }
+
+    const [baseVer, targetVer] = await Promise.all([loadVersion(base), loadVersion(target)])
+    return {
+      taskId,
+      base: { id: baseVer.id, label: baseVer.label, ...(baseVer.timestamp ? { timestamp: baseVer.timestamp } : {}) },
+      target: { id: targetVer.id, label: targetVer.label, ...(targetVer.timestamp ? { timestamp: targetVer.timestamp } : {}) },
+      diff: computeTokenDiff(baseVer.text, targetVer.text),
+    }
+  }
+
   function requireValidTaskId(taskId) {
     if (!isValidTaskId(taskId)) {
       throw makeError('AV_INVALID_TASK_ID', `Invalid task id "${taskId}"`)
@@ -171,6 +419,7 @@ export function createOrchestrator({
     until = 'proofread',
     skipAsr = false,
     checkFfmpeg = true,
+    proofreadOverride = null,
   }) {
     const cfg = readConfig()
     const staticCheck = validateStaticConfig(cfg, { requireRuntimeFields: true })
@@ -271,15 +520,28 @@ export function createOrchestrator({
     }
 
     // Only validate LLM provider when this run will actually execute proofread or format
-    const needsProofread = !skipAsr && until !== 'asr' && cfg.proofread.enabled
+    const resolvedProofread = resolveStageCandidates(cfg.proofread, {
+      defaultModel: readDefaultLlmSelection(),
+      override: proofreadOverride,
+    })
+    const needsProofread = !skipAsr && until !== 'asr' && !resolvedProofread.skipped
     if (needsProofread) {
       if (!llm || typeof llm.stream !== 'function') {
         throw makeError('AV_LLM_UNAVAILABLE', 'ctx.llm service is unavailable for proofreading')
       }
+      if (resolvedProofread.candidates.length === 0) {
+        throw makeError(
+          'AV_LLM_PROVIDER_MISSING',
+          'No proofreading LLM candidate is configured or available (enable followDefault or configure candidates).',
+        )
+      }
       if (typeof llm.listProviders === 'function') {
         const providers = llm.listProviders()
-        if (!providers.some((p) => p.id === cfg.proofread.provider || p === cfg.proofread.provider)) {
-          throw makeError('AV_LLM_PROVIDER_MISSING', `LLM provider "${cfg.proofread.provider}" is not registered`)
+        const registered = new Set(providers.map((p) => (typeof p === 'string' ? p : p?.id)))
+        const anyRegistered = resolvedProofread.candidates.some((c) => registered.has(c.provider))
+        if (!anyRegistered) {
+          const wanted = Array.from(new Set(resolvedProofread.candidates.map((c) => c.provider))).join(', ')
+          throw makeError('AV_LLM_PROVIDER_MISSING', `None of the configured proofreading LLM providers (${wanted}) is registered`)
         }
       }
     }
@@ -605,23 +867,61 @@ export function createOrchestrator({
   /**
    * Execute proofreading stage over merged ASR text.
    */
-  async function runProofreadStage({ task, paths, cfg, primaryText, compareText, termsText, signal, job }) {
+  async function runProofreadStage({ task, paths, cfg, primaryText, compareText, termsText, llmOverride = null, signal, job }) {
     await atomicWriteFile(paths.proofreadRawTxt, primaryText)
+    // Archive previous draft (and its model metadata) before overwriting so users can A/B compare reruns.
+    await archivePreviousProofreadDraft(paths).catch((err) => {
+      logger?.warn?.(`dsh-av-transcribe failed to archive previous proofread draft: ${err?.message ?? err}`)
+    })
     const units = splitTextUnits(primaryText, cfg.proofread.unitMaxChars)
-    const initialStickyModel = task.proofread?.provider === cfg.proofread.provider
-      ? task.proofread?.stickyModel
-      : undefined
+    const defaultModel = readDefaultLlmSelection()
+    const resolved = resolveStageCandidates(cfg.proofread, { defaultModel, override: llmOverride })
+    if (resolved.skipped) {
+      const report = {
+        status: 'skipped',
+        provider: null,
+        stickyModel: null,
+        stickyKey: null,
+        candidatesConfigured: [],
+        warnings: [],
+        units: [],
+        updatedAt: new Date().toISOString(),
+      }
+      await atomicWriteJson(paths.proofreadReportJson, report)
+      return report
+    }
+    if (resolved.candidates.length === 0) {
+      const reason = 'No proofreading LLM candidates available (configure a model or set DSH default model).'
+      const report = {
+        status: 'failed',
+        provider: null,
+        stickyModel: null,
+        stickyKey: null,
+        candidatesConfigured: [],
+        lastError: reason,
+        lastFailedTarget: null,
+        warnings: [reason],
+        units: [],
+        updatedAt: new Date().toISOString(),
+      }
+      await atomicWriteJson(paths.proofreadReportJson, report)
+      return report
+    }
+
+    const initialStickyKey = task.proofread?.stickyKey
+      || (task.proofread?.provider && task.proofread?.stickyModel ? `${task.proofread.provider}/${task.proofread.stickyModel}` : undefined)
     const runner = createStickyLlmRunner({
       llm,
-      provider: cfg.proofread.provider,
-      models: cfg.proofread.models,
+      candidates: resolved.candidates,
       maxAttemptsPerModel: cfg.proofread.maxAttemptsPerModel,
-      initialStickyModel,
+      initialStickyKey,
     })
 
     const outputUnits = []
     const unitReports = []
     let allOk = true
+    let lastError = null
+    let lastFailedTarget = null
 
     for (let i = 0; i < units.length; i += 1) {
       job?.updateProgress?.(`proofread ${i + 1}/${units.length}`)
@@ -646,6 +946,7 @@ export function createOrchestrator({
       await atomicWriteJson(join(paths.proofreadAttemptsDir, `${unitId}.json`), {
         unitId,
         ok: res.ok,
+        provider: res.provider ?? null,
         model: res.model ?? null,
         attempts: res.attempts,
         risks: res.check?.risks ?? [],
@@ -656,17 +957,22 @@ export function createOrchestrator({
         unitReports.push({
           unitId,
           ok: true,
+          provider: res.provider,
           model: res.model,
+          stickyKey: res.stickyKey,
           changeRatio: res.check.changeRatio,
           risks: res.check.risks,
         })
       } else {
         allOk = false
+        lastError = res.error ?? null
+        lastFailedTarget = res.failedTarget ?? null
         outputUnits.push(unitText)
         unitReports.push({
           unitId,
           ok: false,
           authFailed: Boolean(res.authFailed),
+          failedTarget: res.failedTarget ?? null,
           reason: res.error,
         })
         if (res.authFailed) break
@@ -682,19 +988,26 @@ export function createOrchestrator({
     if (!allOk) {
       warnings.push('部分或全部校对单元失败，未成功单元保留原稿。')
     }
+    const stickyKey = runner.getStickyKey()
     const diffMd = buildTextDiffMd('机器校对差异报告', primaryText, draftText, [
       `- 状态: \`${allOk ? 'needs_review' : 'failed'}\``,
-      `- 粘性模型: \`${runner.getStickyModel() ?? '-'}\``,
+      `- 粘性模型: \`${stickyKey ?? '-'}\``,
       ...warnings.map((w) => `- 注意: ${w}`),
     ])
     await atomicWriteFile(paths.proofreadDiffMd, diffMd)
 
     const report = {
       status: allOk ? 'needs_review' : 'failed',
-      provider: cfg.proofread.provider,
-      modelsConfigured: cfg.proofread.models,
+      provider: runner.getStickyProvider() ?? resolved.effectiveProvider ?? null,
+      modelsConfigured: resolved.candidates.map((c) => `${c.provider}/${c.model}`),
+      candidatesConfigured: resolved.candidates.map((c) => ({ provider: c.provider, model: c.model })),
+      followDefaultUsed: Boolean(resolved.followDefault),
+      overrideUsed: Boolean(llmOverride),
       stickyModel: runner.getStickyModel() ?? null,
+      stickyKey: stickyKey ?? null,
       modelSwitches: runner.getSwitches(),
+      ...(lastError ? { lastError } : {}),
+      ...(lastFailedTarget ? { lastFailedTarget } : {}),
       warnings,
       units: unitReports,
       updatedAt: new Date().toISOString(),
@@ -706,7 +1019,7 @@ export function createOrchestrator({
   /**
    * Run post-confirmation Markdown formatting stage (never modifies transcript.txt).
    */
-  async function runFormatStage({ taskId, signal, job }) {
+  async function runFormatStage({ taskId, llmOverride = null, signal, job }) {
     const outputRoot = readConfig().outputRoot
     const locks = await acquireTaskLocks(outputRoot, taskId, { ...lockOptions, jobId: job?.id })
     try {
@@ -720,34 +1033,54 @@ export function createOrchestrator({
       const confirmedText = await readFile(paths.transcriptTxt, 'utf8')
       // Always read live format config so retrying format on an old confirmed task picks up provider/model changes.
       const formatCfg = readConfig().format
+      const defaultModel = readDefaultLlmSelection()
+      const resolved = resolveStageCandidates(formatCfg, { defaultModel, override: llmOverride })
 
-      if (!formatCfg.enabled || !formatCfg.provider || !formatCfg.models?.length) {
-        task.format = { status: 'skipped', reason: 'format stage disabled or unconfigured' }
+      if (resolved.skipped) {
+        task.format = { status: 'skipped', reason: llmOverride?.mode === 'skip' ? 'skipped by user override' : 'format stage disabled or unconfigured' }
         await atomicWriteJson(paths.formatReportJson, { ...task.format, updatedAt: new Date().toISOString() })
         if (task.phase === 'formatting') task.phase = 'done'
         await saveTask(outputRoot, task)
         return { status: 'completed', detail: 'format skipped' }
       }
 
+      if (resolved.candidates.length === 0) {
+        const reason = 'No formatting LLM candidates available (configure a model or set DSH default model).'
+        task.format = { status: 'failed', reason, lastFailedTarget: null }
+        await atomicWriteJson(paths.formatReportJson, { ...task.format, updatedAt: new Date().toISOString() })
+        if (task.phase === 'formatting') task.phase = 'done'
+        await saveTask(outputRoot, task)
+        return { status: 'failed', detail: reason }
+      }
+
       task.phase = 'formatting'
-      task.format = { ...(task.format ?? {}), status: 'pending', provider: formatCfg.provider, jobId: job?.id ?? null }
+      task.format = {
+        ...(task.format ?? {}),
+        status: 'pending',
+        provider: resolved.effectiveProvider,
+        jobId: job?.id ?? null,
+        lastFailedTarget: null,
+        reason: null,
+      }
       await saveTask(outputRoot, task)
 
       const units = splitTextUnits(confirmedText, formatCfg.unitMaxChars ?? 4000)
-      const initialStickyModel = task.format?.provider === formatCfg.provider
-        ? task.format?.stickyModel
-        : (task.proofread?.provider === formatCfg.provider ? task.proofread?.stickyModel : undefined)
+      const initialStickyKey = task.format?.stickyKey
+        || (task.format?.provider && task.format?.stickyModel ? `${task.format.provider}/${task.format.stickyModel}` : undefined)
+        || task.proofread?.stickyKey
+        || (task.proofread?.provider && task.proofread?.stickyModel ? `${task.proofread.provider}/${task.proofread.stickyModel}` : undefined)
       const runner = createStickyLlmRunner({
         llm,
-        provider: formatCfg.provider,
-        models: formatCfg.models,
+        candidates: resolved.candidates,
         maxAttemptsPerModel: formatCfg.maxAttemptsPerModel ?? 2,
-        initialStickyModel,
+        initialStickyKey,
       })
 
       const formattedUnits = []
       const unitReports = []
       let allOk = true
+      let lastError = null
+      let lastFailedTarget = null
 
       for (let i = 0; i < units.length; i += 1) {
         job?.updateProgress?.(`format ${i + 1}/${units.length}`)
@@ -761,23 +1094,38 @@ export function createOrchestrator({
         })
         if (res.ok) {
           formattedUnits.push(res.text.trim())
-          unitReports.push({ unitId, ok: true, model: res.model })
+          unitReports.push({ unitId, ok: true, provider: res.provider, model: res.model, stickyKey: res.stickyKey })
         } else {
           allOk = false
+          lastError = res.error ?? null
+          lastFailedTarget = res.failedTarget ?? null
           formattedUnits.push(res.text ?? '')
-          unitReports.push({ unitId, ok: false, reason: res.error, authFailed: Boolean(res.authFailed) })
+          unitReports.push({
+            unitId,
+            ok: false,
+            reason: res.error,
+            failedTarget: res.failedTarget ?? null,
+            authFailed: Boolean(res.authFailed),
+          })
           if (res.authFailed) break
         }
       }
 
       const finalMd = formattedUnits.join('\n\n')
       const overallGuard = guardFormatOutput(confirmedText, finalMd)
+      const stickyKey = runner.getStickyKey()
       const report = {
         status: allOk && overallGuard.ok ? 'ok' : 'failed',
-        provider: formatCfg.provider,
-        modelsConfigured: formatCfg.models,
+        provider: runner.getStickyProvider() ?? resolved.effectiveProvider ?? null,
+        modelsConfigured: resolved.candidates.map((c) => `${c.provider}/${c.model}`),
+        candidatesConfigured: resolved.candidates.map((c) => ({ provider: c.provider, model: c.model })),
+        followDefaultUsed: Boolean(resolved.followDefault),
+        overrideUsed: Boolean(llmOverride),
         stickyModel: runner.getStickyModel() ?? null,
+        stickyKey: stickyKey ?? null,
         modelSwitches: runner.getSwitches(),
+        ...(lastError ? { lastError } : {}),
+        ...(lastFailedTarget ? { lastFailedTarget } : {}),
         contentGuard: overallGuard,
         units: unitReports,
         updatedAt: new Date().toISOString(),
@@ -786,7 +1134,12 @@ export function createOrchestrator({
 
       if (report.status === 'ok') {
         await atomicWriteFile(paths.transcriptMd, `${finalMd}\n`)
-        task.format = { status: 'ok', stickyModel: report.stickyModel }
+        task.format = {
+          status: 'ok',
+          provider: report.provider,
+          stickyModel: report.stickyModel,
+          stickyKey: report.stickyKey,
+        }
         task.phase = 'done'
         await saveTask(outputRoot, task)
         return { status: 'completed', detail: 'format ok: transcript.md written' }
@@ -794,7 +1147,14 @@ export function createOrchestrator({
 
       // Preserve confirmed transcript.txt; save failed draft separately for inspection
       await atomicWriteFile(paths.formatFailedDraftMd, `${finalMd}\n`)
-      task.format = { status: 'failed', reason: overallGuard.reason || 'format guard failed' }
+      task.format = {
+        status: 'failed',
+        provider: report.provider,
+        stickyModel: report.stickyModel,
+        stickyKey: report.stickyKey,
+        lastFailedTarget,
+        reason: lastError || overallGuard.reason || 'format guard failed',
+      }
       task.phase = 'done'
       await saveTask(outputRoot, task)
       return { status: 'failed', detail: `format failed: ${task.format.reason}` }
@@ -1016,7 +1376,9 @@ export function createOrchestrator({
       // Always use live proofread config so resuming an old task picks up switched LLM provider/models,
       // while keeping `task.configSnapshot` intact for ASR reproducibility.
       const proofreadCfg = readConfig().proofread
-      if (until === 'asr' || !proofreadCfg.enabled) {
+      const taskPrOverride = task.proofreadOverride ?? null
+      const resolvedPr = resolveStageCandidates(proofreadCfg, { defaultModel: readDefaultLlmSelection(), override: taskPrOverride })
+      if (until === 'asr' || resolvedPr.skipped) {
         task.proofread = { status: 'skipped' }
         task.phase = 'needs_review'
         await saveTask(outputRoot, task)
@@ -1030,6 +1392,7 @@ export function createOrchestrator({
           primaryText: primaryMerged.text,
           compareText: compareMerged.text,
           termsText: task.termsText,
+          llmOverride: taskPrOverride,
           signal,
           job,
         })
@@ -1037,6 +1400,9 @@ export function createOrchestrator({
           status: prReport.status,
           provider: prReport.provider,
           stickyModel: prReport.stickyModel,
+          stickyKey: prReport.stickyKey,
+          ...(prReport.lastError ? { lastError: prReport.lastError } : {}),
+          ...(prReport.lastFailedTarget ? { lastFailedTarget: prReport.lastFailedTarget } : {}),
           warnings: prReport.warnings,
         }
         task.phase = 'needs_review'
@@ -1185,8 +1551,14 @@ export function createOrchestrator({
     language,
     until = 'proofread',
     forceNew = false,
+    proofreadOverride = null,
   }) {
     const cfg = readConfig()
+    const ovCheck = normalizeLlmOverride(proofreadOverride)
+    if (!ovCheck.ok) {
+      throw makeError('AV_LLM_OVERRIDE_INVALID', ovCheck.error)
+    }
+    const effectiveProofreadOverride = ovCheck.value
 
     // Resume path
     if (taskId) {
@@ -1243,6 +1615,7 @@ export function createOrchestrator({
       termsPath,
       until,
       checkFfmpeg: true,
+      proofreadOverride: effectiveProofreadOverride,
     })
 
     // Reuse an existing unconfirmed task for the same source unless forceNew is set
@@ -1295,6 +1668,7 @@ export function createOrchestrator({
       },
       mediaProfiles: pre.profileSnapshots,
       configSnapshot: pre.cfg,
+      ...(effectiveProofreadOverride ? { proofreadOverride: effectiveProofreadOverride } : {}),
       confirmation: null,
       warnings: [],
     }
@@ -1537,6 +1911,7 @@ export function createOrchestrator({
       diffs,
       timeline,
       history,
+      proofreadVersions: history.filter((e) => e.kind === 'proofread' && e.hasText),
     }
   }
 
@@ -1624,9 +1999,15 @@ export function createOrchestrator({
 
   /**
    * Retry post-confirmation async Markdown formatting on an already-confirmed task.
+   * Allows forcing a re-format (e.g. with a different LLM) when `force: true` or `llmOverride` is given.
    */
-  async function retryFormat({ taskId }) {
+  async function retryFormat({ taskId, llmOverride = null, force = false } = {}) {
     requireValidTaskId(taskId)
+    const ovCheck = normalizeLlmOverride(llmOverride)
+    if (!ovCheck.ok) {
+      throw makeError('AV_LLM_OVERRIDE_INVALID', ovCheck.error)
+    }
+    const override = ovCheck.value
     const cfg = readConfig()
     if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
       throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
@@ -1637,13 +2018,25 @@ export function createOrchestrator({
       throw makeError('AV_NOT_CONFIRMED', `Task "${taskId}" is not confirmed yet`)
     }
     const fStatus = existing.format?.status ?? 'pending'
-    if (fStatus === 'ok') {
+    if (fStatus === 'ok' && !force && !override) {
       return { task_id: taskId, status: 'already_formatted' }
+    }
+    if (override?.mode === 'skip') {
+      const locks = await acquireTaskLocks(cfg.outputRoot, taskId, lockOptions)
+      try {
+        const task = await loadTask(cfg.outputRoot, taskId)
+        task.format = { ...(task.format ?? {}), status: 'skipped', reason: 'skipped by user override' }
+        if (task.phase === 'formatting') task.phase = 'done'
+        await saveTask(cfg.outputRoot, task)
+      } finally {
+        await locks.release()
+      }
+      return { task_id: taskId, status: 'skipped' }
     }
     const started = startUnownedJob({
       kind: 'av_format',
       label: `av format ${taskId}`,
-      runner: (ctx) => runFormatStage({ taskId, ...ctx }),
+      runner: (ctx) => runFormatStage({ taskId, llmOverride: override, ...ctx }),
     })
     return {
       task_id: taskId,
@@ -1654,14 +2047,142 @@ export function createOrchestrator({
   }
 
   /**
+   * Re-run AI proofreading on an unconfirmed task using cached `asr/primary.txt` (zero ASR cost).
+   * Never overwrites `proofread/human.txt` or `transcript.txt`.
+   */
+  async function reproofread({ taskId, llmOverride = null } = {}) {
+    requireValidTaskId(taskId)
+    const ovCheck = normalizeLlmOverride(llmOverride)
+    if (!ovCheck.ok) {
+      throw makeError('AV_LLM_OVERRIDE_INVALID', ovCheck.error)
+    }
+    const override = ovCheck.value
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    const existing = await loadTask(cfg.outputRoot, taskId)
+    if (!existing) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+    if (existing.proofread?.status === 'confirmed') {
+      throw makeError('AV_ALREADY_CONFIRMED', `Task "${taskId}" is already confirmed and locked`)
+    }
+    if (existing.asr?.status !== 'ok') {
+      throw makeError('AV_ASR_NOT_READY', `Cannot re-proofread: asr.status is "${existing.asr?.status}" (expected "ok")`)
+    }
+    const pathsCheck = taskPaths(cfg.outputRoot, taskId)
+    if (!(await isRegularFile(pathsCheck.asrPrimaryTxt))) {
+      throw makeError('AV_ARTIFACT_MISSING', 'asr/primary.txt does not exist; run transcription first.')
+    }
+    if (override?.mode === 'skip') {
+      const locks = await acquireTaskLocks(cfg.outputRoot, taskId, lockOptions)
+      try {
+        const task = await loadTask(cfg.outputRoot, taskId)
+        task.proofread = { ...(task.proofread ?? {}), status: 'skipped' }
+        task.phase = 'needs_review'
+        await saveTask(cfg.outputRoot, task)
+      } finally {
+        await locks.release()
+      }
+      return { task_id: taskId, status: 'skipped' }
+    }
+
+    const started = startUnownedJob({
+      kind: 'av_proofread',
+      label: `av proofread ${taskId}`,
+      runner: async ({ signal, job }) => {
+        const outputRoot = readConfig().outputRoot
+        const locks = await acquireTaskLocks(outputRoot, taskId, { ...lockOptions, jobId: job?.id })
+        try {
+          const task = await loadTask(outputRoot, taskId)
+          if (!task) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+          if (task.proofread?.status === 'confirmed') {
+            return { status: 'completed', detail: 'already confirmed' }
+          }
+          const paths = taskPaths(outputRoot, taskId)
+          const primaryText = await readFile(paths.asrPrimaryTxt, 'utf8')
+          const compareText = (await readTextIfExists(paths.asrCompareTxt)) ?? ''
+          const liveCfg = readConfig()
+          task.phase = 'proofreading'
+          task.lastJobId = job?.id ?? null
+          task.proofread = {
+            ...(task.proofread ?? {}),
+            status: 'pending',
+            lastError: null,
+            lastFailedTarget: null,
+          }
+          await saveTask(outputRoot, task)
+
+          const prReport = await runProofreadStage({
+            task,
+            paths,
+            cfg: { ...(task.configSnapshot ?? liveCfg), proofread: liveCfg.proofread },
+            primaryText,
+            compareText,
+            termsText: task.termsText || '',
+            llmOverride: override,
+            signal,
+            job,
+          })
+          task.proofread = {
+            ...(task.proofread ?? {}),
+            status: prReport.status,
+            provider: prReport.provider,
+            stickyModel: prReport.stickyModel,
+            stickyKey: prReport.stickyKey,
+            lastError: prReport.lastError ?? null,
+            lastFailedTarget: prReport.lastFailedTarget ?? null,
+            warnings: prReport.warnings,
+          }
+          task.phase = 'needs_review'
+          await saveTask(outputRoot, task)
+          return {
+            status: prReport.status === 'failed' ? 'failed' : 'completed',
+            detail: `proofread=${prReport.status} model=${prReport.stickyKey ?? '-'}`,
+          }
+        } catch (err) {
+          if (err?.name === 'AbortError' || signal?.aborted) {
+            return { status: 'killed', detail: 'reproofread cancelled' }
+          }
+          try {
+            const task = await loadTask(outputRoot, taskId)
+            if (task && task.proofread?.status !== 'confirmed') {
+              task.proofread = {
+                ...(task.proofread ?? {}),
+                status: 'failed',
+                lastError: String(err?.message ?? err).slice(0, 300),
+              }
+              task.phase = 'needs_review'
+              await saveTask(outputRoot, task)
+            }
+          } catch {}
+          return { status: 'failed', detail: String(err?.message ?? err).slice(0, 300) }
+        } finally {
+          await locks.release()
+        }
+      },
+    })
+    return {
+      task_id: taskId,
+      job_id: started.id,
+      output_dir: existing.outputDir,
+      status: 'proofreading',
+    }
+  }
+
+  /**
    * Human-only confirmation logic invoked by the authenticated Workbench UI.
    * Supports `choice: 'human' | 'draft' | 'raw'` and optional inline `editedText`.
    * Validates artifact integrity (missing source video only warns), backs up
    * `transcript.txt` to `history/`, atomically replaces it, records `sourceKind`,
    * and starts an async unowned `av_format` job immediately.
    */
-  async function confirmTask({ taskId, choice = 'draft', editedText, operator = 'user' }) {
+  async function confirmTask({ taskId, choice = 'draft', editedText, operator = 'user', formatOverride = null }) {
     requireValidTaskId(taskId)
+    const ovCheck = normalizeLlmOverride(formatOverride)
+    if (!ovCheck.ok) {
+      throw makeError('AV_LLM_OVERRIDE_INVALID', ovCheck.error)
+    }
+    const effectiveFormatOverride = ovCheck.value
     const cfg = readConfig()
     if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
       throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
@@ -1759,7 +2280,12 @@ export function createOrchestrator({
       }
       task.confirmation = confirmation
       task.warnings = [...(task.warnings ?? []), ...warnings]
-      task.format = { ...(task.format ?? {}), status: 'pending' }
+      if (effectiveFormatOverride?.mode === 'skip') {
+        task.format = { ...(task.format ?? {}), status: 'skipped', reason: 'skipped by user at confirmation' }
+        task.phase = 'done'
+      } else {
+        task.format = { ...(task.format ?? {}), status: 'pending' }
+      }
       await saveTask(cfg.outputRoot, task)
       await atomicWriteJson(join(paths.historyDir, `${stamp}-confirm.json`), {
         taskId,
@@ -1769,11 +2295,22 @@ export function createOrchestrator({
       await locks.release()
     }
 
+    if (effectiveFormatOverride?.mode === 'skip') {
+      return {
+        kind: 'confirmed',
+        taskId,
+        sourceKind,
+        formatSkipped: true,
+        warnings,
+        transcriptPath: taskPaths(cfg.outputRoot, taskId).transcriptTxt,
+      }
+    }
+
     // Start async unowned format job outside the confirmation lock and return immediately
     const started = startUnownedJob({
       kind: 'av_format',
       label: `av format ${taskId}`,
-      runner: (ctx) => runFormatStage({ taskId, ...ctx }),
+      runner: (ctx) => runFormatStage({ taskId, llmOverride: effectiveFormatOverride, ...ctx }),
     })
 
     return {
@@ -1790,12 +2327,16 @@ export function createOrchestrator({
     preflight,
     executeTranscribePipeline,
     runFormatStage,
+    listLlmOptions,
+    listAsrOptions,
+    getProofreadDiff,
     startOrResume,
     getStatus,
     listTasksDetail,
     getTaskDetail,
     getAudioFileInfo,
     saveHumanDraft,
+    reproofread,
     retryFormat,
     confirmTask,
     dispose,
