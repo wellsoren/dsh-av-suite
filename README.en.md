@@ -2,7 +2,7 @@
 
 A general-purpose DeepSeek Harness (DSH) suite bundle combining a **configurable media model capability layer** (`dsh-media-models`) and a **deterministic local audio/video transcription orchestrator** (`dsh-av-transcribe`).
 
-- Version: `0.4.6` (`dsh-av-transcribe` `0.4.6` / `dsh-media-models` `0.2.0`, see [CHANGELOG.md](CHANGELOG.md))
+- Version: `0.4.7` (`dsh-av-transcribe` `0.4.7` / `dsh-media-models` `0.2.0`, see [CHANGELOG.md](CHANGELOG.md))
 - Verified environment: Linux (Node `v24.22.3`, DSH `0.3.0-rc.4`, `ffmpeg 9.1` static build; unit/integration tests and short-audio end-to-end run passed; 1h+ long audio and macOS/Windows not yet verified)
 
 ## Overview

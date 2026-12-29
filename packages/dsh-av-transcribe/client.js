@@ -142,7 +142,7 @@ window.__ModuleLoader__.load({
       'timing.estimatedHint': '当前任务无 ASR 句级时间戳，已自动按音频静音停顿与语速比例对齐；使用支持 verbose_json 的模型后自动升级为真实时间轴。',
       'follow.autoOn': '自动跟随：开',
       'follow.autoOff': '自动跟随：关',
-      'follow.autoShort': '自动跟随',
+      'follow.autoShort': '跟随',
       'follow.backToCurrent': '回到当前播放句',
       'follow.backShort': '回当前句',
       'follow.offset': '时间微调',
@@ -365,7 +365,7 @@ window.__ModuleLoader__.load({
       'timing.estimatedHint': 'No ASR segment timestamps were stored for this task; aligned locally using detected audio pauses. Tasks using verbose_json-capable ASR models automatically upgrade to exact timestamps.',
       'follow.autoOn': 'Auto-Follow: On',
       'follow.autoOff': 'Auto-Follow: Off',
-      'follow.autoShort': 'Auto',
+      'follow.autoShort': 'Sync',
       'follow.backToCurrent': 'Jump to Playing',
       'follow.backShort': 'Current',
       'follow.offset': 'Offset',
@@ -1352,6 +1352,22 @@ window.__ModuleLoader__.load({
 .avw-audio-mobile-controls {
   display: none;
 }
+.avw-mplayer {
+  display: none;
+}
+.avw-more-dot {
+  position: relative;
+}
+.avw-more-dot::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-business-primary, #2563eb);
+}
 .avw-more-panel {
   flex-shrink: 0;
   border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.22));
@@ -1480,7 +1496,7 @@ window.__ModuleLoader__.load({
     display: none;
   }
   .avw-audio-bar {
-    padding: 5px 8px;
+    padding: 4px 10px 6px;
   }
   .avw-audio-row {
     flex-direction: column;
@@ -1488,21 +1504,147 @@ window.__ModuleLoader__.load({
     gap: 4px;
   }
   .avw-audio-el {
-    flex: 0 0 auto;
-    width: 100%;
-    min-width: 0;
-    height: 40px;
-    min-height: 40px;
-    display: block;
+    display: none;
   }
   .avw-audio-desktop-ctrl {
     display: none !important;
   }
   .avw-audio-mobile-controls {
+    display: none !important;
+  }
+  .avw-mplayer {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+  }
+  .avw-mplayer-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 18px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .avw-mplayer-range:focus {
+    outline: none;
+  }
+  .avw-mplayer-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(
+      to right,
+      var(--dsw-alias-state-business-primary, #2563eb) var(--avw-pct, 0%),
+      rgba(128,128,128,0.22) var(--avw-pct, 0%)
+    );
+  }
+  .avw-mplayer-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    margin-top: -4.5px;
+    border-radius: 999px;
+    background: var(--dsw-alias-state-business-primary, #2563eb);
+    border: 2px solid var(--dsw-alias-bg-base, #ffffff);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.24);
+  }
+  .avw-mplayer-range::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(128,128,128,0.22);
+  }
+  .avw-mplayer-range::-moz-range-progress {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--dsw-alias-state-business-primary, #2563eb);
+  }
+  .avw-mplayer-range::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border-radius: 999px;
+    background: var(--dsw-alias-state-business-primary, #2563eb);
+    border: 2px solid var(--dsw-alias-bg-base, #ffffff);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.24);
+  }
+  .avw-mplayer-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    gap: 5px;
+    min-height: 30px;
+  }
+  .avw-mplayer-play {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--dsw-alias-button-primary-fill, #111827);
+    color: var(--dsw-alias-label-primary-foreground, #ffffff);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .avw-mplayer-seek {
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 6px;
+    border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.24));
+    background: transparent;
+    color: var(--dsw-alias-label-secondary, #4b5563);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .avw-mplayer-time {
+    font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 10.5px;
+    color: var(--dsw-alias-label-tertiary, #6b7280);
+    white-space: nowrap;
+    margin-left: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .avw-mplayer-right {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .avw-mplayer-pill {
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 6px;
+    border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.24));
+    background: transparent;
+    color: var(--dsw-alias-label-secondary, #4b5563);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .avw-mplayer-pill.is-accent {
+    background: var(--dsw-alias-state-business-primary, #2563eb);
+    border-color: transparent;
+    color: #ffffff;
+  }
+  .avw-mplayer-pill.is-dark {
+    background: var(--dsw-alias-button-primary-fill, #111827);
+    border-color: transparent;
+    color: var(--dsw-alias-label-primary-foreground, #ffffff);
   }
   .avw-seek-btn {
     height: 28px;
@@ -1859,6 +2001,12 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M21 12a9 9 0 1 1-3-6.7L21 8' }),
       h('path', { d: 'M21 3v5h-5' }),
     ] })
+    const PlayIcon = () => h('svg', {
+      width: 13, height: 13, viewBox: '0 0 24 24', fill: 'currentColor', style: { flexShrink: 0, marginLeft: '1px' },
+    }, h('polygon', { points: '6 4 20 12 6 20 6 4' }))
+    const PauseIcon = () => h('svg', {
+      width: 13, height: 13, viewBox: '0 0 24 24', fill: 'currentColor', style: { flexShrink: 0 },
+    }, h('rect', { x: 6, y: 4, width: 4.5, height: 16, rx: 1 }), h('rect', { x: 13.5, y: 4, width: 4.5, height: 16, rx: 1 }))
     const CopyIcon = () => h(SvgIcon, { size: 11, children: [
       h('rect', { x: 9, y: 9, width: 12, height: 12, rx: 2 }),
       h('path', { d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' }),
@@ -1929,6 +2077,7 @@ window.__ModuleLoader__.load({
         const [playbackRate, setPlaybackRate] = useState(1)
         const [isPlaying, setIsPlaying] = useState(false)
         const [currentTime, setCurrentTime] = useState(0)
+        const [audioDuration, setAudioDuration] = useState(0)
         const [timeOffset, setTimeOffset] = useState(0)
         const [autoFollow, setAutoFollow] = useState(true)
         const [followPausedByScroll, setFollowPausedByScroll] = useState(false)
@@ -2275,6 +2424,7 @@ window.__ModuleLoader__.load({
                 if (res.texts?.transcriptMd) setDoneTab('transcriptMd')
                 else setDoneTab('transcriptTxt')
                 setCurrentTime(0)
+                setAudioDuration(Number(res.audio?.durationSeconds || res.task?.duration_seconds || 0))
                 setTimeOffset(0)
                 setFollowPausedByScroll(false)
                 setFollowOverlay(res.diffs?.proofread ? 'ai' : 'clean')
@@ -2667,71 +2817,87 @@ window.__ModuleLoader__.load({
           return h(
             'div',
             { className: embedded ? 'avw-follow-embedded' : 'avw-pane' },
-            h(
-              'div',
-              { className: 'avw-pane-head avw-follow-head' },
-              h(
-                'div',
-                { style: { display: 'flex', alignItems: 'center', gap: '5px', flexWrap: isMobile ? 'nowrap' : 'wrap', flexShrink: 0 } },
-                !isMobile
-                  ? h('span', { className: timingBadgeClass, title: timingSource === 'estimated' ? t('timing.estimatedHint') : undefined }, timingLabel)
-                  : null,
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: `avw-btn avw-btn-sm${autoFollow ? ' avw-btn-primary' : ''}`,
-                    title: editable ? t('follow.editHint') : undefined,
-                    style: isMobile ? { minHeight: '26px', height: '26px', padding: '0 8px', fontSize: '11.5px' } : undefined,
-                    onClick: () => {
-                      const next = !autoFollow
-                      setAutoFollow(next)
-                      if (next) {
-                        setFollowPausedByScroll(false)
-                        scrollToActiveSentence(activeSentIdx, 'smooth')
-                      }
-                    },
-                  },
-                  isMobile ? t('follow.autoShort') : autoFollow ? t('follow.autoOn') : t('follow.autoOff'),
-                ),
-                followPausedByScroll
-                  ? h(
+            !isMobile
+              ? h(
+                  'div',
+                  { className: 'avw-pane-head avw-follow-head' },
+                  h(
+                    'div',
+                    { style: { display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap', flexShrink: 0 } },
+                    h('span', { className: timingBadgeClass, title: timingSource === 'estimated' ? t('timing.estimatedHint') : undefined }, timingLabel),
+                    h(
                       'button',
                       {
                         type: 'button',
-                        className: 'avw-btn avw-btn-sm avw-btn-primary',
-                        style: isMobile ? { minHeight: '26px', height: '26px', padding: '0 8px', fontSize: '11.5px' } : undefined,
+                        className: `avw-btn avw-btn-sm${autoFollow ? ' avw-btn-primary' : ''}`,
+                        title: editable ? t('follow.editHint') : undefined,
+                        onClick: () => {
+                          const next = !autoFollow
+                          setAutoFollow(next)
+                          if (next) {
+                            setFollowPausedByScroll(false)
+                            scrollToActiveSentence(activeSentIdx, 'smooth')
+                          }
+                        },
+                      },
+                      autoFollow ? t('follow.autoOn') : t('follow.autoOff'),
+                    ),
+                    followPausedByScroll
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'avw-btn avw-btn-sm avw-btn-primary',
+                            onClick: () => {
+                              setFollowPausedByScroll(false)
+                              setAutoFollow(true)
+                              scrollToActiveSentence(activeSentIdx, 'smooth')
+                            },
+                          },
+                          t('follow.backToCurrent'),
+                        )
+                      : null,
+                    editable && detail?.diffs?.proofread && editorBase === 'draft' && !dirty
+                      ? h(
+                          'div',
+                          { style: { display: 'inline-flex', gap: '2px', marginLeft: '2px' } },
+                          h('button', { type: 'button', className: `avw-speed-btn${followOverlay === 'clean' ? ' is-active' : ''}`, onClick: () => setFollowOverlay('clean') }, t('follow.overlayClean')),
+                          h('button', { type: 'button', className: `avw-speed-btn${followOverlay === 'ai' ? ' is-active' : ''}`, onClick: () => setFollowOverlay('ai') }, t('follow.overlayAi')),
+                        )
+                      : null,
+                  ),
+                  h(
+                    'div',
+                    { style: { display: 'flex', alignItems: 'center', gap: '2px', flexWrap: 'nowrap', flexShrink: 0, marginLeft: 'auto' } },
+                    h('span', { className: 'avw-hint' }, t('follow.offset')),
+                    h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v - 0.5).toFixed(1))) }, '-0.5s'),
+                    h(
+                      'button',
+                      { type: 'button', className: `avw-speed-btn${timeOffset !== 0 ? ' is-active' : ''}`, onClick: () => setTimeOffset(0) },
+                      `${timeOffset > 0 ? '+' : ''}${timeOffset.toFixed(1)}s`,
+                    ),
+                    h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v + 0.5).toFixed(1))) }, '+0.5s'),
+                  ),
+                )
+              : followPausedByScroll
+                ? h(
+                    'div',
+                    { style: { display: 'flex', justifyContent: 'center', padding: '5px 8px 0', flexShrink: 0 } },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'avw-mplayer-pill is-dark',
                         onClick: () => {
                           setFollowPausedByScroll(false)
                           setAutoFollow(true)
                           scrollToActiveSentence(activeSentIdx, 'smooth')
                         },
                       },
-                      isMobile ? t('follow.backShort') : t('follow.backToCurrent'),
-                    )
-                  : null,
-                editable && detail?.diffs?.proofread && editorBase === 'draft' && !dirty
-                  ? h(
-                      'div',
-                      { style: { display: 'inline-flex', gap: '2px', marginLeft: '2px' } },
-                      h('button', { type: 'button', className: `avw-speed-btn${followOverlay === 'clean' ? ' is-active' : ''}`, onClick: () => setFollowOverlay('clean') }, t('follow.overlayClean')),
-                      h('button', { type: 'button', className: `avw-speed-btn${followOverlay === 'ai' ? ' is-active' : ''}`, onClick: () => setFollowOverlay('ai') }, isMobile ? t('ref.proofreadDiff') : t('follow.overlayAi')),
-                    )
-                  : null,
-              ),
-              h(
-                'div',
-                { style: { display: 'flex', alignItems: 'center', gap: '2px', flexWrap: 'nowrap', flexShrink: 0, marginLeft: 'auto' } },
-                !isMobile ? h('span', { className: 'avw-hint' }, t('follow.offset')) : null,
-                h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v - 0.5).toFixed(1))) }, isMobile ? '-0.5' : '-0.5s'),
-                h(
-                  'button',
-                  { type: 'button', className: `avw-speed-btn${timeOffset !== 0 ? ' is-active' : ''}`, onClick: () => setTimeOffset(0) },
-                  `${timeOffset > 0 ? '+' : ''}${timeOffset.toFixed(1)}s`,
-                ),
-                h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v + 0.5).toFixed(1))) }, isMobile ? '+0.5' : '+0.5s'),
-              ),
-            ),
+                      t('follow.backShort'),
+                    ),
+                  )
+                : null,
             timingSource === 'estimated'
               ? h('div', { className: 'avw-hint avw-estimated-hint', style: { padding: '6px 12px 0' } }, t('timing.estimatedHint'))
               : null,
@@ -3073,6 +3239,33 @@ window.__ModuleLoader__.load({
             const next = SPEEDS[(idx + 1) % SPEEDS.length]
             setPlaybackRate(next)
           }
+          const togglePlay = () => {
+            const el = audioRef.current
+            if (!el) return
+            if (el.paused) void el.play().catch(() => {})
+            else el.pause()
+          }
+          const totalDur = Math.max(
+            0,
+            Number(audioDuration || detail.audio?.durationSeconds || detail.task?.duration_seconds || 0),
+          )
+          const clampedTime = totalDur > 0 ? Math.min(totalDur, Math.max(0, currentTime)) : Math.max(0, currentTime)
+          const pct = totalDur > 0 ? Math.min(100, (clampedTime / totalDur) * 100) : 0
+          const showFollowToggle = detail.task?.confirmed ? doneTab === 'follow' : viewMode === 'follow'
+          const handleFollowBtn = () => {
+            if (followPausedByScroll) {
+              setFollowPausedByScroll(false)
+              setAutoFollow(true)
+              scrollToActiveSentence(activeSentIdx, 'smooth')
+              return
+            }
+            const next = !autoFollow
+            setAutoFollow(next)
+            if (next) {
+              setFollowPausedByScroll(false)
+              scrollToActiveSentence(activeSentIdx, 'smooth')
+            }
+          }
           return h(
             'div',
             { className: 'avw-audio-bar' },
@@ -3092,7 +3285,17 @@ window.__ModuleLoader__.load({
                 onEnded: () => setIsPlaying(false),
                 onTimeUpdate: (ev) => setCurrentTime(ev.currentTarget.currentTime || 0),
                 onSeeked: (ev) => setCurrentTime(ev.currentTarget.currentTime || 0),
-                onLoadedMetadata: (ev) => setCurrentTime(ev.currentTarget.currentTime || 0),
+                onLoadedMetadata: (ev) => {
+                  setCurrentTime(ev.currentTarget.currentTime || 0)
+                  if (Number.isFinite(ev.currentTarget.duration) && ev.currentTarget.duration > 0) {
+                    setAudioDuration(ev.currentTarget.duration)
+                  }
+                },
+                onDurationChange: (ev) => {
+                  if (Number.isFinite(ev.currentTarget.duration) && ev.currentTarget.duration > 0) {
+                    setAudioDuration(ev.currentTarget.duration)
+                  }
+                },
               }),
               h('button', { className: 'avw-seek-btn avw-audio-desktop-ctrl', type: 'button', title: t('action.forward5'), onClick: () => seekBy(5) }, '5s', h(SeekFwdIcon)),
               h(
@@ -3114,17 +3317,58 @@ window.__ModuleLoader__.load({
               h('span', { className: 'avw-icon-btn avw-audio-desktop-ctrl', title: t('notice.audioHint'), 'aria-label': t('notice.audioHint'), style: { cursor: 'help' } }, h(KeyboardIcon)),
               h(
                 'div',
-                { className: 'avw-audio-mobile-controls' },
+                { className: 'avw-mplayer' },
+                h('input', {
+                  type: 'range',
+                  className: 'avw-mplayer-range',
+                  min: 0,
+                  max: totalDur > 0 ? totalDur : 100,
+                  step: 0.1,
+                  value: clampedTime,
+                  disabled: totalDur <= 0,
+                  'aria-label': 'Audio progress',
+                  style: { '--avw-pct': `${pct.toFixed(2)}%` },
+                  onChange: (ev) => {
+                    const val = Number(ev.currentTarget.value)
+                    const el = audioRef.current
+                    if (el && Number.isFinite(val)) {
+                      el.currentTime = val
+                      setCurrentTime(val)
+                    }
+                  },
+                }),
                 h(
                   'div',
-                  { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
-                  h('button', { className: 'avw-seek-btn', type: 'button', onClick: () => seekBy(-5) }, h(SeekBackIcon), '5s'),
-                  h('button', { className: 'avw-seek-btn', type: 'button', onClick: () => seekBy(5) }, '5s', h(SeekFwdIcon)),
-                ),
-                h(
-                  'button',
-                  { className: 'avw-speed-btn is-active', type: 'button', onClick: cycleSpeed },
-                  `${playbackRate}x`,
+                  { className: 'avw-mplayer-row' },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'avw-mplayer-play',
+                      'aria-label': isPlaying ? t('action.pause') : t('action.play'),
+                      onClick: togglePlay,
+                    },
+                    isPlaying ? h(PauseIcon) : h(PlayIcon),
+                  ),
+                  h('button', { type: 'button', className: 'avw-mplayer-seek', onClick: () => seekBy(-5) }, h(SeekBackIcon), '5'),
+                  h('button', { type: 'button', className: 'avw-mplayer-seek', onClick: () => seekBy(5) }, '5', h(SeekFwdIcon)),
+                  h('span', { className: 'avw-mplayer-time' }, `${formatTimecode(clampedTime)} / ${totalDur > 0 ? formatTimecode(totalDur) : '--:--'}`),
+                  h(
+                    'div',
+                    { className: 'avw-mplayer-right' },
+                    h('button', { type: 'button', className: 'avw-mplayer-pill is-accent', onClick: cycleSpeed }, `${playbackRate}x`),
+                    showFollowToggle
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: `avw-mplayer-pill${autoFollow || followPausedByScroll ? ' is-dark' : ''}`,
+                            onClick: handleFollowBtn,
+                          },
+                          followPausedByScroll ? t('follow.backShort') : t('follow.autoShort'),
+                        )
+                      : null,
+                  ),
                 ),
               ),
             ),
@@ -4136,7 +4380,7 @@ window.__ModuleLoader__.load({
                   ? h(
                       'button',
                       {
-                        className: 'avw-icon-btn',
+                        className: `avw-icon-btn${timeOffset !== 0 ? ' avw-more-dot' : ''}`,
                         type: 'button',
                         title: t('action.more'),
                         'aria-label': t('action.more'),
@@ -4181,6 +4425,35 @@ window.__ModuleLoader__.load({
                         ts === 'estimated' ? h('div', { className: 'avw-hint' }, t('timing.estimatedHint')) : null,
                       )
                     })(),
+                    h(
+                      'div',
+                      { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+                      h('span', { className: 'avw-hint' }, t('follow.offset')),
+                      h(
+                        'div',
+                        { style: { display: 'inline-flex', alignItems: 'center', gap: '4px' } },
+                        h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v - 0.5).toFixed(1))) }, '-0.5s'),
+                        h(
+                          'button',
+                          { type: 'button', className: `avw-speed-btn${timeOffset !== 0 ? ' is-active' : ''}`, onClick: () => setTimeOffset(0) },
+                          `${timeOffset > 0 ? '+' : ''}${timeOffset.toFixed(1)}s`,
+                        ),
+                        h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v + 0.5).toFixed(1))) }, '+0.5s'),
+                      ),
+                    ),
+                    task.needs_review && detail?.diffs?.proofread && editorBase === 'draft' && !dirty
+                      ? h(
+                          'div',
+                          { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
+                          h('span', { className: 'avw-hint' }, t('ref.proofreadDiff')),
+                          h(
+                            'div',
+                            { style: { display: 'inline-flex', gap: '4px' } },
+                            h('button', { type: 'button', className: `avw-speed-btn${followOverlay === 'clean' ? ' is-active' : ''}`, onClick: () => setFollowOverlay('clean') }, t('follow.overlayClean')),
+                            h('button', { type: 'button', className: `avw-speed-btn${followOverlay === 'ai' ? ' is-active' : ''}`, onClick: () => setFollowOverlay('ai') }, t('follow.overlayAi')),
+                          ),
+                        )
+                      : null,
                     task.needs_review
                       ? h(
                           'div',
