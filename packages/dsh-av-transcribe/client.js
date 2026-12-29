@@ -78,6 +78,9 @@ window.__ModuleLoader__.load({
       'ref.draft': 'AI校对稿',
       'action.reopenForEdit': '重新校对修改',
       'action.reopening': '解锁中…',
+      'action.backToList': '返回',
+      'action.more': '更多',
+      'action.confirmShort': '确认定稿',
       'notice.reopenConfirm': '将把当前正式稿备份到 history/，并重新解锁载入编辑区供修改；再次确认定稿后会更新 transcript.txt 并重新规整。',
       'notice.reopened': '已重新解锁并载入当前正式稿，修改后点击底部“确认定稿并开始规整”即可更新。',
       'history.reopen': '重新校对',
@@ -128,6 +131,10 @@ window.__ModuleLoader__.load({
       'label.confirmTargetRaw': '主 ASR 原稿',
       'label.loading': '加载中…',
       'mode.follow': '逐句跟随',
+      'mode.followShort': '跟随',
+      'mode.splitShort': '对照',
+      'mode.editShort': '编辑',
+      'mode.diffShort': '差异',
       'tab.follow': '逐句跟随',
       'timing.asr_primary': '真实时间轴 · 主稿',
       'timing.asr_compare_projected': '真实时间轴 · 对照映射',
@@ -280,6 +287,10 @@ window.__ModuleLoader__.load({
       'mode.split': 'Split Review',
       'mode.edit': 'Focus Edit',
       'mode.diff': 'Diff Overview',
+      'mode.followShort': 'Sync',
+      'mode.splitShort': 'Split',
+      'mode.editShort': 'Edit',
+      'mode.diffShort': 'Diff',
       'ref.proofreadDiff': 'AI Changes',
       'ref.compareDiff': 'Dual ASR',
       'ref.humanDiff': 'Human Diff',
@@ -292,6 +303,9 @@ window.__ModuleLoader__.load({
       'ref.draft': 'AI Draft',
       'action.reopenForEdit': 'Re-open to Edit',
       'action.reopening': 'Re-opening…',
+      'action.backToList': 'Back',
+      'action.more': 'More',
+      'action.confirmShort': 'Confirm',
       'notice.reopenConfirm': 'Backs up the current final transcript to history/ and unlocks it in the editor. Re-confirming updates transcript.txt and re-runs formatting.',
       'notice.reopened': 'Task unlocked and loaded with the current final transcript. Click Confirm & Format when done.',
       'history.reopen': 'Re-opened',
@@ -1331,6 +1345,262 @@ window.__ModuleLoader__.load({
     grid-template-columns: 1fr;
   }
 }
+.avw-audio-mobile-controls {
+  display: none;
+}
+.avw-more-panel {
+  flex-shrink: 0;
+  border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.22));
+  background: var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.04));
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.avw-footer-mobile-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+}
+.avw-back-btn {
+  height: 32px;
+  padding: 0 8px 0 4px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.25));
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: var(--dsw-alias-label-primary, #111827);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+@media (max-width: 768px) {
+  .avw-shell.is-mobile-list {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+  }
+  .avw-shell.is-mobile-list .avw-main {
+    display: none;
+  }
+  .avw-shell.is-mobile-detail {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr;
+  }
+  .avw-shell.is-mobile-detail .avw-sidebar {
+    display: none;
+  }
+  .avw-sidebar {
+    border-right: 0;
+  }
+  .avw-side-head {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .avw-task-list {
+    padding: 8px 10px calc(14px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+  }
+  .avw-task-item {
+    padding: 11px 12px;
+    min-height: 58px;
+    border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.14));
+    background: var(--dsw-alias-bg-base, #ffffff);
+  }
+  .avw-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .avw-filter-btn {
+    height: 32px;
+    font-size: 12px;
+  }
+  .avw-btn {
+    min-height: 36px;
+    font-size: 13px;
+    padding: 0 12px;
+  }
+  .avw-btn-sm {
+    min-height: 30px;
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  .avw-main-scroll {
+    padding: 8px 10px;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .avw-main-scroll.is-mobile-scroll {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .avw-main-scroll:not(.is-mobile-scroll) > .avw-pane {
+    min-height: 0;
+    flex: 1;
+  }
+  .avw-main-scroll:not(.is-mobile-scroll) > .avw-split {
+    flex: 1;
+    min-height: 0;
+  }
+  .avw-main-scroll:not(.is-mobile-scroll) > .avw-split > .avw-pane {
+    min-height: 0;
+    flex: 1;
+  }
+  .avw-main-scroll.is-mobile-scroll .avw-pane {
+    min-height: 260px;
+  }
+  .avw-header {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .avw-title-wrap {
+    flex: 1;
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 6px;
+  }
+  .avw-title {
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .avw-workflow-hint {
+    display: none;
+  }
+  .avw-audio-bar {
+    padding: 6px 8px;
+  }
+  .avw-audio-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .avw-audio-el {
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+  }
+  .avw-audio-desktop-ctrl {
+    display: none !important;
+  }
+  .avw-audio-mobile-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .avw-seek-btn {
+    height: 32px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .avw-speed-btn {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .avw-toolbar {
+    gap: 6px;
+  }
+  .avw-seg {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+  }
+  .avw-seg-btn {
+    height: 32px;
+    padding: 0 6px;
+    font-size: 12px;
+  }
+  .avw-pane-head {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .avw-tab {
+    height: 38px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+  .avw-pane-body {
+    padding: 12px;
+    font-size: 15px;
+    line-height: 1.8;
+  }
+  .avw-textarea,
+  .avw-follow-textarea,
+  .avw-input,
+  .avw-select {
+    font-size: 16px;
+  }
+  .avw-textarea {
+    padding: 12px;
+    line-height: 1.75;
+  }
+  .avw-select {
+    height: 36px;
+    max-width: 100%;
+  }
+  .avw-input {
+    height: 38px;
+  }
+  .avw-follow-list {
+    padding: 6px 6px 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .avw-follow-row {
+    grid-template-columns: 58px minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px 8px;
+  }
+  .avw-follow-time {
+    padding: 3px 6px;
+    font-size: 11px;
+  }
+  .avw-follow-text {
+    font-size: 15.5px;
+    line-height: 1.7;
+  }
+  .avw-footer {
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+  }
+  .avw-footer-mobile-btns .avw-btn {
+    height: 40px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  .avw-confirm-box {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .avw-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .avw-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 88vh;
+    max-height: 88dvh;
+    border-radius: 16px 16px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .avw-modal-head,
+  .avw-modal-body,
+  .avw-modal-foot {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
 `
 
     function countNormChars(str) {
@@ -1586,9 +1856,21 @@ window.__ModuleLoader__.load({
     const ChevronRightIcon = () => h(SvgIcon, { size: 13, children: [
       h('polyline', { points: '9 18 15 12 9 6' }),
     ] })
+    const MoreIcon = () => h(SvgIcon, { size: 15, children: [
+      h('circle', { cx: 5, cy: 12, r: 1.4 }),
+      h('circle', { cx: 12, cy: 12, r: 1.4 }),
+      h('circle', { cx: 19, cy: 12, r: 1.4 }),
+    ] })
 
     function createPanel(ctx, t) {
       return function AvWorkbenchPanel() {
+        const [isMobile, setIsMobile] = useState(() =>
+          typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+            ? window.matchMedia('(max-width: 768px)').matches
+            : false,
+        )
+        const [mobileShowDetail, setMobileShowDetail] = useState(false)
+        const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
         const [loadingList, setLoadingList] = useState(true)
         const [outputRootConfigured, setOutputRootConfigured] = useState(true)
         const [tasks, setTasks] = useState([])
@@ -1786,6 +2068,22 @@ window.__ModuleLoader__.load({
         }
 
         useEffect(() => {
+          if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
+          const mq = window.matchMedia('(max-width: 768px)')
+          const onChange = (ev) => setIsMobile(Boolean(ev.matches))
+          setIsMobile(mq.matches)
+          if (typeof mq.addEventListener === 'function') {
+            mq.addEventListener('change', onChange)
+            return () => mq.removeEventListener('change', onChange)
+          }
+          if (typeof mq.addListener === 'function') {
+            mq.addListener(onChange)
+            return () => mq.removeListener(onChange)
+          }
+          return undefined
+        }, [])
+
+        useEffect(() => {
           void loadLlmOptions({ refresh: false })
         }, [loadLlmOptions])
 
@@ -1834,6 +2132,8 @@ window.__ModuleLoader__.load({
             await loadList({ silent: true })
             if (res.task_id) {
               setSelectedId(res.task_id)
+              setMobileMoreOpen(false)
+              setMobileShowDetail(true)
               await loadDetail(res.task_id, { silent: false, preserveEditor: false })
             }
             setNotice({
@@ -2034,14 +2334,22 @@ window.__ModuleLoader__.load({
         }, [])
 
         const handleSelectTask = (taskId, force = false) => {
-          if (taskId === selectedId) return
+          if (taskId === selectedId) {
+            if (isMobile) {
+              setMobileMoreOpen(false)
+              setMobileShowDetail(true)
+            }
+            return
+          }
           if (!force && dirty && detail?.task?.needs_review) {
             setPendingSwitchId(taskId)
             return
           }
           setPendingSwitchId(null)
           setNotice(null)
+          setMobileMoreOpen(false)
           setSelectedId(taskId)
+          if (isMobile) setMobileShowDetail(true)
           void loadDetail(taskId)
         }
 
@@ -2736,13 +3044,18 @@ window.__ModuleLoader__.load({
           if (!detail.audio?.available) {
             return h('div', { className: 'avw-banner avw-banner-warn' }, t('label.noAudio'))
           }
+          const cycleSpeed = () => {
+            const idx = SPEEDS.indexOf(playbackRate)
+            const next = SPEEDS[(idx + 1) % SPEEDS.length]
+            setPlaybackRate(next)
+          }
           return h(
             'div',
             { className: 'avw-audio-bar' },
             h(
               'div',
               { className: 'avw-audio-row' },
-              h('button', { className: 'avw-seek-btn', type: 'button', title: t('action.back5'), onClick: () => seekBy(-5) }, h(SeekBackIcon), '5s'),
+              h('button', { className: 'avw-seek-btn avw-audio-desktop-ctrl', type: 'button', title: t('action.back5'), onClick: () => seekBy(-5) }, h(SeekBackIcon), '5s'),
               h('audio', {
                 key: detail.task.task_id,
                 ref: audioRef,
@@ -2757,10 +3070,10 @@ window.__ModuleLoader__.load({
                 onSeeked: (ev) => setCurrentTime(ev.currentTarget.currentTime || 0),
                 onLoadedMetadata: (ev) => setCurrentTime(ev.currentTarget.currentTime || 0),
               }),
-              h('button', { className: 'avw-seek-btn', type: 'button', title: t('action.forward5'), onClick: () => seekBy(5) }, '5s', h(SeekFwdIcon)),
+              h('button', { className: 'avw-seek-btn avw-audio-desktop-ctrl', type: 'button', title: t('action.forward5'), onClick: () => seekBy(5) }, '5s', h(SeekFwdIcon)),
               h(
                 'div',
-                { className: 'avw-speed-group' },
+                { className: 'avw-speed-group avw-audio-desktop-ctrl' },
                 SPEEDS.map((sp) =>
                   h(
                     'button',
@@ -2774,7 +3087,22 @@ window.__ModuleLoader__.load({
                   ),
                 ),
               ),
-              h('span', { className: 'avw-icon-btn', title: t('notice.audioHint'), 'aria-label': t('notice.audioHint'), style: { cursor: 'help' } }, h(KeyboardIcon)),
+              h('span', { className: 'avw-icon-btn avw-audio-desktop-ctrl', title: t('notice.audioHint'), 'aria-label': t('notice.audioHint'), style: { cursor: 'help' } }, h(KeyboardIcon)),
+              h(
+                'div',
+                { className: 'avw-audio-mobile-controls' },
+                h(
+                  'div',
+                  { style: { display: 'flex', alignItems: 'center', gap: '8px' } },
+                  h('button', { className: 'avw-seek-btn', type: 'button', onClick: () => seekBy(-5) }, h(SeekBackIcon), '5s'),
+                  h('button', { className: 'avw-seek-btn', type: 'button', onClick: () => seekBy(5) }, '5s', h(SeekFwdIcon)),
+                ),
+                h(
+                  'button',
+                  { className: 'avw-speed-btn is-active', type: 'button', onClick: cycleSpeed },
+                  `${playbackRate}x`,
+                ),
+              ),
             ),
           )
         }
@@ -3221,10 +3549,10 @@ window.__ModuleLoader__.load({
                 'div',
                 { className: 'avw-seg' },
                 [
-                  { id: 'follow', label: t('mode.follow') },
-                  { id: 'split', label: t('mode.split') },
-                  { id: 'edit', label: t('mode.edit') },
-                  { id: 'diff', label: t('mode.diff') },
+                  { id: 'follow', label: isMobile ? t('mode.followShort') : t('mode.follow') },
+                  { id: 'split', label: isMobile ? t('mode.splitShort') : t('mode.split') },
+                  { id: 'edit', label: isMobile ? t('mode.editShort') : t('mode.edit') },
+                  { id: 'diff', label: isMobile ? t('mode.diffShort') : t('mode.diff') },
                 ].map((m) =>
                   h(
                     'button',
@@ -3238,18 +3566,22 @@ window.__ModuleLoader__.load({
                   ),
                 ),
               ),
-              h(
-                'div',
-                { className: 'avw-inline-ctrl' },
-                prModelLabel ? h('span', { className: 'avw-badge avw-mono', title: `${t('llm.actualModel')}: ${prModelLabel}` }, prModelLabel) : null,
-                renderLlmSelect({ value: reproofreadChoice, onChange: setReproofreadChoice, ariaLabel: t('llm.proofreadLabel'), disabled: reproofreading }),
-                h(
-                  'button',
-                  { className: 'avw-btn avw-btn-sm', type: 'button', disabled: reproofreading, onClick: () => void handleReproofread() },
-                  reproofreading ? t('action.reproofreading') : t('action.reproofread'),
-                ),
-                viewMode === 'split' && activeDiffObj?.diffCount > 0 ? renderDiffNavBar(activeDiffObj) : null,
-              ),
+              !isMobile
+                ? h(
+                    'div',
+                    { className: 'avw-inline-ctrl' },
+                    prModelLabel ? h('span', { className: 'avw-badge avw-mono', title: `${t('llm.actualModel')}: ${prModelLabel}` }, prModelLabel) : null,
+                    renderLlmSelect({ value: reproofreadChoice, onChange: setReproofreadChoice, ariaLabel: t('llm.proofreadLabel'), disabled: reproofreading }),
+                    h(
+                      'button',
+                      { className: 'avw-btn avw-btn-sm', type: 'button', disabled: reproofreading, onClick: () => void handleReproofread() },
+                      reproofreading ? t('action.reproofreading') : t('action.reproofread'),
+                    ),
+                    viewMode === 'split' && activeDiffObj?.diffCount > 0 ? renderDiffNavBar(activeDiffObj) : null,
+                  )
+                : viewMode === 'split' && activeDiffObj?.diffCount > 0
+                  ? renderDiffNavBar(activeDiffObj)
+                  : null,
             ),
             pendingReplaceSource
               ? h(
@@ -3736,30 +4068,59 @@ window.__ModuleLoader__.load({
             null,
             h(
               'div',
-              { className: 'avw-main-scroll' },
+              { className: `avw-main-scroll${isMobile && (task.confirmed || viewMode === 'split') ? ' is-mobile-scroll' : ''}` },
               h(
                 'div',
                 { className: 'avw-header' },
                 h(
                   'div',
                   { className: 'avw-title-wrap' },
+                  isMobile
+                    ? h(
+                        'button',
+                        {
+                          className: 'avw-back-btn',
+                          type: 'button',
+                          onClick: () => {
+                            setMobileMoreOpen(false)
+                            setMobileShowDetail(false)
+                          },
+                        },
+                        h(ChevronLeftIcon),
+                        t('action.backToList'),
+                      )
+                    : null,
                   h('h2', { className: 'avw-title' }, task.source_name || task.task_id),
                   renderStatusBadge(task),
-                  task.duration_seconds ? h('span', { className: 'avw-badge' }, formatDuration(task.duration_seconds)) : null,
-                  h(
-                    'button',
-                    {
-                      className: 'avw-id-chip',
-                      type: 'button',
-                      title: `${t('label.taskId')}: ${task.task_id}${task.output_dir ? `\n${t('label.outputDir')}: ${task.output_dir}` : ''}`,
-                      onClick: () => void handleCopy('tid', task.task_id),
-                    },
-                    task.task_id,
-                    copiedKey === 'tid' ? h(CheckIcon) : h(CopyIcon),
-                  ),
-                  h('span', { className: 'avw-workflow-hint' }, t('notice.workflow')),
+                  !isMobile && task.duration_seconds ? h('span', { className: 'avw-badge' }, formatDuration(task.duration_seconds)) : null,
+                  !isMobile
+                    ? h(
+                        'button',
+                        {
+                          className: 'avw-id-chip',
+                          type: 'button',
+                          title: `${t('label.taskId')}: ${task.task_id}${task.output_dir ? `\n${t('label.outputDir')}: ${task.output_dir}` : ''}`,
+                          onClick: () => void handleCopy('tid', task.task_id),
+                        },
+                        task.task_id,
+                        copiedKey === 'tid' ? h(CheckIcon) : h(CopyIcon),
+                      )
+                    : null,
+                  !isMobile ? h('span', { className: 'avw-workflow-hint' }, t('notice.workflow')) : null,
                 ),
-                !task.confirmed && (task.phase === 'failed' || task.phase === 'cancelled')
+                isMobile
+                  ? h(
+                      'button',
+                      {
+                        className: 'avw-icon-btn',
+                        type: 'button',
+                        title: t('action.more'),
+                        'aria-label': t('action.more'),
+                        onClick: () => setMobileMoreOpen((v) => !v),
+                      },
+                      h(MoreIcon),
+                    )
+                  : !task.confirmed && (task.phase === 'failed' || task.phase === 'cancelled')
                   ? h(
                       'div',
                       { style: { display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 } },
@@ -3767,6 +4128,53 @@ window.__ModuleLoader__.load({
                     )
                   : null,
               ),
+              isMobile && mobileMoreOpen
+                ? h(
+                    'div',
+                    { className: 'avw-more-panel' },
+                    h(
+                      'div',
+                      { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+                      h(
+                        'button',
+                        {
+                          className: 'avw-id-chip',
+                          type: 'button',
+                          onClick: () => void handleCopy('tid', task.task_id),
+                        },
+                        task.task_id,
+                        copiedKey === 'tid' ? h(CheckIcon) : h(CopyIcon),
+                      ),
+                      task.duration_seconds ? h('span', { className: 'avw-badge' }, formatDuration(task.duration_seconds)) : null,
+                    ),
+                    h('div', { className: 'avw-hint' }, t('notice.workflow')),
+                    task.needs_review
+                      ? h(
+                          'div',
+                          { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+                          h('span', { className: 'avw-hint' }, t('llm.proofreadLabel')),
+                          renderLlmSelect({ value: reproofreadChoice, onChange: setReproofreadChoice, ariaLabel: t('llm.proofreadLabel'), disabled: reproofreading }),
+                          h(
+                            'div',
+                            { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' } },
+                            h(
+                              'button',
+                              { className: 'avw-btn avw-btn-sm', type: 'button', disabled: reproofreading, onClick: () => { setMobileMoreOpen(false); void handleReproofread() } },
+                              reproofreading ? t('action.reproofreading') : t('action.reproofread'),
+                            ),
+                            h(
+                              'button',
+                              { className: 'avw-btn avw-btn-sm', type: 'button', disabled: confirming, onClick: () => { setMobileMoreOpen(false); setPendingConfirm('raw') } },
+                              t('action.confirmRaw'),
+                            ),
+                          ),
+                        )
+                      : null,
+                    !task.confirmed && (task.phase === 'failed' || task.phase === 'cancelled')
+                      ? h('button', { className: 'avw-btn avw-btn-primary', type: 'button', onClick: () => { setMobileMoreOpen(false); void handleResume() } }, t('action.resume'))
+                      : null,
+                  )
+                : null,
               pendingSwitchId
                 ? h(
                     'div',
@@ -3840,45 +4248,81 @@ window.__ModuleLoader__.load({
                   h(
                     'div',
                     { className: 'avw-footer-row' },
-                    h(
-                      'span',
-                      { className: 'avw-hint' },
-                      `${t('label.sourceKind')}: ${targetLabel}（${countNormChars(editorText)} ${t('label.chars')}）${dirty ? ` · ${t('notice.unsaved')}` : ''}`,
-                    ),
-                    h(
-                      'div',
-                      { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
-                      h(
-                        'button',
-                        {
-                          className: 'avw-btn',
-                          type: 'button',
-                          disabled: savingDraft || confirming || !editorText.trim(),
-                          onClick: () => void handleSaveDraft(),
-                        },
-                        savingDraft ? t('action.saving') : t('action.saveDraft'),
-                      ),
-                      h(
-                        'button',
-                        {
-                          className: 'avw-btn',
-                          type: 'button',
-                          disabled: confirming,
-                          onClick: () => setPendingConfirm('raw'),
-                        },
-                        t('action.confirmRaw'),
-                      ),
-                      h(
-                        'button',
-                        {
-                          className: 'avw-btn avw-btn-ok',
-                          type: 'button',
-                          disabled: confirming || !editorText.trim(),
-                          onClick: () => setPendingConfirm('editor'),
-                        },
-                        t('action.confirmFinalize'),
-                      ),
-                    ),
+                    isMobile
+                      ? h(
+                          React.Fragment,
+                          null,
+                          dirty
+                            ? h('span', { className: 'avw-hint', style: { color: 'var(--dsw-alias-state-warn-label, #d97706)' } }, `${countNormChars(editorText)} ${t('label.chars')} · ${t('notice.unsaved')}`)
+                            : null,
+                          h(
+                            'div',
+                            { className: 'avw-footer-mobile-btns' },
+                            h(
+                              'button',
+                              {
+                                className: 'avw-btn',
+                                type: 'button',
+                                disabled: savingDraft || confirming || !editorText.trim(),
+                                onClick: () => void handleSaveDraft(),
+                              },
+                              savingDraft ? t('action.saving') : t('action.saveDraft'),
+                            ),
+                            h(
+                              'button',
+                              {
+                                className: 'avw-btn avw-btn-ok',
+                                type: 'button',
+                                disabled: confirming || !editorText.trim(),
+                                onClick: () => setPendingConfirm('editor'),
+                              },
+                              t('action.confirmShort'),
+                            ),
+                          ),
+                        )
+                      : h(
+                          React.Fragment,
+                          null,
+                          h(
+                            'span',
+                            { className: 'avw-hint' },
+                            `${t('label.sourceKind')}: ${targetLabel}（${countNormChars(editorText)} ${t('label.chars')}）${dirty ? ` · ${t('notice.unsaved')}` : ''}`,
+                          ),
+                          h(
+                            'div',
+                            { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+                            h(
+                              'button',
+                              {
+                                className: 'avw-btn',
+                                type: 'button',
+                                disabled: savingDraft || confirming || !editorText.trim(),
+                                onClick: () => void handleSaveDraft(),
+                              },
+                              savingDraft ? t('action.saving') : t('action.saveDraft'),
+                            ),
+                            h(
+                              'button',
+                              {
+                                className: 'avw-btn',
+                                type: 'button',
+                                disabled: confirming,
+                                onClick: () => setPendingConfirm('raw'),
+                              },
+                              t('action.confirmRaw'),
+                            ),
+                            h(
+                              'button',
+                              {
+                                className: 'avw-btn avw-btn-ok',
+                                type: 'button',
+                                disabled: confirming || !editorText.trim(),
+                                onClick: () => setPendingConfirm('editor'),
+                              },
+                              t('action.confirmFinalize'),
+                            ),
+                          ),
+                        ),
                   ),
                 )
               : null,
@@ -3890,7 +4334,7 @@ window.__ModuleLoader__.load({
           { className: 'avw-root' },
           h(
             'div',
-            { className: 'avw-shell' },
+            { className: `avw-shell${isMobile ? (mobileShowDetail ? ' is-mobile-detail' : ' is-mobile-list') : ''}` },
             h(
               'aside',
               { className: 'avw-sidebar' },

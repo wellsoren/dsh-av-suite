@@ -1,6 +1,6 @@
 {
   "name": "dsh-av-suite",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Suite bundle for DeepSeek Harness combining dsh-media-models (configurable media model profiles, credentials, sidebar UI, connection test) and dsh-av-transcribe (deterministic local audio/video transcription orchestrator).",
   "type": "module",
   "files": [

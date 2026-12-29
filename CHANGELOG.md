@@ -6,6 +6,13 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.4.5 / `dsh-av-transcribe` 0.4.5 (2026-12-29)
+- **Mobile Responsive Workbench Mode (`<= 768px`, desktop unchanged)**:
+  - Added **Master-Detail navigation** (full-screen task list ↔ full-screen detail view with `← 返回` button; preserves unsaved edits when navigating back).
+  - Defaults to **Lyric Sync (`跟随`)** with pinned top header, compact 2-row audio player (full-width native `<audio>` + `-5s`/`5s` + single cycling speed button), 4-column short mode switcher (`跟随`/`编辑`/`对照`/`差异`), independent inner pane scrolling, and a minimal 2-button sticky footer (`保存草稿` / `确认定稿`).
+  - Added a **`⋯` More** panel for task ID copy, workflow hint, proofread LLM override/rerun, **Confirm Raw ASR**, and resume actions.
+  - Improved mobile ergonomics: touch-friendly target heights, `16px` inputs/textareas to prevent iOS auto-zoom, safe-area inset bottom padding, and bottom-sheet modals for LLM Settings & New Task.
+
 ## `dsh-av-suite` 0.4.4 / `dsh-av-transcribe` 0.4.4 (2026-12-29)
 - **Editor Header Alignment**: Left-aligned the editor title (`人工校对`) with character count and unsaved badge, and kept the **载入AI校对稿** (and optional **已存稿**) button right-aligned at the opposite end on the same row.
 
