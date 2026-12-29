@@ -142,7 +142,9 @@ window.__ModuleLoader__.load({
       'timing.estimatedHint': '当前任务无 ASR 句级时间戳，已自动按音频静音停顿与语速比例对齐；使用支持 verbose_json 的模型后自动升级为真实时间轴。',
       'follow.autoOn': '自动跟随：开',
       'follow.autoOff': '自动跟随：关',
+      'follow.autoShort': '自动跟随',
       'follow.backToCurrent': '回到当前播放句',
+      'follow.backShort': '回当前句',
       'follow.offset': '时间微调',
       'follow.replay': '重听',
       'follow.edited': '已改',
@@ -363,7 +365,9 @@ window.__ModuleLoader__.load({
       'timing.estimatedHint': 'No ASR segment timestamps were stored for this task; aligned locally using detected audio pauses. Tasks using verbose_json-capable ASR models automatically upgrade to exact timestamps.',
       'follow.autoOn': 'Auto-Follow: On',
       'follow.autoOff': 'Auto-Follow: Off',
+      'follow.autoShort': 'Auto',
       'follow.backToCurrent': 'Jump to Playing',
+      'follow.backShort': 'Current',
       'follow.offset': 'Offset',
       'follow.replay': 'Replay',
       'follow.edited': 'edited',
@@ -1476,17 +1480,20 @@ window.__ModuleLoader__.load({
     display: none;
   }
   .avw-audio-bar {
-    padding: 6px 8px;
+    padding: 5px 8px;
   }
   .avw-audio-row {
     flex-direction: column;
     align-items: stretch;
-    gap: 6px;
+    gap: 4px;
   }
   .avw-audio-el {
+    flex: 0 0 auto;
     width: 100%;
     min-width: 0;
-    height: 38px;
+    height: 40px;
+    min-height: 40px;
+    display: block;
   }
   .avw-audio-desktop-ctrl {
     display: none !important;
@@ -1498,17 +1505,18 @@ window.__ModuleLoader__.load({
     gap: 8px;
   }
   .avw-seek-btn {
-    height: 32px;
-    padding: 0 11px;
-    font-size: 12px;
-  }
-  .avw-speed-btn {
     height: 28px;
     padding: 0 10px;
     font-size: 12px;
   }
+  .avw-speed-btn {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
   .avw-toolbar {
-    gap: 6px;
+    gap: 4px;
+    min-height: 0;
   }
   .avw-seg {
     display: grid;
@@ -1516,13 +1524,25 @@ window.__ModuleLoader__.load({
     width: 100%;
   }
   .avw-seg-btn {
-    height: 32px;
+    height: 30px;
     padding: 0 6px;
     font-size: 12px;
   }
   .avw-pane-head {
-    padding: 6px 8px;
+    min-height: 34px;
+    padding: 4px 8px;
     gap: 6px;
+  }
+  .avw-follow-head {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .avw-follow-head::-webkit-scrollbar {
+    display: none;
+  }
+  .avw-estimated-hint {
+    display: none;
   }
   .avw-tab {
     height: 38px;
@@ -1552,13 +1572,13 @@ window.__ModuleLoader__.load({
     height: 38px;
   }
   .avw-follow-list {
-    padding: 6px 6px 12px;
+    padding: 4px 6px 10px;
     -webkit-overflow-scrolling: touch;
   }
   .avw-follow-row {
     grid-template-columns: 58px minmax(0, 1fr);
     gap: 8px;
-    padding: 10px 8px;
+    padding: 8px 8px;
   }
   .avw-follow-time {
     padding: 3px 6px;
@@ -2649,17 +2669,20 @@ window.__ModuleLoader__.load({
             { className: embedded ? 'avw-follow-embedded' : 'avw-pane' },
             h(
               'div',
-              { className: 'avw-pane-head' },
+              { className: 'avw-pane-head avw-follow-head' },
               h(
                 'div',
-                { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
-                h('span', { className: timingBadgeClass, title: timingSource === 'estimated' ? t('timing.estimatedHint') : undefined }, timingLabel),
+                { style: { display: 'flex', alignItems: 'center', gap: '5px', flexWrap: isMobile ? 'nowrap' : 'wrap', flexShrink: 0 } },
+                !isMobile
+                  ? h('span', { className: timingBadgeClass, title: timingSource === 'estimated' ? t('timing.estimatedHint') : undefined }, timingLabel)
+                  : null,
                 h(
                   'button',
                   {
                     type: 'button',
                     className: `avw-btn avw-btn-sm${autoFollow ? ' avw-btn-primary' : ''}`,
                     title: editable ? t('follow.editHint') : undefined,
+                    style: isMobile ? { minHeight: '26px', height: '26px', padding: '0 8px', fontSize: '11.5px' } : undefined,
                     onClick: () => {
                       const next = !autoFollow
                       setAutoFollow(next)
@@ -2669,7 +2692,7 @@ window.__ModuleLoader__.load({
                       }
                     },
                   },
-                  autoFollow ? t('follow.autoOn') : t('follow.autoOff'),
+                  isMobile ? t('follow.autoShort') : autoFollow ? t('follow.autoOn') : t('follow.autoOff'),
                 ),
                 followPausedByScroll
                   ? h(
@@ -2677,39 +2700,40 @@ window.__ModuleLoader__.load({
                       {
                         type: 'button',
                         className: 'avw-btn avw-btn-sm avw-btn-primary',
+                        style: isMobile ? { minHeight: '26px', height: '26px', padding: '0 8px', fontSize: '11.5px' } : undefined,
                         onClick: () => {
                           setFollowPausedByScroll(false)
                           setAutoFollow(true)
                           scrollToActiveSentence(activeSentIdx, 'smooth')
                         },
                       },
-                      t('follow.backToCurrent'),
+                      isMobile ? t('follow.backShort') : t('follow.backToCurrent'),
                     )
                   : null,
                 editable && detail?.diffs?.proofread && editorBase === 'draft' && !dirty
                   ? h(
                       'div',
-                      { style: { display: 'inline-flex', gap: '3px', marginLeft: '4px' } },
+                      { style: { display: 'inline-flex', gap: '2px', marginLeft: '2px' } },
                       h('button', { type: 'button', className: `avw-speed-btn${followOverlay === 'clean' ? ' is-active' : ''}`, onClick: () => setFollowOverlay('clean') }, t('follow.overlayClean')),
-                      h('button', { type: 'button', className: `avw-speed-btn${followOverlay === 'ai' ? ' is-active' : ''}`, onClick: () => setFollowOverlay('ai') }, t('follow.overlayAi')),
+                      h('button', { type: 'button', className: `avw-speed-btn${followOverlay === 'ai' ? ' is-active' : ''}`, onClick: () => setFollowOverlay('ai') }, isMobile ? t('ref.proofreadDiff') : t('follow.overlayAi')),
                     )
                   : null,
               ),
               h(
                 'div',
-                { style: { display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' } },
-                h('span', { className: 'avw-hint' }, t('follow.offset')),
-                h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v - 0.5).toFixed(1))) }, '-0.5s'),
+                { style: { display: 'flex', alignItems: 'center', gap: '2px', flexWrap: 'nowrap', flexShrink: 0, marginLeft: 'auto' } },
+                !isMobile ? h('span', { className: 'avw-hint' }, t('follow.offset')) : null,
+                h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v - 0.5).toFixed(1))) }, isMobile ? '-0.5' : '-0.5s'),
                 h(
                   'button',
                   { type: 'button', className: `avw-speed-btn${timeOffset !== 0 ? ' is-active' : ''}`, onClick: () => setTimeOffset(0) },
                   `${timeOffset > 0 ? '+' : ''}${timeOffset.toFixed(1)}s`,
                 ),
-                h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v + 0.5).toFixed(1))) }, '+0.5s'),
+                h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v + 0.5).toFixed(1))) }, isMobile ? '+0.5' : '+0.5s'),
               ),
             ),
             timingSource === 'estimated'
-              ? h('div', { className: 'avw-hint', style: { padding: '6px 12px 0' } }, t('timing.estimatedHint'))
+              ? h('div', { className: 'avw-hint avw-estimated-hint', style: { padding: '6px 12px 0' } }, t('timing.estimatedHint'))
               : null,
             followRows.length === 0
               ? h('div', { className: 'avw-empty' }, t('follow.empty'))
@@ -4148,6 +4172,15 @@ window.__ModuleLoader__.load({
                       task.duration_seconds ? h('span', { className: 'avw-badge' }, formatDuration(task.duration_seconds)) : null,
                     ),
                     h('div', { className: 'avw-hint' }, t('notice.workflow')),
+                    (() => {
+                      const ts = detail?.timeline?.timingSource || 'estimated'
+                      return h(
+                        'div',
+                        { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                        h('span', { className: `avw-badge ${ts === 'estimated' ? 'avw-badge-warn' : 'avw-badge-ok'}`, style: { alignSelf: 'flex-start' } }, t(`timing.${ts}`) || ts),
+                        ts === 'estimated' ? h('div', { className: 'avw-hint' }, t('timing.estimatedHint')) : null,
+                      )
+                    })(),
                     task.needs_review
                       ? h(
                           'div',

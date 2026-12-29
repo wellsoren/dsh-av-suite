@@ -6,6 +6,10 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.4.6 / `dsh-av-transcribe` 0.4.6 (2026-12-29)
+- **Mobile Audio Player Visibility Fix**: Fixed `<audio controls>` collapsing to `0px` height inside the column-direction mobile player by overriding `flex: 1` with `flex: 0 0 auto; height: 40px; min-height: 40px; display: block`.
+- **Compact Mobile Follow Chrome**: Collapsed the verbose timeline badge and 3-line estimated-timing notice out of the main mobile view (moved into the **`⋯` 更多** panel), tightened player/mode-bar padding, and merged auto-follow + offset controls onto a single compact `34px` row so far more transcript text fits on screen.
+
 ## `dsh-av-suite` 0.4.5 / `dsh-av-transcribe` 0.4.5 (2026-12-29)
 - **Mobile Responsive Workbench Mode (`<= 768px`, desktop unchanged)**:
   - Added **Master-Detail navigation** (full-screen task list ↔ full-screen detail view with `← 返回` button; preserves unsaved edits when navigating back).
