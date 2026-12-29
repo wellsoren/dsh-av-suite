@@ -2,7 +2,7 @@
 
 为 DeepSeek Harness（DSH）提供**可配置媒体模型能力层**与**确定性本地音视频转写编排层**的通用组合包。
 
-- 版本：`0.4.3`（`dsh-av-transcribe` `0.4.3` / `dsh-media-models` `0.2.0`，变更记录见 [CHANGELOG.md](CHANGELOG.md)）
+- 版本：`0.4.4`（`dsh-av-transcribe` `0.4.4` / `dsh-media-models` `0.2.0`，变更记录见 [CHANGELOG.md](CHANGELOG.md)）
 - 已验证环境：Linux（Node `v24.22.3`、DSH `0.3.0-rc.4`、`ffmpeg 9.1` 静态版；已完成单元/集成测试与短音频全链路实测，1 小时以上长音频与跨平台尚未实测）
 
 ## 简介与作用

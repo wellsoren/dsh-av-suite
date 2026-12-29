@@ -3301,13 +3301,13 @@ window.__ModuleLoader__.load({
                       h(
                         'div',
                         { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, overflow: 'hidden' } },
+                        h('span', { style: { fontWeight: 600, fontSize: '12px', whiteSpace: 'nowrap' } }, baseLabel),
                         h('span', { className: 'avw-hint', style: { whiteSpace: 'nowrap' } }, `${editorChars} ${t('label.chars')}`),
                         dirty ? h('span', { className: 'avw-badge avw-badge-warn' }, t('notice.unsaved')) : null,
                       ),
                       h(
                         'div',
                         { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px', marginLeft: 'auto', flexShrink: 0 } },
-                        h('span', { style: { fontWeight: 600, fontSize: '12px', whiteSpace: 'nowrap' } }, baseLabel),
                         detail.texts?.human && editorBase !== 'human'
                           ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', title: t('action.loadHuman'), onClick: () => handleLoadSource('human') }, t('action.loadHumanShort'))
                           : null,

@@ -6,6 +6,9 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.4.4 / `dsh-av-transcribe` 0.4.4 (2026-12-29)
+- **Editor Header Alignment**: Left-aligned the editor title (`人工校对`) with character count and unsaved badge, and kept the **载入AI校对稿** (and optional **已存稿**) button right-aligned at the opposite end on the same row.
+
 ## `dsh-av-suite` 0.4.3 / `dsh-av-transcribe` 0.4.3 (2026-12-29)
 - **Editor Header & AI Draft Load Refinement**:
   - Removed the **Load into Editor** buttons from both left `主ASR` and `AI校对稿` reference panes.
