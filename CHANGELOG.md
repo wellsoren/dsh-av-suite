@@ -6,6 +6,11 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.4.8 / `dsh-av-transcribe` 0.4.8 (2026-12-29)
+- **Fixed Split-Mode Reference Pane Expansion (`<= 1120px`, incl. mobile & narrow desktop)**:
+  - Replaced the unbounded `flex: 0 0 auto` / `min-height: 320px` stack with a bounded column flex split so hour-long transcripts never stretch the page.
+  - Defaulted the top reference pane to **3 lines** (`calc(1.65em * 3 + 20px)`) with internal vertical scrolling, added an **展开 / 收起** (`Expand / Collapse`) toggle to expand it up to `46%` when comparing longer diffs, and let the bottom **人工校对** editor fill all remaining height.
+
 ## `dsh-av-suite` 0.4.7 / `dsh-av-transcribe` 0.4.7 (2026-12-29)
 - **Compact Custom Mobile Player (5 Rows → 3 Rows)**: Replaced the tall native `<audio controls>` bar and separate auxiliary row on `<= 768px` viewports with a slim custom player reusing the same hidden `<audio>` element: full-width draggable progress bar + single compact row (`▶/❚❚`, `↺5`, `5↻`, `00:00 / 02:25`, `1x`, `跟随`).
 - **Follow Header Collapsed on Mobile**: Removed the standalone follow control bar above the sentence list on mobile (moved `±0.5s` offset calibration and `AI改动` overlay toggle into the **`⋯` 更多** panel, with a subtle blue dot indicator on `⋯` when offset is non-zero).

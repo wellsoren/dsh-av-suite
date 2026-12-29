@@ -81,6 +81,8 @@ window.__ModuleLoader__.load({
       'action.backToList': '返回',
       'action.more': '更多',
       'action.confirmShort': '确认定稿',
+      'action.expandRef': '展开',
+      'action.collapseRef': '收起',
       'notice.reopenConfirm': '将把当前正式稿备份到 history/，并重新解锁载入编辑区供修改；再次确认定稿后会更新 transcript.txt 并重新规整。',
       'notice.reopened': '已重新解锁并载入当前正式稿，修改后点击底部“确认定稿并开始规整”即可更新。',
       'history.reopen': '重新校对',
@@ -308,6 +310,8 @@ window.__ModuleLoader__.load({
       'action.backToList': 'Back',
       'action.more': 'More',
       'action.confirmShort': 'Confirm',
+      'action.expandRef': 'Expand',
+      'action.collapseRef': 'Collapse',
       'notice.reopenConfirm': 'Backs up the current final transcript to history/ and unlocks it in the editor. Re-confirming updates transcript.txt and re-runs formatting.',
       'notice.reopened': 'Task unlocked and loaded with the current final transcript. Click Confirm & Format when done.',
       'history.reopen': 'Re-opened',
@@ -643,11 +647,6 @@ window.__ModuleLoader__.load({
   flex-direction: column;
   gap: 8px;
 }
-@media (max-width: 1120px) {
-  .avw-main-scroll {
-    overflow-y: auto;
-  }
-}
 .avw-header {
   display: flex;
   align-items: center;
@@ -970,11 +969,8 @@ window.__ModuleLoader__.load({
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
 }
-@media (max-width: 1120px) {
-  .avw-split {
-    grid-template-columns: 1fr;
-    flex: 0 0 auto;
-  }
+.avw-ref-toggle {
+  display: none;
 }
 .avw-pane {
   flex: 1;
@@ -987,7 +983,61 @@ window.__ModuleLoader__.load({
   overflow: hidden;
 }
 @media (max-width: 1120px) {
-  .avw-pane { min-height: 320px; }
+  .avw-split {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .avw-split > .avw-pane {
+    min-height: 0;
+  }
+  .avw-split > .avw-ref-pane {
+    flex: 0 0 auto;
+  }
+  .avw-split > .avw-ref-pane .avw-pane-body {
+    flex: 0 0 auto;
+    height: calc(1.65em * 3 + 20px);
+    max-height: calc(1.65em * 3 + 20px);
+    line-height: 1.65;
+    padding: 10px 12px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .avw-split > .avw-ref-pane.is-expanded {
+    flex: 0 0 46%;
+    max-height: 50%;
+  }
+  .avw-split > .avw-ref-pane.is-expanded .avw-pane-body {
+    flex: 1;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .avw-split > .avw-editor-pane {
+    flex: 1;
+    min-height: 0;
+  }
+  .avw-ref-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 6px;
+    border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.24));
+    background: var(--dsw-alias-bg-base, #ffffff);
+    color: var(--dsw-alias-label-secondary, #4b5563);
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-left: 4px;
+  }
 }
 .avw-pane-head {
   flex-shrink: 0;
@@ -2063,6 +2113,7 @@ window.__ModuleLoader__.load({
 
         // View tabs
         const [viewMode, setViewMode] = useState('follow') // 'follow' | 'split' | 'edit' | 'diff'
+        const [refPaneExpanded, setRefPaneExpanded] = useState(false)
         const [refTab, setRefTab] = useState('proofreadDiff') // 'proofreadDiff' | 'compareDiff' | 'humanDiff' | 'primary' | 'compare' | 'draft'
         const [doneTab, setDoneTab] = useState('transcriptMd')
         const [humanDiffBase, setHumanDiffBase] = useState('draft') // 'draft' | 'primary'
@@ -3887,14 +3938,27 @@ window.__ModuleLoader__.load({
                   viewMode === 'split'
                     ? h(
                         'div',
-                        { className: 'avw-pane' },
-                        h('div', { className: 'avw-pane-head is-tabs' }, renderRefTabs()),
+                        { className: `avw-pane avw-ref-pane${refPaneExpanded ? ' is-expanded' : ''}` },
+                        h(
+                          'div',
+                          { className: 'avw-pane-head is-tabs' },
+                          renderRefTabs(),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'avw-ref-toggle',
+                              onClick: () => setRefPaneExpanded((v) => !v),
+                            },
+                            refPaneExpanded ? t('action.collapseRef') : t('action.expandRef'),
+                          ),
+                        ),
                         h('div', { className: 'avw-pane-body' }, renderRefPaneBody(refTab)),
                       )
                     : null,
                   h(
                     'div',
-                    { className: 'avw-pane' },
+                    { className: 'avw-pane avw-editor-pane' },
                     h(
                       'div',
                       { className: 'avw-pane-head', style: { flexWrap: 'nowrap' } },
@@ -4336,7 +4400,7 @@ window.__ModuleLoader__.load({
             null,
             h(
               'div',
-              { className: `avw-main-scroll${isMobile && (task.confirmed || viewMode === 'split') ? ' is-mobile-scroll' : ''}` },
+              { className: `avw-main-scroll${isMobile && task.confirmed ? ' is-mobile-scroll' : ''}` },
               h(
                 'div',
                 { className: 'avw-header' },
