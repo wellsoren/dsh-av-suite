@@ -26,7 +26,7 @@ window.__ModuleLoader__.load({
       'action.confirmRaw': '直接用原始主稿定稿',
       'action.confirming': '定稿中…',
       'action.cancel': '取消',
-      'action.loadDraft': '载入 AI 校对稿',
+      'action.loadDraft': '载入AI校对稿',
       'action.loadPrimary': '载入主 ASR 原稿',
       'action.loadHuman': '载入已存人工稿',
       'action.loadDraftShort': 'AI 稿',
@@ -60,14 +60,14 @@ window.__ModuleLoader__.load({
       'source.llm_draft': 'AI 校对稿',
       'source.rule_fallback_draft': '规则回退稿',
       'source.raw_asr': '主 ASR 原稿',
-      'base.human': '人工草稿',
-      'base.draft': 'AI 校对稿',
+      'base.human': '人工校对',
+      'base.draft': 'AI校对稿',
       'base.primary': '主 ASR 原稿',
       'mode.split': '对照校对',
       'mode.edit': '专注编辑',
       'mode.diff': '差异总览',
-      'ref.proofreadDiff': 'AI 改动',
-      'ref.compareDiff': '双 ASR',
+      'ref.proofreadDiff': 'AI改动',
+      'ref.compareDiff': '双ASR',
       'ref.humanDiff': '人工对比',
       'humanBase.draft': '对比 AI 校对稿',
       'humanBase.primary': '对比主 ASR 原稿',
@@ -75,18 +75,17 @@ window.__ModuleLoader__.load({
       'empty.noHumanDiff': '尚未保存人工编辑草稿。修改右侧文本并保存后，可在这里逐词对比你改了哪些地方。',
       'ref.primary': '主ASR',
       'ref.compare': '对照ASR',
-      'ref.draft': 'AI 校对稿',
+      'ref.draft': 'AI校对稿',
       'action.reopenForEdit': '重新校对修改',
       'action.reopening': '解锁中…',
-      'action.useInEditor': '载入到编辑区',
       'notice.reopenConfirm': '将把当前正式稿备份到 history/，并重新解锁载入编辑区供修改；再次确认定稿后会更新 transcript.txt 并重新规整。',
       'notice.reopened': '已重新解锁并载入当前正式稿，修改后点击底部“确认定稿并开始规整”即可更新。',
       'history.reopen': '重新校对',
       'tab.transcriptMd': '规整版 Markdown',
       'tab.transcriptTxt': '正式纯文本',
       'tab.humanDiff': '人工对比',
-      'tab.proofreadDiff': 'AI 改动',
-      'tab.compareDiff': '双 ASR',
+      'tab.proofreadDiff': 'AI改动',
+      'tab.compareDiff': '双ASR',
       'tab.failedDraft': '失败排版草稿',
       'tab.history': '历史备份',
       'empty.noRoot': '尚未配置 outputRoot 输出目录，请先在插件设置中为 dsh-av-transcribe 指定绝对路径。',
@@ -104,7 +103,7 @@ window.__ModuleLoader__.load({
       'notice.sourceMissing': '原始音视频文件已移动或删除，仍可基于归档的 audio.wav 与转写稿正常校对定稿。',
       'notice.audioHint': '快捷键：Alt+Space 播放/暂停，Alt+←/→ 快退/快进 5 秒（不影响打字编辑）',
       'notice.ruleFallback': '提醒：本任务 AI 校对未完全成功，当前草稿含未校对原稿片段，请重点听音频复核。',
-      'notice.workflow': '流程：1. 听音频并校对编辑 → 2. 确认定稿 → 3. 异步排版规整',
+      'notice.workflow': '流程：1.听音频并校对编辑 → 2.确认定稿 → 3.异步排版规整',
       'label.chars': '字',
       'label.diffs': '处差异',
       'label.guardOk': '实词守卫通过',
@@ -187,13 +186,13 @@ window.__ModuleLoader__.load({
       'llm.failedTarget': '失败模型',
       'llm.actualModel': '实际模型',
       'llm.dormantProviders': '未激活的提供商',
-      'llm.draftUpdatedHint': 'AI 校对稿已更新，不会覆盖你已编辑的人工内容。如需采用新稿，请点击编辑器右上角“载入 AI 校对稿”。',
+      'llm.draftUpdatedHint': 'AI 校对稿已更新，不会覆盖你已编辑的人工内容。如需采用新稿，请点击编辑器右上角“载入AI校对稿”。',
       'llm.manualPlaceholder': '输入模型 ID',
       'action.newTask': '新建',
       'action.startTask': '启动转写',
       'action.startingTask': '启动中…',
-      'ref.versionsDiff': '版本 A/B',
-      'tab.versionsDiff': '版本 A/B',
+      'ref.versionsDiff': '版本A/B',
+      'tab.versionsDiff': '版本A/B',
       'versions.base': '基准版本',
       'versions.target': '对比版本',
       'versions.primary': '主 ASR 原稿',
@@ -275,7 +274,7 @@ window.__ModuleLoader__.load({
       'source.llm_draft': 'AI Proofread Draft',
       'source.rule_fallback_draft': 'Rule Fallback Draft',
       'source.raw_asr': 'Raw Primary ASR',
-      'base.human': 'Human Draft',
+      'base.human': 'Human Proofread',
       'base.draft': 'AI Draft',
       'base.primary': 'Raw ASR',
       'mode.split': 'Split Review',
@@ -293,7 +292,6 @@ window.__ModuleLoader__.load({
       'ref.draft': 'AI Draft',
       'action.reopenForEdit': 'Re-open to Edit',
       'action.reopening': 'Re-opening…',
-      'action.useInEditor': 'Load into Editor',
       'notice.reopenConfirm': 'Backs up the current final transcript to history/ and unlocks it in the editor. Re-confirming updates transcript.txt and re-runs formatting.',
       'notice.reopened': 'Task unlocked and loaded with the current final transcript. Click Confirm & Format when done.',
       'history.reopen': 'Re-opened',
@@ -681,6 +679,11 @@ window.__ModuleLoader__.load({
 .avw-id-chip:hover {
   color: var(--dsw-alias-label-primary, #111827);
   border-color: var(--dsw-alias-border-l3, rgba(128,128,128,0.35));
+}
+.avw-workflow-hint {
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary, #6b7280);
+  white-space: nowrap;
 }
 .avw-mono {
   font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
@@ -1576,11 +1579,6 @@ window.__ModuleLoader__.load({
     const KeyboardIcon = () => h(SvgIcon, { size: 13, children: [
       h('rect', { x: 2, y: 5, width: 20, height: 14, rx: 2 }),
       h('path', { d: 'M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 13h10' }),
-    ] })
-    const InfoIcon = () => h(SvgIcon, { size: 13, children: [
-      h('circle', { cx: 12, cy: 12, r: 9 }),
-      h('path', { d: 'M12 11v5' }),
-      h('path', { d: 'M12 8h.01' }),
     ] })
     const ChevronLeftIcon = () => h(SvgIcon, { size: 13, children: [
       h('polyline', { points: '15 18 9 12 15 6' }),
@@ -2726,32 +2724,11 @@ window.__ModuleLoader__.load({
               : h('div', { className: 'avw-empty' }, t('label.noCompare'))
           }
           if (currentRefTab === 'draft') {
-            if (!detail.texts?.draft) return h('div', { className: 'avw-empty' }, t('label.noDraft'))
-            return h(
-              'div',
-              null,
-              detail.task?.needs_review && editorBase !== 'draft'
-                ? h(
-                    'div',
-                    { style: { display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' } },
-                    h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => handleLoadSource('draft') }, t('action.useInEditor')),
-                  )
-                : null,
-              detail.texts.draft,
-            )
+            return detail.texts?.draft
+              ? h('div', null, detail.texts.draft)
+              : h('div', { className: 'avw-empty' }, t('label.noDraft'))
           }
-          return h(
-            'div',
-            null,
-            detail.task?.needs_review && editorBase !== 'primary'
-              ? h(
-                  'div',
-                  { style: { display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' } },
-                  h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => handleLoadSource('primary') }, t('action.useInEditor')),
-                )
-              : null,
-            detail.texts?.primary || '',
-          )
+          return h('div', null, detail.texts?.primary || '')
         }
 
         const renderAudioBar = () => {
@@ -3320,19 +3297,32 @@ window.__ModuleLoader__.load({
                     { className: 'avw-pane' },
                     h(
                       'div',
-                      { className: 'avw-pane-head' },
+                      { className: 'avw-pane-head', style: { flexWrap: 'nowrap' } },
                       h(
                         'div',
-                        { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 } },
-                        h('span', { style: { fontWeight: 600, fontSize: '12px', whiteSpace: 'nowrap' } }, baseLabel),
+                        { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, overflow: 'hidden' } },
                         h('span', { className: 'avw-hint', style: { whiteSpace: 'nowrap' } }, `${editorChars} ${t('label.chars')}`),
                         dirty ? h('span', { className: 'avw-badge avw-badge-warn' }, t('notice.unsaved')) : null,
                       ),
                       h(
                         'div',
-                        { style: { display: 'flex', gap: '4px', flexShrink: 0 } },
+                        { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px', marginLeft: 'auto', flexShrink: 0 } },
+                        h('span', { style: { fontWeight: 600, fontSize: '12px', whiteSpace: 'nowrap' } }, baseLabel),
                         detail.texts?.human && editorBase !== 'human'
                           ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', title: t('action.loadHuman'), onClick: () => handleLoadSource('human') }, t('action.loadHumanShort'))
+                          : null,
+                        detail.texts?.draft
+                          ? h(
+                              'button',
+                              {
+                                className: 'avw-btn avw-btn-sm',
+                                type: 'button',
+                                disabled: editorText === detail.texts.draft,
+                                title: t('action.loadDraft'),
+                                onClick: () => handleLoadSource('draft'),
+                              },
+                              t('action.loadDraft'),
+                            )
                           : null,
                       ),
                     ),
@@ -3767,15 +3757,15 @@ window.__ModuleLoader__.load({
                     task.task_id,
                     copiedKey === 'tid' ? h(CheckIcon) : h(CopyIcon),
                   ),
+                  h('span', { className: 'avw-workflow-hint' }, t('notice.workflow')),
                 ),
-                h(
-                  'div',
-                  { style: { display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 } },
-                  !task.confirmed && (task.phase === 'failed' || task.phase === 'cancelled')
-                    ? h('button', { className: 'avw-btn avw-btn-sm avw-btn-primary', type: 'button', onClick: () => void handleResume() }, t('action.resume'))
-                    : null,
-                  h('span', { className: 'avw-icon-btn', title: t('notice.workflow'), 'aria-label': t('notice.workflow'), style: { cursor: 'help' } }, h(InfoIcon)),
-                ),
+                !task.confirmed && (task.phase === 'failed' || task.phase === 'cancelled')
+                  ? h(
+                      'div',
+                      { style: { display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 } },
+                      h('button', { className: 'avw-btn avw-btn-sm avw-btn-primary', type: 'button', onClick: () => void handleResume() }, t('action.resume')),
+                    )
+                  : null,
               ),
               pendingSwitchId
                 ? h(

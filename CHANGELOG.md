@@ -6,6 +6,13 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.4.3 / `dsh-av-transcribe` 0.4.3 (2026-12-29)
+- **Editor Header & AI Draft Load Refinement**:
+  - Removed the **Load into Editor** buttons from both left `主ASR` and `AI校对稿` reference panes.
+  - Added **载入AI校对稿** (`Load AI Draft`) at the top-right of the editor header (disabled when the editor already matches the AI draft), renamed `人工草稿` → `人工校对`, and placed the editor title right-aligned on the same row as the action buttons.
+- **Compact Chinese Tab Labels**: Removed spaces from the four left reference tabs (`AI校对稿`, `双ASR`, `AI改动`, `版本A/B`) and matching confirmed-view tabs.
+- **Inline Workflow Hint**: Displayed `流程：1.听音频并校对编辑 → 2.确认定稿 → 3.异步排版规整` inline after the task ID in the top header and removed the redundant info icon.
+
 ## `dsh-av-suite` 0.4.2 / `dsh-av-transcribe` 0.4.2 (2026-12-29)
 - **Re-open Confirmed Tasks for Editing**: Added `POST /api/dsh-av-transcribe/reopen`, `reopenForEdit()`, `kind: 'reopen'` history audit entries, and **Re-open to Edit** confirmation flow in the confirmed view. Backs up current `transcript.txt` / `transcript.md` into `history/`, seeds `proofread/human.txt`, preserves `previousConfirmations`, marks `format.stale = true`, and lets users re-edit, re-confirm, and re-format.
 - **Reference Tab Order & Right Editor Header Cleanup**: Reordered and renamed left reference tabs to `主ASR`, `对照ASR`, `AI 校对稿`, `双 ASR`, `AI 改动`, `版本 A/B`, `人工对比`; removed redundant `AI 稿` / `主 ASR` buttons from the right editor header and added a subtle **Load into Editor** action inside the left `主ASR` / `AI 校对稿` panes when reviewing.
