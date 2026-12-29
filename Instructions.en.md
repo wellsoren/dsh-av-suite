@@ -9,9 +9,9 @@ dsh-av-suite/
   package.json                    # Suite bundle manifest (dsh.bundle)
   cordis.patch.yml                # Inserts bare-package rows: media-models & av-transcribe
   packages/
-    dsh-media-models/             # Host + Client capability layer (standalone-capable)
+    dsh-media-models/             # Host + Client capability layer (embedded in workbench settings)
       index.js                    # Registers ctx.mediaModels, tools, settings auto:false, test route
-      client.js                   # Lazy-CJS Web Client (sidebar entry + main config page)
+      client.js                   # Lazy-CJS Web Client: registers only the embedded ASR settings panel into the workbench child slot (no sidebar entry)
       lib/
         errors.js                 # MediaModelsError, redaction, Retry-After parsing
         config.js                 # Pure validators & snapshots (zero external deps)
@@ -21,9 +21,9 @@ dsh-av-suite/
         service.js                # Pure createMediaModelsCore
         tools.js                  # media_model_list / media_asr_transcribe
         routes.js                 # POST /api/dsh-media-models/test-connection
-    dsh-av-transcribe/            # Host + Client orchestrator & human proofreading workbench
+    dsh-av-transcribe/            # Host + Client orchestrator & single-sidebar human proofreading workbench
       index.js                    # inject: tools, jobs, llm, mediaModels (optional inject connection for routes)
-      client.js                   # Lazy-CJS Web Client (sidebar "Transcripts" entry + review/diff/edit/confirm UI)
+      client.js                   # Lazy-CJS Web Client (single sidebar "Transcripts" entry + review/diff/edit/confirm UI + model settings dialog)
       lib/
         config.js                 # Pure static validators & snapshots (zero external deps)
         schema.js                 # schemastery Config schema
@@ -40,6 +40,13 @@ dsh-av-suite/
         routes.js                 # /api/dsh-av-transcribe/* authenticated routes (incl. HTTP Range 206 audio streaming)
         tools.js                  # av_transcribe / av_status
 ```
+
+### 1.1 Web UI composition
+
+- Sidebar: only `dsh-av-transcribe` registers `sidebar.panellist` (`id: dsh-av-transcribe`, `order: 46`); `dsh-media-models` no longer registers any sidebar entry.
+- Main: the `dsh-av-transcribe` `main` entry declares the child slot `av-transcribe.settings.asr` (`single` / `root`), rendered via `renderSlot()` inside the **Speech Recognition** tab of the ⚙ Model Settings dialog.
+- Embedded panel: `dsh-media-models/client.js` injects the `av-transcribe.settings.asr` slot and registers its panel there, receiving the `{ embedded: true }` owner prop to adjust layout. Without the workbench loaded, the panel is not shown.
+- Model settings dialog: two tabs — **Text Models** (`av-transcribe` namespace: default LLM + cross-provider candidates) and **Speech Recognition** (`media-models` namespace: ASR profiles, default, write-only keys, connection tests). The namespaces stay separate to avoid config migration.
 
 ## 2. `ctx.mediaModels` Service Contract (`apiVersion: 1`)
 
@@ -76,7 +83,7 @@ dsh-av-suite/
 | `defaults.asr` | `""` | Default ASR profile ID used when `media_asr_transcribe` omits `profile` |
 
 - `baseURL` accepts `http:` and `https:` only (disallows embedded userinfo and `#fragment`). Localhost/loopback/LAN HTTP endpoints are explicitly supported with an empty `credentialRef`.
-- The sidebar UI uses `ctx.remote.settings.replace(ns, payload, expectedRevision)` and `ctx.remote.credentials.describe/set/unset`.
+- The client UI uses `ctx.remote.settings.replace(ns, payload, expectedRevision)` and `ctx.remote.credentials.describe/set/unset`; `client.js` only registers the embedded workbench child slot and has no standalone sidebar page.
 
 ### `dsh-av-transcribe` (row id `av-transcribe`)
 
@@ -124,6 +131,7 @@ dsh-av-suite/
 
 - `dsh-av-suite/package.json` uses `file:./packages/...` for self-contained local or git-based installation. When publishing the three packages separately to npm, publish `dsh-media-models` and `dsh-av-transcribe` first and replace those dependencies with semver ranges.
 - `dsh-media-models/client.js` ships directly in DSH's `window.__ModuleLoader__.load` lazy-CJS format with no build step required.
+- Since v0.5.0 `dsh-media-models` has no standalone sidebar/main page; installing it alone only provides Host capabilities (`ctx.mediaModels`, tools, test route), and its settings UI is available only inside the `dsh-av-transcribe` workbench. Install `dsh-av-suite` for normal use.
 
 ## 6. Verification Commands
 

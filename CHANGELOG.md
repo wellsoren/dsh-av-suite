@@ -6,6 +6,12 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.5.0 / `dsh-av-transcribe` 0.5.0 / `dsh-media-models` 0.3.0 (2026-12-29)
+- **Unified Sidebar & Model Settings**: Removed the standalone **Media Models** sidebar entry; the left sidebar now has only **Transcripts**. The ⚙ Model Settings dialog gained two tabs — **Text Models** (LLM defaults / fallback chain) and **Speech Recognition** (ASR profiles, default, write-only keys, connection tests).
+- **Embedded ASR Settings via Child Slot**: `dsh-av-transcribe` declares child slot `av-transcribe.settings.asr` (`single` / `root`) and renders it in the settings dialog; `dsh-media-models/client.js` now registers only that embedded panel (no `sidebar.panellist` / `main` registration). The Host service `ctx.mediaModels`, tools, namespaces, and configs are unchanged, so no user config migration is needed.
+- **New Task Empty State**: When no ASR profile is configured, the New Task dialog now offers a **Configure Speech Recognition** button that opens the ASR settings tab directly.
+- **Tests & Docs**: Added client-slot registration tests (single sidebar entry + declared child slot) and an embedded-panel/no-sidebar assertion; updated Chinese/English README and Instructions.
+
 ## `dsh-av-suite` 0.4.9 / `dsh-av-transcribe` 0.4.9 (2026-12-29)
 - **Fixed Stacked Split Reference Pane Height on Mobile (`<= 768px`) & Removed Expand/Collapse Toggle (`<= 1120px`)**:
   - Fixed a CSS specificity override where `.avw-main-scroll:not(.is-mobile-scroll) > .avw-split > .avw-pane { flex: 1 }` forced the collapsed reference pane to 50% height on mobile (only leaving a 1-line difference when toggled). Scoped that rule with `:not(.avw-ref-pane)`.

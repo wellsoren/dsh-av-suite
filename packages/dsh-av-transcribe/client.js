@@ -7,6 +7,7 @@ window.__ModuleLoader__.load({
 
     const NS = 'dsh-av-transcribe'
     const PANEL_ID = 'dsh-av-transcribe'
+    const SETTINGS_ASR_SLOT = 'av-transcribe.settings.asr'
     const API = '/api/dsh-av-transcribe'
     const SPEEDS = [0.75, 1, 1.25, 1.5, 2]
 
@@ -171,8 +172,12 @@ window.__ModuleLoader__.load({
       'llm.skipOption': '跳过此步骤',
       'llm.proofreadLabel': '校对模型',
       'llm.formatLabel': '规整模型',
-      'llm.settingsTitle': 'LLM 默认模型设置',
-      'llm.settingsSubtitle': '为 AI 校对与 Markdown 规整配置默认策略与跨提供商故障回退链（严格无工具调用，不发起计费探测）',
+      'llm.settingsTitle': '模型设置',
+      'llm.settingsSubtitle': '在同一个入口管理语音识别模型与文本模型（AI 校对 / Markdown 规整）；保存后立即生效，不发起计费探测。',
+      'settings.tab.llm': '文本模型',
+      'settings.tab.asr': '语音识别模型',
+      'settings.asrHint': '语音识别配置在修改后会即时保存；密钥只写入 DSH 凭据存储，不会回显。',
+      'settings.asrMissing': '语音识别设置面板未加载，请确认 dsh-media-models 已启用。',
       'llm.stageProofread': 'AI 校对（proofread）',
       'llm.stageFormat': 'Markdown 规整（format）',
       'llm.enableStage': '启用此阶段',
@@ -230,7 +235,8 @@ window.__ModuleLoader__.load({
       'newTask.reused': '已找到同一源文件的未定稿任务，已为你打开。',
       'newTask.disabled': '已禁用',
       'newTask.noKey': '缺密钥',
-      'newTask.noAsr': '未检测到已配置的 ASR 模型，请先在左侧“媒体模型”中添加。',
+      'newTask.noAsr': '未检测到已配置的 ASR 模型，请先到“模型设置 → 语音识别模型”中添加。',
+      'newTask.configureAsr': '配置语音识别模型',
     }
 
     const en = {
@@ -394,8 +400,12 @@ window.__ModuleLoader__.load({
       'llm.skipOption': 'Skip This Stage',
       'llm.proofreadLabel': 'Proofread LLM',
       'llm.formatLabel': 'Format LLM',
-      'llm.settingsTitle': 'Default LLM Settings',
-      'llm.settingsSubtitle': 'Configure defaults and ordered cross-provider fallback chains for proofreading and Markdown formatting (no tools, no billable probes).',
+      'llm.settingsTitle': 'Model Settings',
+      'llm.settingsSubtitle': 'Manage speech-recognition models and text models (AI proofreading / Markdown formatting) in one place; changes apply immediately with no billable probes.',
+      'settings.tab.llm': 'Text Models',
+      'settings.tab.asr': 'Speech Recognition',
+      'settings.asrHint': 'Speech-recognition changes are saved immediately; keys are write-only in DSH credential storage.',
+      'settings.asrMissing': 'The speech-recognition settings panel is not loaded. Verify dsh-media-models is enabled.',
       'llm.stageProofread': 'AI Proofreading (proofread)',
       'llm.stageFormat': 'Markdown Formatting (format)',
       'llm.enableStage': 'Enable stage',
@@ -453,7 +463,8 @@ window.__ModuleLoader__.load({
       'newTask.reused': 'Found an existing unconfirmed task for this file and selected it.',
       'newTask.disabled': 'disabled',
       'newTask.noKey': 'no key',
-      'newTask.noAsr': 'No ASR profiles configured yet. Add one in "Media Models" first.',
+      'newTask.noAsr': 'No ASR profiles configured yet. Add one under "Model Settings → Speech Recognition".',
+      'newTask.configureAsr': 'Configure Speech Recognition',
     }
 
     const CSS = `
@@ -1344,6 +1355,11 @@ window.__ModuleLoader__.load({
   gap: 8px;
   flex-wrap: wrap;
 }
+.avw-settings-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 .avw-stage-card {
   border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.22));
   border-radius: 10px;
@@ -2046,7 +2062,7 @@ window.__ModuleLoader__.load({
     ] })
 
     function createPanel(ctx, t) {
-      return function AvWorkbenchPanel() {
+      return function AvWorkbenchPanel(props) {
         const [isMobile, setIsMobile] = useState(() =>
           typeof window !== 'undefined' && typeof window.matchMedia === 'function'
             ? window.matchMedia('(max-width: 768px)').matches
@@ -2111,6 +2127,7 @@ window.__ModuleLoader__.load({
         const [reproofreading, setReproofreading] = useState(false)
         const [reformatting, setReformatting] = useState(false)
         const [settingsOpen, setSettingsOpen] = useState(false)
+        const [settingsTab, setSettingsTab] = useState('llm')
         const [settingsLoading, setSettingsLoading] = useState(false)
         const [settingsSaving, setSettingsSaving] = useState(false)
         const [settingsWritable, setSettingsWritable] = useState(false)
@@ -2198,7 +2215,8 @@ window.__ModuleLoader__.load({
           }
         }, [llmOptions, t])
 
-        const openSettingsModal = async () => {
+        const openSettingsModal = async ({ tab = 'llm' } = {}) => {
+          setSettingsTab(tab)
           setSettingsOpen(true)
           setSettingsError(null)
           const opts = await loadLlmOptions({ refresh: false })
@@ -3687,6 +3705,27 @@ window.__ModuleLoader__.load({
           )
         }
 
+        const renderAsrSettings = () => {
+          if (typeof props?.renderSlot !== 'function') {
+            return h('div', { className: 'avw-hint' }, t('settings.asrMissing'))
+          }
+          let node = null
+          try {
+            node = props.renderSlot(SETTINGS_ASR_SLOT, { embedded: true })
+          } catch {
+            node = null
+          }
+          const empty =
+            node === null ||
+            node === undefined ||
+            node === false ||
+            (Array.isArray(node) && node.every((item) => item === null || item === undefined || item === false))
+          if (empty) {
+            return h('div', { className: 'avw-hint' }, t('settings.asrMissing'))
+          }
+          return node
+        }
+
         const renderSettingsModal = () => {
           if (!settingsOpen) return null
           const failedProviders = (llmOptions?.providers || []).filter((p) => p.ok === false)
@@ -3695,7 +3734,10 @@ window.__ModuleLoader__.load({
             { className: 'avw-modal-backdrop', onClick: (ev) => { if (ev.target === ev.currentTarget) setSettingsOpen(false) } },
             h(
               'div',
-              { className: 'avw-modal' },
+              {
+                className: 'avw-modal',
+                style: { width: settingsTab === 'asr' ? 'min(900px, 96vw)' : 'min(760px, 96vw)' },
+              },
               h(
                 'div',
                 { className: 'avw-modal-head' },
@@ -3708,59 +3750,103 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { style: { display: 'flex', gap: '6px' } },
-                  h(
-                    'button',
-                    { className: 'avw-btn avw-btn-sm', type: 'button', disabled: loadingLlmOptions, onClick: () => void loadLlmOptions({ refresh: true }) },
-                    loadingLlmOptions ? t('label.loading') : t('action.refreshModels'),
-                  ),
+                  settingsTab === 'llm'
+                    ? h(
+                        'button',
+                        { className: 'avw-btn avw-btn-sm', type: 'button', disabled: loadingLlmOptions, onClick: () => void loadLlmOptions({ refresh: true }) },
+                        loadingLlmOptions ? t('label.loading') : t('action.refreshModels'),
+                      )
+                    : null,
                   h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => setSettingsOpen(false) }, t('action.close')),
                 ),
               ),
               h(
                 'div',
                 { className: 'avw-modal-body' },
-                !settingsWritable && !settingsLoading
-                  ? h('div', { className: 'avw-banner avw-banner-warn' }, t('llm.settingsReadOnly'))
-                  : null,
-                settingsError
-                  ? h('div', { className: 'avw-banner avw-banner-err' }, settingsError)
-                  : null,
-                failedProviders.length > 0
-                  ? h(
-                      'div',
-                      { className: 'avw-banner avw-banner-warn' },
-                      failedProviders.map((p) => `${p.id}: ${t('llm.catalogError')} (${p.error || 'error'})`).join(' · '),
-                    )
-                  : null,
-                settingsLoading || !settingsDraft
-                  ? h('div', { className: 'avw-empty' }, t('label.loading'))
-                  : h(
-                      React.Fragment,
-                      null,
-                      renderStageSettingsCard('proofread', t('llm.stageProofread')),
-                      renderStageSettingsCard('format', t('llm.stageFormat')),
-                    ),
-              ),
-              h(
-                'div',
-                { className: 'avw-modal-foot' },
-                h('span', { className: 'avw-hint' }, settingsNs ? `namespace: ${settingsNs}` : ''),
                 h(
                   'div',
-                  { style: { display: 'flex', gap: '8px' } },
-                  h('button', { className: 'avw-btn', type: 'button', onClick: () => setSettingsOpen(false) }, t('action.cancel')),
+                  { className: 'avw-tabs', role: 'tablist' },
                   h(
                     'button',
                     {
-                      className: 'avw-btn avw-btn-primary',
                       type: 'button',
-                      disabled: settingsSaving || settingsLoading || !settingsWritable || !settingsNs || !settingsDraft,
-                      onClick: () => void handleSaveSettings(),
+                      role: 'tab',
+                      'aria-selected': settingsTab === 'llm',
+                      className: `avw-tab${settingsTab === 'llm' ? ' is-active' : ''}`,
+                      onClick: () => setSettingsTab('llm'),
                     },
-                    settingsSaving ? t('action.saving') : t('action.saveSettings'),
+                    t('settings.tab.llm'),
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      role: 'tab',
+                      'aria-selected': settingsTab === 'asr',
+                      className: `avw-tab${settingsTab === 'asr' ? ' is-active' : ''}`,
+                      onClick: () => setSettingsTab('asr'),
+                    },
+                    t('settings.tab.asr'),
                   ),
                 ),
+                h(
+                  'div',
+                  { className: 'avw-settings-pane', style: { display: settingsTab === 'llm' ? 'flex' : 'none' } },
+                  !settingsWritable && !settingsLoading
+                    ? h('div', { className: 'avw-banner avw-banner-warn' }, t('llm.settingsReadOnly'))
+                    : null,
+                  settingsError
+                    ? h('div', { className: 'avw-banner avw-banner-err' }, settingsError)
+                    : null,
+                  failedProviders.length > 0
+                    ? h(
+                        'div',
+                        { className: 'avw-banner avw-banner-warn' },
+                        failedProviders.map((p) => `${p.id}: ${t('llm.catalogError')} (${p.error || 'error'})`).join(' · '),
+                      )
+                    : null,
+                  settingsLoading || !settingsDraft
+                    ? h('div', { className: 'avw-empty' }, t('label.loading'))
+                    : h(
+                        React.Fragment,
+                        null,
+                        renderStageSettingsCard('proofread', t('llm.stageProofread')),
+                        renderStageSettingsCard('format', t('llm.stageFormat')),
+                      ),
+                ),
+                h(
+                  'div',
+                  { className: 'avw-settings-pane', style: { display: settingsTab === 'asr' ? 'flex' : 'none' } },
+                  renderAsrSettings(),
+                ),
               ),
+              settingsTab === 'llm'
+                ? h(
+                    'div',
+                    { className: 'avw-modal-foot' },
+                    h('span', { className: 'avw-hint' }, settingsNs ? `namespace: ${settingsNs}` : ''),
+                    h(
+                      'div',
+                      { style: { display: 'flex', gap: '8px' } },
+                      h('button', { className: 'avw-btn', type: 'button', onClick: () => setSettingsOpen(false) }, t('action.cancel')),
+                      h(
+                        'button',
+                        {
+                          className: 'avw-btn avw-btn-primary',
+                          type: 'button',
+                          disabled: settingsSaving || settingsLoading || !settingsWritable || !settingsNs || !settingsDraft,
+                          onClick: () => void handleSaveSettings(),
+                        },
+                        settingsSaving ? t('action.saving') : t('action.saveSettings'),
+                      ),
+                    ),
+                  )
+                : h(
+                    'div',
+                    { className: 'avw-modal-foot' },
+                    h('span', { className: 'avw-hint' }, t('settings.asrHint')),
+                    h('button', { className: 'avw-btn', type: 'button', onClick: () => setSettingsOpen(false) }, t('action.close')),
+                  ),
             ),
           )
         }
@@ -3981,7 +4067,23 @@ window.__ModuleLoader__.load({
                 { className: 'avw-modal-body' },
                 newTaskError ? h('div', { className: 'avw-banner avw-banner-err' }, newTaskError) : null,
                 asrOptions && profiles.length === 0
-                  ? h('div', { className: 'avw-banner avw-banner-warn' }, t('newTask.noAsr'))
+                  ? h(
+                      'div',
+                      { className: 'avw-banner avw-banner-warn', style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
+                      h('span', null, t('newTask.noAsr')),
+                      h(
+                        'button',
+                        {
+                          className: 'avw-btn avw-btn-sm',
+                          type: 'button',
+                          onClick: () => {
+                            setNewTaskOpen(false)
+                            void openSettingsModal({ tab: 'asr' })
+                          },
+                        },
+                        t('newTask.configureAsr'),
+                      ),
+                    )
                   : null,
                 h(
                   'label',
@@ -4792,6 +4894,9 @@ window.__ModuleLoader__.load({
               name: 'main',
               key: PANEL_ID,
               locale: NS,
+              children: {
+                [SETTINGS_ASR_SLOT]: { kind: 'single', scope: 'root' },
+              },
             },
             AvWorkbenchPanel,
           ),

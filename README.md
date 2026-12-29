@@ -1,21 +1,21 @@
 # dsh-av-suite
 
-为 DeepSeek Harness（DSH）提供**可配置媒体模型能力层**与**确定性本地音视频转写编排层**的通用组合包。
+为 DeepSeek Harness（DSH）提供**单一侧栏入口的音视频转写工作台**，以及其内置的语音识别模型配置与确定性本地转写编排能力。
 
-- 版本：`0.4.9`（`dsh-av-transcribe` `0.4.9` / `dsh-media-models` `0.2.0`，变更记录见 [CHANGELOG.md](CHANGELOG.md)）
+- 版本：`0.5.0`（`dsh-av-transcribe` `0.5.0` / `dsh-media-models` `0.3.0`，变更记录见 [CHANGELOG.md](CHANGELOG.md)）
 - 已验证环境：Linux（Node `v24.22.3`、DSH `0.3.0-rc.4`、`ffmpeg 9.1` 静态版；已完成单元/集成测试与短音频全链路实测，1 小时以上长音频与跨平台尚未实测）
 
 ## 简介与作用
 
-把“接入什么语音模型”与“如何稳定跑完长音频转写流程”拆开：换模型或换服务地址只需在侧栏改配置，不用改代码。
+把“接入什么语音模型”与“如何稳定跑完长音频转写流程”分开：换模型或换服务地址只需在工作台的模型设置里改配置，不用改代码，也不用在两个侧栏入口之间来回找。
 
-- **改造前**：模型 ID 与端点写死在脚本里，长音频中断后需重跑，Agent 校对容易直接覆盖原稿。
-- **改造后**：左侧栏“媒体模型”页面自由管理 ASR 配置与密钥，编排插件通过确定性后台流水线完成抽音、静音切块、断点续跑、校对与人工定稿。
+- **改造前**：模型 ID 与端点写死在脚本里，长音频中断后需重跑，Agent 校对容易直接覆盖原稿；ASR 模型配置和转写工作台还是两个侧栏入口。
+- **改造后**：左侧栏只有一个 **转写工作台**；点 **⚙ 模型设置** 后在「文本模型 / 语音识别模型」两个标签里分别管理 LLM 与 ASR 配置，编排插件通过确定性后台流水线完成抽音、静音切块、断点续跑、校对与人工定稿。
 
 核心能力：
 
 1. **自由配置 ASR 模型**：支持任意 OpenAI 兼容 `/audio/transcriptions` 端点（含无鉴权本机/内网服务），不写死厂商模型 ID。
-2. **侧栏管理与只写密钥**：左侧栏入口打开主区“媒体模型”页，增删改、启停、设默认，通过 DSH 标准凭据服务只写录入/替换密钥。
+2. **单一入口的统一模型设置**：左侧栏只保留「转写工作台」一个入口；弹窗内分「文本模型」和「语音识别模型」两个标签，支持增删改、启停、设默认，并通过 DSH 标准凭据服务只写录入/替换密钥。
 3. **内置连接测试**：提供免费 `GET /models` 测试与可选 0.5 秒静音 WAV `/audio/transcriptions` 音频探针，结果含延迟、HTTP 状态与请求 ID。
 4. **长音频确定性流水线**：ffmpeg 抽音（零 `ffprobe`）、静音切块与重叠去重、动态重切、双层独占锁 + stale lock 回收、断点续跑与 unowned 后台任务。
 5. **人工校对定稿工作台**：左侧栏「转写工作台」提供新建任务弹窗、**LLM 默认模型与跨提供商回退链设置**（支持跟随 DSH 当前默认对话模型、动作旁就地覆盖模型、失败横幅一键换模型重跑）、HTTP Range 流式音频播放（倍速/快捷键）、**逐句歌词同步跟随**（支持真实 `verbose_json` 时间戳跨稿映射与本地静音对齐兜底，点句即跳、就地编辑）、三类词级差异对比与**多模型校对版本 A/B 对比**、一键确认定稿并异步启动 Markdown 排版规整。
@@ -25,7 +25,7 @@
 1. 将长录音、访谈、播客、本地视频转写为可追溯的文字稿。
 2. 同时对比两个 ASR 模型的输出差异（生成确定性 `asr/compare-diff.md`）。
 3. 接入自建本机或内网 Faster-Whisper / vLLM / FunASR 等 OpenAI 兼容语音服务。
-4. 为后续扩展 TTS、图像或视频模型预留统一的 `dsh-media-models` 能力层。
+4. 希望 DSH 里只有一个音视频转写工作台入口，而不是“媒体模型配置”和“转写工作台”两个并列页面。
 
 ## 如何安装和使用
 
@@ -40,17 +40,17 @@ dsh plugin --profile web add /path/to/dsh-av-suite
 dsh --profile web --dump-config
 ```
 
-也可在 DSH 插件面板添加本地路径或包名。`dsh-media-models` 与 `dsh-av-transcribe` 均自带 `cordis.patch.yml`，未来可独立分发安装。
+也可在 DSH 插件面板添加本地路径或包名。组合包包含 `dsh-av-transcribe`（工作台与转写编排）和 `dsh-media-models`（语音识别模型能力层，供工作台内嵌的模型设置使用，不再单独提供侧栏入口）；正常使用只需安装 `dsh-av-suite`。
 
 ### 配置与验证（假数据示例）
 
-1. 打开 DSH Web 左侧栏 **媒体模型**，添加一条 ASR 配置（例如 `id: local-asr`、`baseURL: http://127.0.0.1:8000/v1`、`model: whisper-1`、无鉴权留空 `credentialRef`）。
+1. 打开 DSH Web 左侧栏 **转写工作台**，点 **⚙ 模型设置 → 语音识别模型**，添加一条 ASR 配置（例如 `id: local-asr`、`baseURL: http://127.0.0.1:8000/v1`、`model: whisper-1`、无鉴权留空 `credentialRef`）。
 2. 如需鉴权，填写 `credentialRef`（例如 `EXAMPLE_ASR_API_KEY`），在侧栏密码框中写入假密钥或你的真实密钥（仅写入 DSH 凭据存储，不会回显）。
 3. 点击 **测试连接**（免费 `GET /models`）或 **音频探针**（0.5s 静音 WAV）。
 4. 在 `av-transcribe` 设置中配置 `outputRoot`（绝对路径，如 `/home/user/av-transcribe-output`）与 `asr.primaryProfile`（例如 `local-asr`）。
 5. 常用交互：
    - Agent 工具：`media_model_list`、`media_asr_transcribe`、`av_transcribe`、`av_status`
-   - 人工校对定稿与模型选择：打开左侧栏 **转写工作台**，可直接点击 **+ 新建** 发起转写、点击 **⚙ 模型设置** 配置默认 LLM 与跨提供商回退链（含“跟随当前默认模型”）；在待校对与已定稿视图中均可就地切换模型重跑 AI 校对（旧稿自动归档支持 A/B 对比）或重新排版规整，编辑后点击 **确认定稿并开始规整**（不提供斜杠命令或 AI 定稿工具）
+   - 人工校对定稿与模型选择：在 **转写工作台** 点击 **+ 新建** 发起转写；点击 **⚙ 模型设置** 的「文本模型」标签配置默认 LLM 与跨提供商回退链（含“跟随当前默认模型”），在「语音识别模型」标签管理 ASR 配置与密钥；在待校对与已定稿视图中均可就地切换模型重跑 AI 校对（旧稿自动归档支持 A/B 对比）或重新排版规整，编辑后点击 **确认定稿并开始规整**（不提供斜杠命令或 AI 定稿工具）
 
 运行本地单元测试（无需真实密钥或联网）：
 
@@ -74,7 +74,8 @@ dsh plugin --profile web remove dsh-av-suite
 
 ## 边界和限制
 
-- **v1 仅支持 ASR**：协议适配器仅实现 OpenAI 风格 `POST <baseURL>/audio/transcriptions`；TTS、图像、视频暂未实现。
+- **界面聚焦音视频转写**：模型设置只提供 ASR 模型与文本 LLM 配置；`dsh-media-models` 作为内部 ASR 能力层保留，不再作为独立的中枢配置页面，也不规划 TTS、图像、视频模型配置界面。
+- **v1 仅支持 ASR 协议**：协议适配器仅实现 OpenAI 风格 `POST <baseURL>/audio/transcriptions`；TTS、图像、视频暂未实现。
 - **仅处理本地绝对路径**：拒绝 URL、目录、特殊文件与不存在路径。
 - **不做媒体探测与下载**：不包含下载、平台元数据、官方字幕、说话人分离、翻译或摘要。
 - **单任务并发**：`maxConcurrentTasks` 固定为 `1`。
@@ -84,7 +85,7 @@ dsh plugin --profile web remove dsh-av-suite
 
 ## 性能与安全
 
-- 本地单元测试：`34/34` 通过（耗时约 `2.03s`，含本地 `ffmpeg` 抽音、FLAC 编码、工作台路由、HTTP Range 206/416、`verbose_json` 回退与跨稿时间戳映射、静音停顿检测、跨提供商 LLM 回退/402 降级、`llm-options` 缓存与超时隔离、校对版本归档 A/B 对比、定稿重开修改、新建任务路由及路径穿越防护）。
+- 本地单元测试：`36/36` 通过（耗时约 `4.2s`，含本地 `ffmpeg` 抽音、FLAC 编码、工作台路由、HTTP Range 206/416、`verbose_json` 回退与跨稿时间戳映射、静音停顿检测、跨提供商 LLM 回退/402 降级、`llm-options` 缓存与超时隔离、校对版本归档 A/B 对比、定稿重开修改、新建任务路由、路径穿越防护，以及“单一侧栏入口 + 内嵌 ASR 设置面板”的客户端注册检查）。
 - 密钥不落配置、不入日志、不回传浏览器；错误信息与路由响应均经过脱敏与字段白名单过滤。
 - 侧栏 API（`POST /api/dsh-media-models/test-connection` 及 `/api/dsh-av-transcribe/*`）通过 DSH `ctx.connection.fetch.register()` 注册，复用宿主同源/可信主机鉴权，不依赖回环地址白名单。
 - 音频流路由严格校验 `taskId` 与符号链接，防止目录穿越；`audio.wav` 按 HTTP `Range` 分片流式读取，不将整段长音频读入内存。
@@ -93,7 +94,7 @@ dsh plugin --profile web remove dsh-av-suite
 
 ## 注意事项
 
-- **不要把真实 API Key 发到聊天或写入仓库**；请通过侧栏或 DSH 凭据界面录入。
+- **不要把真实 API Key 发到聊天或写入仓库**；请通过 **⚙ 模型设置 → 语音识别模型** 的密钥框或 DSH 凭据界面录入。
 - **重载注意**：`dsh-av-transcribe` 强依赖 `ctx.mediaModels`，重载 `dsh-media-models` 会取消在途任务，但磁盘检查点会保留，恢复后可用 `av_transcribe({ task_id })` 续跑。
 - **音频探针说明**：**测试连接** 调用免费 `GET /models`；**音频探针** 会发送 0.5 秒静音 WAV 到 `/audio/transcriptions`，部分计费接口可能产生极少量费用。
 - **已确认任务重试规整或重新校对**：定稿后若规整失败或想换模型重排，可在「转写工作台」点击 **重新规整**（或调用 `av_transcribe({ task_id })`）；若发现正文有误需要修改，可点击 **重新校对修改**，系统会自动将旧正式稿备份到 `history/` 后解锁载入编辑区，再次定稿时更新 `transcript.txt` 并重新规整。

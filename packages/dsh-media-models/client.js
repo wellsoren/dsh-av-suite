@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     const { useState, useEffect, useCallback, useRef } = React
 
     const NS = 'dsh-media-models'
-    const PANEL_ID = 'dsh-media-models'
+    const SETTINGS_SLOT = 'av-transcribe.settings.asr'
     const TEST_API = '/api/dsh-media-models/test-connection'
     const PROFILE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
     const CREDENTIAL_REF_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -77,8 +77,8 @@ window.__ModuleLoader__.load({
     ]
 
     const zh = {
-      'panel.title': '媒体模型',
-      'panel.subtitle': '统一管理 ASR 语音转写模型配置、只写凭据引用与连接测试',
+      'panel.title': '语音识别模型',
+      'panel.subtitle': '管理 ASR 服务端点、模型与只写凭据引用，并在这里做连接测试',
       'section.asr': 'ASR 语音转写模型',
       'action.add': '添加模型',
       'action.addToProvider': '添加模型',
@@ -168,8 +168,8 @@ window.__ModuleLoader__.load({
     }
 
     const en = {
-      'panel.title': 'Media Models',
-      'panel.subtitle': 'Manage configurable ASR model profiles, write-only credential references, and connection tests',
+      'panel.title': 'Speech Recognition Models',
+      'panel.subtitle': 'Manage ASR endpoints, models, write-only credential references, and connection tests',
       'section.asr': 'ASR Transcription Models',
       'action.add': 'Add Model',
       'action.addToProvider': 'Add Model',
@@ -540,6 +540,24 @@ window.__ModuleLoader__.load({
 @media (max-width: 620px) {
   .mm-model-draft-grid { grid-template-columns: minmax(0, 1fr); }
 }
+.mm-root.is-embedded {
+  height: auto;
+  overflow: visible;
+  padding: 0;
+  background: transparent;
+  font-size: 13px;
+}
+.mm-root.is-embedded .mm-inner {
+  max-width: none;
+  gap: 12px;
+}
+.mm-root.is-embedded .mm-header {
+  align-items: center;
+  justify-content: flex-end;
+}
+.mm-root.is-embedded .mm-header > div:first-child {
+  display: none;
+}
 `
 
     function findMediaNamespace(describeResult) {
@@ -675,30 +693,9 @@ window.__ModuleLoader__.load({
       return body
     }
 
-    function MediaIcon() {
-      return h(
-        'svg',
-        {
-          width: 16,
-          height: 16,
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          stroke: 'currentColor',
-          strokeWidth: 1.9,
-          strokeLinecap: 'round',
-          strokeLinejoin: 'round',
-          'aria-hidden': true,
-        },
-        h('path', { d: 'M4 12v0' }),
-        h('path', { d: 'M8 8v8' }),
-        h('path', { d: 'M12 4v16' }),
-        h('path', { d: 'M16 8v8' }),
-        h('path', { d: 'M20 11v2' }),
-      )
-    }
-
     function createPanel(ctx, t) {
-      return function MediaModelsPanel() {
+      return function MediaModelsPanel(props) {
+        const embedded = Boolean(props?.embedded)
         const [loading, setLoading] = useState(true)
         const [loadError, setLoadError] = useState(null)
         const [writable, setWritable] = useState(true)
@@ -1169,7 +1166,7 @@ window.__ModuleLoader__.load({
 
         return h(
           'div',
-          { className: 'mm-root' },
+          { className: `mm-root${embedded ? ' is-embedded' : ''}` },
           h(
             'div',
             { className: 'mm-inner' },
@@ -1356,7 +1353,7 @@ window.__ModuleLoader__.load({
                             },
                           },
                           PRESETS.map((pr) =>
-                            h('option', { key: pr.id, value: pr.id }, t('panel.title') === '媒体模型' ? pr.zh : pr.en),
+                            h('option', { key: pr.id, value: pr.id }, /[\u4e00-\u9fff]/.test(t('panel.title')) ? pr.zh : pr.en),
                           ),
                         )
                       : null,
@@ -1805,25 +1802,11 @@ window.__ModuleLoader__.load({
           return () => tag.remove()
         }, `${NS}: panel styles`)
 
-        ctx.slots.inject('sidebar.panellist', () =>
-          ctx.slots.register(
-            {
-              name: 'sidebar.panellist',
-              id: PANEL_ID,
-              order: 45,
-              locale: NS,
-              label: () => t('panel.title'),
-            },
-            MediaIcon,
-          ),
-        )
-
         const MediaModelsPanel = createPanel(ctx, t)
-        ctx.slots.inject('main', () =>
+        ctx.slots.inject(SETTINGS_SLOT, () =>
           ctx.slots.register(
             {
-              name: 'main',
-              key: PANEL_ID,
+              name: SETTINGS_SLOT,
               locale: NS,
             },
             MediaModelsPanel,

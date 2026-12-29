@@ -1,21 +1,21 @@
 # dsh-av-suite
 
-A general-purpose DeepSeek Harness (DSH) suite bundle combining a **configurable media model capability layer** (`dsh-media-models`) and a **deterministic local audio/video transcription orchestrator** (`dsh-av-transcribe`).
+A DeepSeek Harness (DSH) suite bundle that provides a **single-sidebar audio/video transcription workbench** with built-in speech-recognition model settings and a deterministic local transcription orchestrator.
 
-- Version: `0.4.9` (`dsh-av-transcribe` `0.4.9` / `dsh-media-models` `0.2.0`, see [CHANGELOG.md](CHANGELOG.md))
+- Version: `0.5.0` (`dsh-av-transcribe` `0.5.0` / `dsh-media-models` `0.3.0`, see [CHANGELOG.md](CHANGELOG.md))
 - Verified environment: Linux (Node `v24.22.3`, DSH `0.3.0-rc.4`, `ffmpeg 9.1` static build; unit/integration tests and short-audio end-to-end run passed; 1h+ long audio and macOS/Windows not yet verified)
 
 ## Overview
 
-Separates *which speech model you use* from *how long-running local transcription runs safely*: switch endpoints or models from the sidebar without touching orchestrator code.
+Separates *which speech model you use* from *how long-running local transcription runs safely*: switch endpoints or models inside the workbench's model settings without touching orchestrator code or bouncing between two sidebar entries.
 
-- **Before**: Hardcoded model IDs and endpoints, fragile long runs that lose progress on restart, and proofreading prompts that risk overwriting raw transcripts.
-- **After**: Manage ASR profiles and write-only keys in the **Media Models** sidebar panel, while the orchestrator runs ffmpeg extraction, silence-aware chunking, checkpoints, dual locks, proofreading guards, and human-gated confirmation.
+- **Before**: Hardcoded model IDs and endpoints, fragile long runs that lose progress on restart, proofreading prompts that risk overwriting raw transcripts, and two separate sidebar entries for model setup and transcription.
+- **After**: One **Transcripts** sidebar entry; **⚙ Model Settings** has two tabs for **Text Models** / **Speech Recognition**, while the orchestrator runs ffmpeg extraction, silence-aware chunking, checkpoints, dual locks, proofreading guards, and human-gated confirmation.
 
 Key capabilities:
 
 1. **Configurable ASR profiles**: Works with any OpenAI-compatible `/audio/transcriptions` endpoint (including unauthenticated local/LAN servers) with zero hardcoded vendor model IDs.
-2. **Sidebar UI & write-only credentials**: Left-sidebar entry opening a main-area **Media Models** page for full CRUD, enable/disable, default selection, and write-only credential entry/replacement via DSH `remote.credentials`.
+2. **One entry, unified model settings**: The left sidebar keeps only **Transcripts**; the settings dialog has **Text Models** and **Speech Recognition** tabs with full CRUD, enable/disable, default selection, and write-only credential entry/replacement via DSH `remote.credentials`.
 3. **Built-in connection testing**: Free `GET /models` check plus an optional 0.5s silent-WAV `/audio/transcriptions` audio probe returning latency, HTTP status, and request ID.
 4. **Deterministic long-audio pipeline**: `ffmpeg` extraction (zero `ffprobe`), silence-aware chunking, overlap anchor deduplication, dynamic resplitting, dual exclusive locks with stale-lock recovery, and unowned background jobs.
 5. **Human proofreading & confirmation workbench**: Left-sidebar **Transcripts** panel with a **New Task** dialog, **LLM default & cross-provider fallback settings** (including "Follow Current Default" and per-action overrides with one-click retry on failure), HTTP Range audio streaming (speed & hotkeys), **lyric-sync sentence follow** (real `verbose_json` segment timestamps with cross-track LCS projection and local silence-pause fallback; click timestamp to seek, click text to edit inline), three token-level diff views plus **archived AI draft A/B comparison**, and one-click confirm + async Markdown formatting.
@@ -25,7 +25,7 @@ Key capabilities:
 1. Transcribe hour-long local recordings, interviews, podcasts, or videos with resumable disk checkpoints.
 2. Compare two ASR models side-by-side via deterministic `asr/compare-diff.md`.
 3. Connect self-hosted local or LAN Faster-Whisper / vLLM / FunASR OpenAI-compatible services without authentication.
-4. Keep a clean `dsh-media-models` foundation ready for future TTS, image, or video adapters.
+4. Keep one audio/video transcription entry in DSH instead of parallel “Media Models” and “Transcripts” panels.
 
 ## Installation and Usage
 
@@ -38,17 +38,17 @@ dsh plugin --profile web add /path/to/dsh-av-suite
 dsh --profile web --dump-config
 ```
 
-Both `dsh-media-models` and `dsh-av-transcribe` also include their own `cordis.patch.yml` for standalone distribution.
+The bundle contains `dsh-av-transcribe` (workbench + orchestrator) and `dsh-media-models` (speech-recognition capability layer embedded in the workbench settings; it no longer adds a sidebar entry). Installing `dsh-av-suite` is all you need.
 
 ### Quick Start (fake example values)
 
-1. Open **Media Models** in the DSH Web left sidebar and add an ASR profile (e.g. `id: local-asr`, `baseURL: http://127.0.0.1:8000/v1`, `model: whisper-1`, leave `credentialRef` blank for unauthenticated endpoints).
+1. Open **Transcripts** in the DSH Web left sidebar, click **⚙ Model Settings → Speech Recognition**, and add an ASR profile (e.g. `id: local-asr`, `baseURL: http://127.0.0.1:8000/v1`, `model: whisper-1`, leave `credentialRef` blank for unauthenticated endpoints).
 2. For authenticated endpoints, enter a POSIX `credentialRef` (e.g. `EXAMPLE_ASR_API_KEY`) and save your key via the write-only password field.
 3. Click **Test Connection** (free `GET /models`) or **Audio Probe** (0.5s silent WAV).
 4. Configure `outputRoot` (absolute path) and `asr.primaryProfile` in `av-transcribe`.
 5. Use:
    - Agent tools: `media_model_list`, `media_asr_transcribe`, `av_transcribe`, `av_status`
-   - Human review & model selection: open **Transcripts** in the left sidebar to click **+ New** to launch a task or **⚙ LLM Settings** to configure defaults and cross-provider fallback chains; override models inline when re-running AI proofread (auto-archiving previous drafts for A/B diff) or re-formatting, then click **Confirm & Format** (no slash command or LLM confirm tool)
+   - Human review & model selection: click **+ New** to launch a task; use **⚙ Model Settings** to configure LLM defaults and cross-provider fallback chains under **Text Models** and ASR profiles/keys under **Speech Recognition**; override models inline when re-running AI proofread (auto-archiving previous drafts for A/B diff) or re-formatting, then click **Confirm & Format** (no slash command or LLM confirm tool)
 
 Run local unit tests (no API keys or network required):
 
@@ -72,7 +72,8 @@ dsh plugin --profile web remove dsh-av-suite
 
 ## Boundaries and Limitations
 
-- **ASR only in v1**: Implements OpenAI-compatible `POST <baseURL>/audio/transcriptions`. TTS, image, and video are future extensions.
+- **The UI is focused on audio/video transcription**: Model settings cover ASR profiles and text LLMs only. `dsh-media-models` remains as an internal ASR capability layer, not a standalone hub page, and there are no plans for a TTS/image/video model settings UI.
+- **ASR protocol only in v1**: Implements OpenAI-compatible `POST <baseURL>/audio/transcriptions`. TTS, image, and video are not implemented.
 - **Local absolute paths only**: Rejects URLs, directories, special files, and missing paths.
 - **No media probing or downloading**: No downloads, platform metadata, official subtitles, diarization, translation, or summarization.
 - **Single active task**: `maxConcurrentTasks` is fixed to `1` in v1.
@@ -82,7 +83,7 @@ See [Instructions.en.md](Instructions.en.md) for architecture details, configura
 
 ## Performance and Security
 
-- Local test suite: `34/34` passing in `~2.03s` (including local `ffmpeg` extraction, FLAC encoding, workbench routes, HTTP Range 206/416, `verbose_json` fallback & cross-track timestamp projection, silence-pause detection, cross-provider LLM fallback on 401/402, `llm-options` caching/timeout isolation, proofread archive A/B diff, reopen confirmed task, new-task route, and traversal protection).
+- Local test suite: `36/36` passing in `~4.2s` (including local `ffmpeg` extraction, FLAC encoding, workbench routes, HTTP Range 206/416, `verbose_json` fallback & cross-track timestamp projection, silence-pause detection, cross-provider LLM fallback on 401/402, `llm-options` caching/timeout isolation, proofread archive A/B diff, reopen confirmed task, new-task route, traversal protection, and client registration checks for the single sidebar entry plus embedded ASR settings panel).
 - Zero secrets stored in plugin config, logs, errors, or browser responses; the test route strictly whitelists request fields and ignores any injected raw key.
 - `POST /api/dsh-media-models/test-connection` and `/api/dsh-av-transcribe/*` are registered through `ctx.connection.fetch.register()`, automatically inheriting DSH Host/Origin trust checks and owner authentication (no loopback-only hacks; works behind `--trusted-host` proxies and Desktop).
 - Audio streaming validates `taskId`, rejects symlinks/path traversal, and streams byte ranges directly from disk via HTTP `Range` without buffering whole recordings in memory.
@@ -90,7 +91,7 @@ See [Instructions.en.md](Instructions.en.md) for architecture details, configura
 
 ## Notes
 
-- Never paste real API keys into chat or commit them to git; use the write-only sidebar field or DSH credentials UI.
+- Never paste real API keys into chat or commit them to git; use the write-only key field under **⚙ Model Settings → Speech Recognition** or DSH credentials UI.
 - Because `dsh-av-transcribe` injects `mediaModels`, reloading `dsh-media-models` cancels in-flight jobs while preserving disk checkpoints for safe resumption.
 - **Test Connection** uses free `GET /models`; **Audio Probe** sends a 0.5s silent WAV to `/audio/transcriptions`, which may incur a tiny API charge on billed endpoints.
 - Already-confirmed tasks can be re-formatted via **Re-format** (or `av_transcribe({ task_id })`). If you later spot errors in the text, click **Re-open to Edit** to back up the current final files into `history/`, unlock the task into the editor, and re-confirm when fixed.

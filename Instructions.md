@@ -9,9 +9,9 @@ dsh-av-suite/
   package.json                    # Suite bundle manifest (dsh.bundle)
   cordis.patch.yml                # 插入 media-models 与 av-transcribe 两条裸包名行
   packages/
-    dsh-media-models/             # Host + Client 能力层（可独立安装）
+    dsh-media-models/             # Host + Client 能力层（供工作台内嵌的语音识别设置使用）
       index.js                    # 注册 ctx.mediaModels、工具、settings auto:false、test-connection 路由
-      client.js                   # lazy-CJS Web Client（左侧栏“媒体模型”入口 + 主区配置页）
+      client.js                   # lazy-CJS Web Client：向工作台声明的子 slot 注册内嵌 ASR 设置面板（不再注册侧栏）
       lib/
         errors.js                 # MediaModelsError、脱敏、Retry-After 解析
         config.js                 # 纯校验与快照（零外部依赖）
@@ -21,9 +21,9 @@ dsh-av-suite/
         service.js                # createMediaModelsCore（纯逻辑）
         tools.js                  # media_model_list / media_asr_transcribe
         routes.js                 # POST /api/dsh-media-models/test-connection
-    dsh-av-transcribe/            # Host + Client 编排与人工校对工作台
+    dsh-av-transcribe/            # Host + Client 编排与单一侧栏入口的人工校对工作台
       index.js                    # inject: tools, jobs, llm, mediaModels（可选 inject connection 注册工作台路由）
-      client.js                   # lazy-CJS Web Client（左侧栏“转写工作台”入口 + 听审/差异/编辑/定稿主区）
+      client.js                   # lazy-CJS Web Client（左侧栏“转写工作台”唯一入口 + 听审/差异/编辑/定稿主区 + 模型设置弹窗）
       lib/
         config.js                 # 静态校验与快照（零外部依赖）
         schema.js                 # schemastery 配置 schema
@@ -40,6 +40,13 @@ dsh-av-suite/
         routes.js                 # /api/dsh-av-transcribe/* 认证同源路由（含 HTTP Range 206 音频流）
         tools.js                  # av_transcribe / av_status
 ```
+
+### 1.1 Web 界面组合
+
+- 侧栏：仅 `dsh-av-transcribe` 注册 `sidebar.panellist`（`id: dsh-av-transcribe`，`order: 46`）；`dsh-media-models` 不再注册任何侧栏入口。
+- 主区：`dsh-av-transcribe` 的 `main` 入口声明子 slot `av-transcribe.settings.asr`（`single` / `root`），在 ⚙ 模型设置弹窗的「语音识别模型」标签内通过 `renderSlot()` 渲染。
+- 内嵌设置面板：`dsh-media-models/client.js` 用 `ctx.slots.inject('av-transcribe.settings.asr')` 注册组件，并接收 `{ embedded: true }` owner prop 调整布局；若工作台未加载，该面板不会显示。
+- 模型设置弹窗：两个标签「文本模型」（`av-transcribe` 命名空间：默认 LLM 与跨提供商候选链）和「语音识别模型」（`media-models` 命名空间：ASR profile、默认项、只写密钥与连接测试）。两个命名空间保持独立，避免配置迁移。
 
 ## 2. `ctx.mediaModels` 服务契约（`apiVersion: 1`）
 
@@ -76,7 +83,7 @@ dsh-av-suite/
 | `defaults.asr` | `""` | 工具 `media_asr_transcribe` 省略 `profile` 时使用的默认 profile ID |
 
 - `baseURL` 仅允许 `http:` / `https:`，禁止嵌入用户名/密码与 `#fragment`；显式放行 `127.0.0.1`、`localhost` 与内网 HTTP 地址（可配合空 `credentialRef`）。
-- 客户端使用 `ctx.remote.settings.replace(ns, payload, expectedRevision)` 与 `ctx.remote.credentials.describe/set/unset`。
+- 客户端使用 `ctx.remote.settings.replace(ns, payload, expectedRevision)` 与 `ctx.remote.credentials.describe/set/unset`；`client.js` 只注册内嵌工作台子 slot，不再有独立侧栏页面。
 
 ### `dsh-av-transcribe`（条目标识 `av-transcribe`）
 
@@ -124,6 +131,7 @@ dsh-av-suite/
 
 - 当前 `dsh-av-suite/package.json` 使用 `file:./packages/...` 以便本地/仓库整体安装。若后续把三个包分别发布到 npm，请先发布 `dsh-media-models` 和 `dsh-av-transcribe`，再将 `dsh-av-suite` 的依赖改为对应 semver 版本范围。
 - `dsh-media-models/client.js` 采用 DSH `window.__ModuleLoader__.load` lazy-CJS 格式，无需构建步骤。
+- 从 v0.5.0 起 `dsh-media-models` 不再提供独立侧栏/主区页面；单独安装它时只有 Host 能力（`ctx.mediaModels`、工具与测试路由），设置界面只在 `dsh-av-transcribe` 工作台内可用。正常使用请安装 `dsh-av-suite`。
 
 ## 6. 验证命令
 
