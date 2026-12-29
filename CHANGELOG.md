@@ -6,6 +6,12 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.4.9 / `dsh-av-transcribe` 0.4.9 (2026-12-29)
+- **Fixed Stacked Split Reference Pane Height on Mobile (`<= 768px`) & Removed Expand/Collapse Toggle (`<= 1120px`)**:
+  - Fixed a CSS specificity override where `.avw-main-scroll:not(.is-mobile-scroll) > .avw-split > .avw-pane { flex: 1 }` forced the collapsed reference pane to 50% height on mobile (only leaving a 1-line difference when toggled). Scoped that rule with `:not(.avw-ref-pane)`.
+  - Removed the **展开 / 收起** (`Expand / Collapse`) toggle button and related state/styles so tabs get full header width.
+  - Switched `.avw-split > .avw-ref-pane .avw-pane-body` to `box-sizing: border-box` with `line-height: 1.6`, `padding: 4px 12px`, and `height: calc(1.6em * 3 + 8px)` so it renders cleanly at **3 full lines** with internal scrolling, giving noticeably more vertical room to the **人工校对** editor below.
+
 ## `dsh-av-suite` 0.4.8 / `dsh-av-transcribe` 0.4.8 (2026-12-29)
 - **Fixed Split-Mode Reference Pane Expansion (`<= 1120px`, incl. mobile & narrow desktop)**:
   - Replaced the unbounded `flex: 0 0 auto` / `min-height: 320px` stack with a bounded column flex split so hour-long transcripts never stretch the page.
