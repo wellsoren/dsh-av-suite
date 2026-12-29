@@ -6,6 +6,13 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.4.1 / `dsh-av-transcribe` 0.4.1 (2026-12-29)
+- **Workbench UI Polish & Maximized Editor Viewport**:
+  - Reworked main area into a full-height flex layout (`flex: 1; min-height: 0`) so split panes, textarea, and lyric-sync list fill the entire available viewport height instead of clipping inside an outer scroll box.
+  - Removed the redundant text Play/Pause button (native `<audio controls>` already includes one), replaced seek controls with compact `-5s` / `5s` icon buttons, and moved keyboard shortcut & workflow hints into tooltips.
+  - Consolidated the right header onto a single compact line (clickable task ID chip with full output path tooltip, removed duplicate Refresh button).
+  - Replaced wrapped toolbar & boxed tab rows with a raised segmented view switcher and a single-row underline tab bar inside the reference pane; softened diff highlight palette and refined sidebar header so the title never wraps.
+
 ## `dsh-av-suite` 0.4.0 / `dsh-av-transcribe` 0.4.0 (2026-12-29)
 - **Workbench LLM Picker & Settings Modal**: Added `GET /api/dsh-av-transcribe/llm-options` (30s cache, 4s per-provider timeout isolation, zero secrets/billable probes) and in-panel **LLM Settings** modal persisted via `ctx.remote.settings.replace()`.
 - **Cross-Provider Fallback & `followDefault`**: Extended `proofread`/`format` config with `followDefault` (via `agentDefaultModel`) and ordered `candidates: [{ provider, model }]` (backward-compatible with legacy `provider + models[]`). HTTP `401/403` skips only the failing provider; `402/429/5xx` falls back immediately.

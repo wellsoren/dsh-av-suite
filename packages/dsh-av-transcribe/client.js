@@ -29,6 +29,9 @@ window.__ModuleLoader__.load({
       'action.loadDraft': '载入 AI 校对稿',
       'action.loadPrimary': '载入主 ASR 原稿',
       'action.loadHuman': '载入已存人工稿',
+      'action.loadDraftShort': 'AI 稿',
+      'action.loadPrimaryShort': '主 ASR',
+      'action.loadHumanShort': '已存稿',
       'action.retryFormat': '重新规整',
       'action.resume': '断点续跑',
       'action.prevDiff': '上一处',
@@ -57,27 +60,27 @@ window.__ModuleLoader__.load({
       'source.llm_draft': 'AI 校对稿',
       'source.rule_fallback_draft': '规则回退稿',
       'source.raw_asr': '主 ASR 原稿',
-      'base.human': '当前编辑：人工草稿（已保存）',
-      'base.draft': '初始载入：AI 校对稿',
-      'base.primary': '初始载入：主 ASR 原稿',
+      'base.human': '人工草稿',
+      'base.draft': 'AI 校对稿',
+      'base.primary': '主 ASR 原稿',
       'mode.split': '对照校对',
       'mode.edit': '专注编辑',
       'mode.diff': '差异总览',
-      'ref.proofreadDiff': 'AI 改动对比',
-      'ref.compareDiff': '双 ASR 差异',
-      'ref.humanDiff': '人工校对对比',
+      'ref.proofreadDiff': 'AI 改动',
+      'ref.compareDiff': '双 ASR',
+      'ref.humanDiff': '人工对比',
       'humanBase.draft': '对比 AI 校对稿',
       'humanBase.primary': '对比主 ASR 原稿',
       'action.saveAndCompare': '保存草稿并查看对比',
       'empty.noHumanDiff': '尚未保存人工编辑草稿。修改右侧文本并保存后，可在这里逐词对比你改了哪些地方。',
-      'ref.primary': '主 ASR 原稿',
-      'ref.compare': '对照 ASR 原稿',
-      'ref.draft': 'AI 校对稿',
+      'ref.primary': '主稿',
+      'ref.compare': '对照稿',
+      'ref.draft': 'AI 稿',
       'tab.transcriptMd': '规整版 Markdown',
       'tab.transcriptTxt': '正式纯文本',
-      'tab.humanDiff': '人工校对对比',
-      'tab.proofreadDiff': 'AI 改动对比',
-      'tab.compareDiff': '双 ASR 差异',
+      'tab.humanDiff': '人工对比',
+      'tab.proofreadDiff': 'AI 改动',
+      'tab.compareDiff': '双 ASR',
       'tab.failedDraft': '失败排版草稿',
       'tab.history': '历史备份',
       'empty.noRoot': '尚未配置 outputRoot 输出目录，请先在插件设置中为 dsh-av-transcribe 指定绝对路径。',
@@ -137,7 +140,7 @@ window.__ModuleLoader__.load({
       'follow.empty': '暂无可同步的句子时间轴',
       'action.llmSettings': '模型设置',
       'action.refreshModels': '刷新模型列表',
-      'action.reproofread': '重新 AI 校对',
+      'action.reproofread': '重跑校对',
       'action.reproofreading': '提交中…',
       'action.retryWithModel': '换模型重跑',
       'action.reformatWithModel': '重新规整',
@@ -183,8 +186,8 @@ window.__ModuleLoader__.load({
       'action.newTask': '新建',
       'action.startTask': '启动转写',
       'action.startingTask': '启动中…',
-      'ref.versionsDiff': '校对版本对比',
-      'tab.versionsDiff': '校对版本对比',
+      'ref.versionsDiff': '版本 A/B',
+      'tab.versionsDiff': '版本 A/B',
       'versions.base': '基准版本',
       'versions.target': '对比版本',
       'versions.primary': '主 ASR 原稿',
@@ -235,6 +238,9 @@ window.__ModuleLoader__.load({
       'action.loadDraft': 'Load AI Draft',
       'action.loadPrimary': 'Load Raw ASR',
       'action.loadHuman': 'Load Saved Edit',
+      'action.loadDraftShort': 'AI Draft',
+      'action.loadPrimaryShort': 'Raw ASR',
+      'action.loadHumanShort': 'Saved',
       'action.retryFormat': 'Retry Format',
       'action.resume': 'Resume Task',
       'action.prevDiff': 'Prev',
@@ -263,27 +269,27 @@ window.__ModuleLoader__.load({
       'source.llm_draft': 'AI Proofread Draft',
       'source.rule_fallback_draft': 'Rule Fallback Draft',
       'source.raw_asr': 'Raw Primary ASR',
-      'base.human': 'Editing: Saved Human Draft',
-      'base.draft': 'Loaded: AI Proofread Draft',
-      'base.primary': 'Loaded: Raw Primary ASR',
+      'base.human': 'Human Draft',
+      'base.draft': 'AI Draft',
+      'base.primary': 'Raw ASR',
       'mode.split': 'Split Review',
       'mode.edit': 'Focus Edit',
       'mode.diff': 'Diff Overview',
       'ref.proofreadDiff': 'AI Changes',
-      'ref.compareDiff': 'Dual ASR Diff',
-      'ref.humanDiff': 'Human Edit Diff',
+      'ref.compareDiff': 'Dual ASR',
+      'ref.humanDiff': 'Human Diff',
       'humanBase.draft': 'vs AI Draft',
       'humanBase.primary': 'vs Raw ASR',
       'action.saveAndCompare': 'Save & Compare',
       'empty.noHumanDiff': 'No saved human draft yet. Edit the transcript and save to see your token-level changes here.',
-      'ref.primary': 'Primary ASR',
-      'ref.compare': 'Compare ASR',
+      'ref.primary': 'Primary',
+      'ref.compare': 'Compare',
       'ref.draft': 'AI Draft',
       'tab.transcriptMd': 'Formatted Markdown',
       'tab.transcriptTxt': 'Final Plain Text',
-      'tab.humanDiff': 'Human Edit Diff',
+      'tab.humanDiff': 'Human Diff',
       'tab.proofreadDiff': 'AI Changes',
-      'tab.compareDiff': 'Dual ASR Diff',
+      'tab.compareDiff': 'Dual ASR',
       'tab.failedDraft': 'Failed Format Draft',
       'tab.history': 'History',
       'empty.noRoot': 'outputRoot is not configured yet. Please set an absolute path for dsh-av-transcribe in plugin settings.',
@@ -343,7 +349,7 @@ window.__ModuleLoader__.load({
       'follow.empty': 'No sentence timeline available yet',
       'action.llmSettings': 'LLM Settings',
       'action.refreshModels': 'Refresh Models',
-      'action.reproofread': 'Re-run AI Proofread',
+      'action.reproofread': 'Re-proofread',
       'action.reproofreading': 'Starting…',
       'action.retryWithModel': 'Retry with Model',
       'action.reformatWithModel': 'Re-format',
@@ -438,7 +444,7 @@ window.__ModuleLoader__.load({
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 276px minmax(0, 1fr);
+  grid-template-columns: 256px minmax(0, 1fr);
 }
 @media (max-width: 900px) {
   .avw-shell {
@@ -451,14 +457,14 @@ window.__ModuleLoader__.load({
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.03));
+  background: var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.025));
 }
 .avw-side-head {
-  padding: 16px 14px 10px;
+  padding: 12px 12px 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  border-bottom: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.16));
+  gap: 9px;
+  border-bottom: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.14));
 }
 .avw-side-title-row {
   display: flex;
@@ -468,61 +474,110 @@ window.__ModuleLoader__.load({
 }
 .avw-side-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
 }
-.avw-filters {
+.avw-side-actions-row {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
 }
-.avw-filter-btn {
-  flex: 1;
+.avw-icon-btn {
+  width: 26px;
   height: 26px;
-  border-radius: 6px;
+  padding: 0;
+  border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--dsw-alias-label-secondary, #4b5563);
-  font: inherit;
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.avw-icon-btn:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.1));
+  color: var(--dsw-alias-label-primary, #111827);
+}
+.avw-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.avw-filters {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-module-platform, rgba(128,128,128,0.08));
+}
+.avw-filter-btn {
+  flex: 1;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #4b5563);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 .avw-filter-btn:hover {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.1));
+  color: var(--dsw-alias-label-primary, #111827);
 }
 .avw-filter-btn.is-active {
-  background: var(--dsw-alias-bg-module-platform, rgba(37,99,235,0.12));
-  color: var(--dsw-alias-state-business-primary, #2563eb);
-  border-color: var(--dsw-alias-state-business-primary, rgba(37,99,235,0.3));
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: var(--dsw-alias-label-primary, #111827);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
   font-weight: 600;
 }
 .avw-task-list {
   flex: 1;
   overflow-y: auto;
-  padding: 8px;
+  padding: 6px 8px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
 }
 .avw-task-item {
+  position: relative;
   width: 100%;
   text-align: left;
-  padding: 10px 10px;
-  border-radius: 10px;
-  border: 1px solid transparent;
+  padding: 8px 10px 8px 12px;
+  border-radius: 8px;
+  border: 0;
   background: transparent;
   color: inherit;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
   font: inherit;
+  transition: background 0.12s ease;
 }
 .avw-task-item:hover {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.08));
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.06));
 }
 .avw-task-item.is-selected {
-  background: var(--dsw-alias-settings-card-fill, rgba(37,99,235,0.09));
-  border-color: var(--dsw-alias-state-business-primary, rgba(37,99,235,0.4));
+  background: rgba(37,99,235,0.08);
+}
+.avw-task-item.is-selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-business-primary, #2563eb);
 }
 .avw-task-name {
   font-weight: 600;
@@ -549,42 +604,71 @@ window.__ModuleLoader__.load({
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 .avw-main-scroll {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 18px 22px 24px;
+  overflow: hidden;
+  padding: 10px 18px 10px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+}
+@media (max-width: 1120px) {
+  .avw-main-scroll {
+    overflow-y: auto;
+  }
 }
 .avw-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
+  flex-shrink: 0;
+  padding-bottom: 2px;
 }
 .avw-title-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.avw-title {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  word-break: break-word;
-}
-.avw-meta-line {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 12px;
+  min-width: 0;
+}
+.avw-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  word-break: break-word;
+}
+.avw-meta-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
   color: var(--dsw-alias-label-tertiary, #6b7280);
+}
+.avw-id-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.2));
+  background: var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.04));
+  color: var(--dsw-alias-label-tertiary, #6b7280);
+  font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.avw-id-chip:hover {
+  color: var(--dsw-alias-label-primary, #111827);
+  border-color: var(--dsw-alias-border-l3, rgba(128,128,128,0.35));
 }
 .avw-mono {
   font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
@@ -673,53 +757,77 @@ window.__ModuleLoader__.load({
   border-color: rgba(220,38,38,0.35);
 }
 .avw-audio-bar {
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  border: 1px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l3, rgba(128,128,128,0.25)));
+  flex-shrink: 0;
+  border: 1px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l3, rgba(128,128,128,0.2)));
   background: var(--dsw-alias-bg-base, #ffffff);
-  border-radius: 12px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  border-radius: 10px;
+  padding: 5px 10px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.04);
 }
 .avw-audio-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+@media (max-width: 780px) {
+  .avw-audio-row { flex-wrap: wrap; }
 }
 .avw-audio-el {
   flex: 1;
-  min-width: 220px;
+  min-width: 180px;
   height: 34px;
+}
+.avw-seek-btn {
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.22));
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #4b5563);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.avw-seek-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.08));
+  color: var(--dsw-alias-label-primary, #111827);
 }
 .avw-speed-group {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--dsw-alias-bg-module-platform, rgba(128,128,128,0.07));
+  flex-shrink: 0;
 }
 .avw-speed-btn {
-  height: 24px;
+  height: 22px;
   padding: 0 6px;
-  border-radius: 6px;
-  border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.24));
+  border-radius: 5px;
+  border: 0;
   background: transparent;
   color: var(--dsw-alias-label-secondary, #4b5563);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
+  white-space: nowrap;
 }
 .avw-speed-btn.is-active {
   background: var(--dsw-alias-state-business-primary, #2563eb);
-  border-color: transparent;
   color: #ffffff;
   font-weight: 600;
 }
 .avw-banner {
-  padding: 9px 12px;
+  flex-shrink: 0;
+  padding: 7px 11px;
   border-radius: 8px;
   font-size: 12px;
   border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.25));
@@ -746,105 +854,162 @@ window.__ModuleLoader__.load({
   background: rgba(217,119,6,0.08);
 }
 .avw-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.avw-tabs {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-.avw-tab {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 7px;
-  border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.25));
-  background: transparent;
-  color: var(--dsw-alias-label-secondary, #4b5563);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.avw-tab:hover {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.08));
-}
-.avw-tab.is-active {
-  background: var(--dsw-alias-bg-module-platform, rgba(37,99,235,0.12));
-  border-color: var(--dsw-alias-state-business-primary, rgba(37,99,235,0.4));
-  color: var(--dsw-alias-state-business-primary, #2563eb);
-  font-weight: 600;
-}
-.avw-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-  min-height: 360px;
-}
-@media (max-width: 1120px) {
-  .avw-split {
-    grid-template-columns: 1fr;
-  }
-}
-.avw-pane {
-  border: 1px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l3, rgba(128,128,128,0.25)));
-  background: var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.03)));
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  min-height: 340px;
-  overflow: hidden;
-}
-.avw-pane-head {
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.18));
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+  min-height: 32px;
+}
+.avw-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-module-platform, rgba(128,128,128,0.08));
+  flex-shrink: 0;
+}
+.avw-seg-btn {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #4b5563);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+.avw-seg-btn:hover {
+  color: var(--dsw-alias-label-primary, #111827);
+}
+.avw-seg-btn.is-active {
+  background: var(--dsw-alias-bg-base, #ffffff);
+  color: var(--dsw-alias-state-business-primary, #2563eb);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  font-weight: 600;
+}
+.avw-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.avw-tabs::-webkit-scrollbar {
+  display: none;
+}
+.avw-tab {
+  position: relative;
+  height: 34px;
+  padding: 0 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #4b5563);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+.avw-tab:hover {
+  color: var(--dsw-alias-label-primary, #111827);
+}
+.avw-tab.is-active {
+  color: var(--dsw-alias-state-business-primary, #2563eb);
+  border-bottom-color: var(--dsw-alias-state-business-primary, #2563eb);
+  font-weight: 600;
+}
+.avw-split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+@media (max-width: 1120px) {
+  .avw-split {
+    grid-template-columns: 1fr;
+    flex: 0 0 auto;
+  }
+}
+.avw-pane {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l3, rgba(128,128,128,0.2)));
+  background: var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.03)));
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@media (max-width: 1120px) {
+  .avw-pane { min-height: 320px; }
+}
+.avw-pane-head {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.16));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--dsw-alias-bg-base, rgba(255,255,255,0.65));
+}
+.avw-pane-head.is-tabs {
+  padding: 0 8px 0 4px;
+  flex-wrap: nowrap;
 }
 .avw-pane-body {
   flex: 1;
-  padding: 12px 14px;
+  min-height: 0;
+  padding: 14px 18px;
   overflow-y: auto;
-  max-height: 520px;
-  font-size: 14px;
-  line-height: 1.85;
+  font-size: 14.5px;
+  line-height: 1.9;
   white-space: pre-wrap;
   word-break: break-word;
 }
 .avw-textarea {
   flex: 1;
+  min-height: 0;
   width: 100%;
-  min-height: 360px;
-  max-height: 540px;
-  padding: 12px 14px;
+  padding: 14px 18px;
   border: 0;
   outline: none;
-  resize: vertical;
+  resize: none;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 14px;
-  line-height: 1.85;
+  font-size: 14.5px;
+  line-height: 1.9;
   box-sizing: border-box;
 }
 .avw-textarea:focus {
-  box-shadow: inset 0 0 0 2px rgba(37,99,235,0.35);
+  box-shadow: inset 0 0 0 1.5px rgba(37,99,235,0.28);
 }
 .avw-diff-del {
-  background: rgba(220,38,38,0.15);
+  background: rgba(239,68,68,0.12);
   color: var(--dsw-alias-state-error-primary, #b91c1c);
   text-decoration: line-through;
+  text-decoration-color: rgba(185,28,28,0.55);
   border-radius: 3px;
   padding: 0 2px;
 }
 .avw-diff-ins {
-  background: rgba(22,163,74,0.18);
+  background: rgba(16,185,129,0.14);
   color: var(--dsw-alias-state-success-primary, #15803d);
   border-radius: 3px;
   padding: 0 2px;
@@ -853,17 +1018,17 @@ window.__ModuleLoader__.load({
 .avw-diff-mark {
   display: inline;
   border-radius: 4px;
-  transition: box-shadow 0.15s ease;
+  transition: background 0.14s ease, box-shadow 0.14s ease;
 }
 .avw-diff-mark.is-focus {
-  outline: 2px solid var(--dsw-alias-state-warn-label, #d97706);
-  outline-offset: 2px;
-  background: rgba(217,119,6,0.12);
+  background: rgba(245,158,11,0.18);
+  box-shadow: 0 0 0 1.5px rgba(217,119,6,0.65);
 }
 .avw-footer {
+  flex-shrink: 0;
   border-top: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.2));
   background: var(--dsw-alias-bg-base, #ffffff);
-  padding: 10px 22px;
+  padding: 8px 18px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -888,13 +1053,14 @@ window.__ModuleLoader__.load({
   font-size: 12px;
 }
 .avw-card {
+  flex-shrink: 0;
   border: 1px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l3, rgba(128,128,128,0.25)));
   background: var(--dsw-alias-settings-card-fill, var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.03)));
-  border-radius: 12px;
-  padding: 14px 16px;
+  border-radius: 10px;
+  padding: 9px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .avw-empty {
   padding: 40px 24px;
@@ -916,10 +1082,17 @@ window.__ModuleLoader__.load({
   border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.18));
   font-size: 12px;
 }
+.avw-follow-embedded {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .avw-follow-list {
-  max-height: 520px;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 6px;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1012,8 +1185,8 @@ window.__ModuleLoader__.load({
   box-sizing: border-box;
 }
 .avw-select {
-  height: 28px;
-  max-width: 240px;
+  height: 26px;
+  max-width: 190px;
   padding: 0 8px;
   border-radius: 6px;
   border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.28));
@@ -1021,6 +1194,39 @@ window.__ModuleLoader__.load({
   color: inherit;
   font: inherit;
   font-size: 12px;
+}
+.avw-diff-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 3px 2px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(217,119,6,0.32);
+  background: rgba(245,158,11,0.08);
+  flex-shrink: 0;
+}
+.avw-diff-nav-count {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dsw-alias-state-warn-label, #b45309);
+  margin-right: 3px;
+  white-space: nowrap;
+}
+.avw-diff-nav-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsw-alias-state-warn-label, #b45309);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.avw-diff-nav-btn:hover {
+  background: rgba(217,119,6,0.16);
 }
 .avw-input {
   height: 28px;
@@ -1309,6 +1515,67 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M15 16l2.2 2.2L21 14' }),
       )
     }
+
+    function SvgIcon({ size = 14, children }) {
+      return h(
+        'svg',
+        {
+          width: size,
+          height: size,
+          viewBox: '0 0 24 24',
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 2,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+          'aria-hidden': true,
+        },
+        ...children,
+      )
+    }
+
+    const GearIcon = () => h(SvgIcon, { size: 14, children: [
+      h('circle', { cx: 12, cy: 12, r: 3 }),
+      h('path', { d: 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z' }),
+    ] })
+    const RefreshIcon = () => h(SvgIcon, { size: 14, children: [
+      h('path', { d: 'M21 12a9 9 0 1 1-2.64-6.36' }),
+      h('polyline', { points: '21 3 21 9 15 9' }),
+    ] })
+    const PlusIcon = () => h(SvgIcon, { size: 13, children: [
+      h('path', { d: 'M12 5v14' }),
+      h('path', { d: 'M5 12h14' }),
+    ] })
+    const SeekBackIcon = () => h(SvgIcon, { size: 12, children: [
+      h('path', { d: 'M3 12a9 9 0 1 0 3-6.7L3 8' }),
+      h('path', { d: 'M3 3v5h5' }),
+    ] })
+    const SeekFwdIcon = () => h(SvgIcon, { size: 12, children: [
+      h('path', { d: 'M21 12a9 9 0 1 1-3-6.7L21 8' }),
+      h('path', { d: 'M21 3v5h-5' }),
+    ] })
+    const CopyIcon = () => h(SvgIcon, { size: 11, children: [
+      h('rect', { x: 9, y: 9, width: 12, height: 12, rx: 2 }),
+      h('path', { d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' }),
+    ] })
+    const CheckIcon = () => h(SvgIcon, { size: 11, children: [
+      h('polyline', { points: '20 6 9 17 4 12' }),
+    ] })
+    const KeyboardIcon = () => h(SvgIcon, { size: 13, children: [
+      h('rect', { x: 2, y: 5, width: 20, height: 14, rx: 2 }),
+      h('path', { d: 'M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 13h10' }),
+    ] })
+    const InfoIcon = () => h(SvgIcon, { size: 13, children: [
+      h('circle', { cx: 12, cy: 12, r: 9 }),
+      h('path', { d: 'M12 11v5' }),
+      h('path', { d: 'M12 8h.01' }),
+    ] })
+    const ChevronLeftIcon = () => h(SvgIcon, { size: 13, children: [
+      h('polyline', { points: '15 18 9 12 15 6' }),
+    ] })
+    const ChevronRightIcon = () => h(SvgIcon, { size: 13, children: [
+      h('polyline', { points: '9 18 15 12 9 6' }),
+    ] })
 
     function createPanel(ctx, t) {
       return function AvWorkbenchPanel() {
@@ -2039,7 +2306,7 @@ window.__ModuleLoader__.load({
 
           return h(
             'div',
-            { className: embedded ? undefined : 'avw-pane' },
+            { className: embedded ? 'avw-follow-embedded' : 'avw-pane' },
             h(
               'div',
               { className: 'avw-pane-head' },
@@ -2052,6 +2319,7 @@ window.__ModuleLoader__.load({
                   {
                     type: 'button',
                     className: `avw-btn avw-btn-sm${autoFollow ? ' avw-btn-primary' : ''}`,
+                    title: editable ? t('follow.editHint') : undefined,
                     onClick: () => {
                       const next = !autoFollow
                       setAutoFollow(next)
@@ -2102,9 +2370,6 @@ window.__ModuleLoader__.load({
             ),
             timingSource === 'estimated'
               ? h('div', { className: 'avw-hint', style: { padding: '6px 12px 0' } }, t('timing.estimatedHint'))
-              : null,
-            editable
-              ? h('div', { className: 'avw-hint', style: { padding: '4px 12px 0' } }, t('follow.editHint'))
               : null,
             followRows.length === 0
               ? h('div', { className: 'avw-empty' }, t('follow.empty'))
@@ -2445,9 +2710,7 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'avw-audio-row' },
-              h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => seekBy(-5) }, t('action.back5')),
-              h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: togglePlay }, isPlaying ? t('action.pause') : t('action.play')),
-              h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => seekBy(5) }, t('action.forward5')),
+              h('button', { className: 'avw-seek-btn', type: 'button', title: t('action.back5'), onClick: () => seekBy(-5) }, h(SeekBackIcon), '5s'),
               h('audio', {
                 key: detail.task.task_id,
                 ref: audioRef,
@@ -2462,6 +2725,7 @@ window.__ModuleLoader__.load({
                 onSeeked: (ev) => setCurrentTime(ev.currentTarget.currentTime || 0),
                 onLoadedMetadata: (ev) => setCurrentTime(ev.currentTarget.currentTime || 0),
               }),
+              h('button', { className: 'avw-seek-btn', type: 'button', title: t('action.forward5'), onClick: () => seekBy(5) }, '5s', h(SeekFwdIcon)),
               h(
                 'div',
                 { className: 'avw-speed-group' },
@@ -2478,8 +2742,8 @@ window.__ModuleLoader__.load({
                   ),
                 ),
               ),
+              h('span', { className: 'avw-icon-btn', title: t('notice.audioHint'), 'aria-label': t('notice.audioHint'), style: { cursor: 'help' } }, h(KeyboardIcon)),
             ),
-            h('div', { className: 'avw-hint' }, t('notice.audioHint')),
           )
         }
 
@@ -2487,10 +2751,10 @@ window.__ModuleLoader__.load({
           if (!diffObj || diffObj.diffCount <= 0) return null
           return h(
             'div',
-            { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
-            h('span', { className: 'avw-badge avw-badge-warn' }, `${activeDiffIdx + 1} / ${diffObj.diffCount} ${t('label.diffs')}`),
-            h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => stepDiff(-1) }, t('action.prevDiff')),
-            h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => stepDiff(1) }, t('action.nextDiff')),
+            { className: 'avw-diff-nav' },
+            h('span', { className: 'avw-diff-nav-count' }, `${activeDiffIdx + 1}/${diffObj.diffCount}`),
+            h('button', { className: 'avw-diff-nav-btn', type: 'button', title: t('action.prevDiff'), 'aria-label': t('action.prevDiff'), onClick: () => stepDiff(-1) }, h(ChevronLeftIcon)),
+            h('button', { className: 'avw-diff-nav-btn', type: 'button', title: t('action.nextDiff'), 'aria-label': t('action.nextDiff'), onClick: () => stepDiff(1) }, h(ChevronRightIcon)),
           )
         }
 
@@ -2876,7 +3140,6 @@ window.__ModuleLoader__.load({
           return h(
             React.Fragment,
             null,
-            h('div', { className: 'avw-hint' }, t('notice.workflow')),
             isFallback
               ? h(
                   'div',
@@ -2924,7 +3187,7 @@ window.__ModuleLoader__.load({
               { className: 'avw-toolbar' },
               h(
                 'div',
-                { className: 'avw-tabs' },
+                { className: 'avw-seg' },
                 [
                   { id: 'follow', label: t('mode.follow') },
                   { id: 'split', label: t('mode.split') },
@@ -2936,7 +3199,7 @@ window.__ModuleLoader__.load({
                     {
                       key: m.id,
                       type: 'button',
-                      className: `avw-tab${viewMode === m.id ? ' is-active' : ''}`,
+                      className: `avw-seg-btn${viewMode === m.id ? ' is-active' : ''}`,
                       onClick: () => handleSwitchViewMode(m.id),
                     },
                     m.label,
@@ -2946,14 +3209,14 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'avw-inline-ctrl' },
-                prModelLabel ? h('span', { className: 'avw-badge avw-mono' }, prModelLabel) : null,
+                prModelLabel ? h('span', { className: 'avw-badge avw-mono', title: `${t('llm.actualModel')}: ${prModelLabel}` }, prModelLabel) : null,
                 renderLlmSelect({ value: reproofreadChoice, onChange: setReproofreadChoice, ariaLabel: t('llm.proofreadLabel'), disabled: reproofreading }),
                 h(
                   'button',
                   { className: 'avw-btn avw-btn-sm', type: 'button', disabled: reproofreading, onClick: () => void handleReproofread() },
                   reproofreading ? t('action.reproofreading') : t('action.reproofread'),
                 ),
-                viewMode !== 'edit' && viewMode !== 'follow' && activeDiffObj?.diffCount > 0 ? renderDiffNavBar(activeDiffObj) : null,
+                viewMode === 'split' && activeDiffObj?.diffCount > 0 ? renderDiffNavBar(activeDiffObj) : null,
               ),
             ),
             pendingReplaceSource
@@ -2977,9 +3240,9 @@ window.__ModuleLoader__.load({
                   { className: 'avw-pane' },
                   h(
                     'div',
-                    { className: 'avw-pane-head' },
+                    { className: 'avw-pane-head is-tabs' },
                     renderRefTabs(),
-                    h('span', { className: 'avw-hint' }, t('label.diffCountHint')),
+                    activeDiffObj?.diffCount > 0 ? renderDiffNavBar(activeDiffObj) : null,
                   ),
                   h('div', { className: 'avw-pane-body' }, renderRefPaneBody(refTab)),
                 )
@@ -2993,7 +3256,7 @@ window.__ModuleLoader__.load({
                     ? h(
                         'div',
                         { className: 'avw-pane' },
-                        h('div', { className: 'avw-pane-head' }, renderRefTabs()),
+                        h('div', { className: 'avw-pane-head is-tabs' }, renderRefTabs()),
                         h('div', { className: 'avw-pane-body' }, renderRefPaneBody(refTab)),
                       )
                     : null,
@@ -3005,20 +3268,20 @@ window.__ModuleLoader__.load({
                       { className: 'avw-pane-head' },
                       h(
                         'div',
-                        { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
-                        h('span', { style: { fontWeight: 600, fontSize: '12px' } }, baseLabel),
-                        h('span', { className: 'avw-badge' }, `${editorChars} ${t('label.chars')}`),
+                        { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 } },
+                        h('span', { style: { fontWeight: 600, fontSize: '12px', whiteSpace: 'nowrap' } }, baseLabel),
+                        h('span', { className: 'avw-hint', style: { whiteSpace: 'nowrap' } }, `${editorChars} ${t('label.chars')}`),
                         dirty ? h('span', { className: 'avw-badge avw-badge-warn' }, t('notice.unsaved')) : null,
                       ),
                       h(
                         'div',
-                        { style: { display: 'flex', gap: '4px', flexWrap: 'wrap' } },
+                        { style: { display: 'flex', gap: '4px', flexShrink: 0 } },
                         detail.texts?.draft
-                          ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => handleLoadSource('draft') }, t('action.loadDraft'))
+                          ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', title: t('action.loadDraft'), onClick: () => handleLoadSource('draft') }, t('action.loadDraftShort'))
                           : null,
-                        h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => handleLoadSource('primary') }, t('action.loadPrimary')),
+                        h('button', { className: 'avw-btn avw-btn-sm', type: 'button', title: t('action.loadPrimary'), onClick: () => handleLoadSource('primary') }, t('action.loadPrimaryShort')),
                         detail.texts?.human && editorBase !== 'human'
-                          ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => handleLoadSource('human') }, t('action.loadHuman'))
+                          ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', title: t('action.loadHuman'), onClick: () => handleLoadSource('human') }, t('action.loadHumanShort'))
                           : null,
                       ),
                     ),
@@ -3294,7 +3557,7 @@ window.__ModuleLoader__.load({
               { className: 'avw-pane' },
               h(
                 'div',
-                { className: 'avw-pane-head' },
+                { className: 'avw-pane-head is-tabs' },
                 h(
                   'div',
                   { className: 'avw-tabs' },
@@ -3414,33 +3677,28 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'avw-title-wrap' },
+                  h('h2', { className: 'avw-title' }, task.source_name || task.task_id),
+                  renderStatusBadge(task),
+                  task.duration_seconds ? h('span', { className: 'avw-badge' }, formatDuration(task.duration_seconds)) : null,
                   h(
-                    'div',
-                    { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
-                    h('h2', { className: 'avw-title' }, task.source_name || task.task_id),
-                    renderStatusBadge(task),
-                    task.duration_seconds ? h('span', { className: 'avw-badge' }, formatDuration(task.duration_seconds)) : null,
-                  ),
-                  h(
-                    'div',
-                    { className: 'avw-meta-line' },
-                    h('span', null, `${t('label.taskId')}:`),
-                    h('span', { className: 'avw-mono' }, task.task_id),
-                    h(
-                      'button',
-                      { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void handleCopy('tid', task.task_id) },
-                      copiedKey === 'tid' ? t('action.copied') : t('action.copy'),
-                    ),
-                    task.output_dir ? h('span', { className: 'avw-mono' }, `${t('label.outputDir')}: ${task.output_dir}`) : null,
+                    'button',
+                    {
+                      className: 'avw-id-chip',
+                      type: 'button',
+                      title: `${t('label.taskId')}: ${task.task_id}${task.output_dir ? `\n${t('label.outputDir')}: ${task.output_dir}` : ''}`,
+                      onClick: () => void handleCopy('tid', task.task_id),
+                    },
+                    task.task_id,
+                    copiedKey === 'tid' ? h(CheckIcon) : h(CopyIcon),
                   ),
                 ),
                 h(
                   'div',
-                  { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
+                  { style: { display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 } },
                   !task.confirmed && (task.phase === 'failed' || task.phase === 'cancelled')
-                    ? h('button', { className: 'avw-btn avw-btn-primary', type: 'button', onClick: () => void handleResume() }, t('action.resume'))
+                    ? h('button', { className: 'avw-btn avw-btn-sm avw-btn-primary', type: 'button', onClick: () => void handleResume() }, t('action.resume'))
                     : null,
-                  h('button', { className: 'avw-btn', type: 'button', onClick: () => void handleRefresh() }, t('action.refresh')),
+                  h('span', { className: 'avw-icon-btn', title: t('notice.workflow'), 'aria-label': t('notice.workflow'), style: { cursor: 'help' } }, h(InfoIcon)),
                 ),
               ),
               pendingSwitchId
@@ -3579,30 +3837,44 @@ window.__ModuleLoader__.load({
                   h('h1', { className: 'avw-side-title' }, t('panel.title')),
                   h(
                     'div',
-                    { style: { display: 'flex', gap: '4px' } },
-                    h('button', { className: 'avw-btn avw-btn-sm avw-btn-primary', type: 'button', onClick: () => void openNewTaskModal() }, `+ ${t('action.newTask')}`),
-                    h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void openSettingsModal() }, `⚙ ${t('action.llmSettings')}`),
-                    h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void handleRefresh() }, t('action.refresh')),
+                    { style: { display: 'flex', gap: '2px', alignItems: 'center' } },
+                    h('button', { className: 'avw-icon-btn', type: 'button', title: t('action.llmSettings'), 'aria-label': t('action.llmSettings'), onClick: () => void openSettingsModal() }, h(GearIcon)),
+                    h('button', { className: 'avw-icon-btn', type: 'button', title: t('action.refresh'), 'aria-label': t('action.refresh'), onClick: () => void handleRefresh() }, h(RefreshIcon)),
                   ),
                 ),
                 h(
                   'div',
-                  { className: 'avw-filters' },
-                  [
-                    { id: 'all', label: t('filter.all') },
-                    { id: 'review', label: t('filter.review') },
-                    { id: 'done', label: t('filter.done') },
-                  ].map((f) =>
-                    h(
-                      'button',
-                      {
-                        key: f.id,
-                        type: 'button',
-                        className: `avw-filter-btn${filter === f.id ? ' is-active' : ''}`,
-                        onClick: () => setFilter(f.id),
-                      },
-                      f.label,
+                  { className: 'avw-side-actions-row' },
+                  h(
+                    'div',
+                    { className: 'avw-filters' },
+                    [
+                      { id: 'all', label: t('filter.all') },
+                      { id: 'review', label: t('filter.review') },
+                      { id: 'done', label: t('filter.done') },
+                    ].map((f) =>
+                      h(
+                        'button',
+                        {
+                          key: f.id,
+                          type: 'button',
+                          className: `avw-filter-btn${filter === f.id ? ' is-active' : ''}`,
+                          onClick: () => setFilter(f.id),
+                        },
+                        f.label,
+                      ),
                     ),
+                  ),
+                  h(
+                    'button',
+                    {
+                      className: 'avw-btn avw-btn-sm avw-btn-primary',
+                      type: 'button',
+                      style: { height: '28px', padding: '0 9px', flexShrink: 0 },
+                      onClick: () => void openNewTaskModal(),
+                    },
+                    h(PlusIcon),
+                    t('action.newTask'),
                   ),
                 ),
               ),
