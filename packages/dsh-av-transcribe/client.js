@@ -73,9 +73,15 @@ window.__ModuleLoader__.load({
       'humanBase.primary': '对比主 ASR 原稿',
       'action.saveAndCompare': '保存草稿并查看对比',
       'empty.noHumanDiff': '尚未保存人工编辑草稿。修改右侧文本并保存后，可在这里逐词对比你改了哪些地方。',
-      'ref.primary': '主稿',
-      'ref.compare': '对照稿',
-      'ref.draft': 'AI 稿',
+      'ref.primary': '主ASR',
+      'ref.compare': '对照ASR',
+      'ref.draft': 'AI 校对稿',
+      'action.reopenForEdit': '重新校对修改',
+      'action.reopening': '解锁中…',
+      'action.useInEditor': '载入到编辑区',
+      'notice.reopenConfirm': '将把当前正式稿备份到 history/，并重新解锁载入编辑区供修改；再次确认定稿后会更新 transcript.txt 并重新规整。',
+      'notice.reopened': '已重新解锁并载入当前正式稿，修改后点击底部“确认定稿并开始规整”即可更新。',
+      'history.reopen': '重新校对',
       'tab.transcriptMd': '规整版 Markdown',
       'tab.transcriptTxt': '正式纯文本',
       'tab.humanDiff': '人工对比',
@@ -285,6 +291,12 @@ window.__ModuleLoader__.load({
       'ref.primary': 'Primary',
       'ref.compare': 'Compare',
       'ref.draft': 'AI Draft',
+      'action.reopenForEdit': 'Re-open to Edit',
+      'action.reopening': 'Re-opening…',
+      'action.useInEditor': 'Load into Editor',
+      'notice.reopenConfirm': 'Backs up the current final transcript to history/ and unlocks it in the editor. Re-confirming updates transcript.txt and re-runs formatting.',
+      'notice.reopened': 'Task unlocked and loaded with the current final transcript. Click Confirm & Format when done.',
+      'history.reopen': 'Re-opened',
       'tab.transcriptMd': 'Formatted Markdown',
       'tab.transcriptTxt': 'Final Plain Text',
       'tab.humanDiff': 'Human Diff',
@@ -1596,6 +1608,8 @@ window.__ModuleLoader__.load({
         const [savingDraft, setSavingDraft] = useState(false)
         const [confirming, setConfirming] = useState(false)
         const [pendingConfirm, setPendingConfirm] = useState(null) // null | 'editor' | 'raw'
+        const [pendingReopen, setPendingReopen] = useState(false)
+        const [reopening, setReopening] = useState(false)
         const [pendingSwitchId, setPendingSwitchId] = useState(null)
         const [pendingReplaceSource, setPendingReplaceSource] = useState(null)
 
@@ -2127,6 +2141,26 @@ window.__ModuleLoader__.load({
             setNotice({ kind: 'err', text: String(err?.message ?? err) })
           } finally {
             setConfirming(false)
+          }
+        }
+
+        const handleReopenForEdit = async () => {
+          if (!selectedId) return
+          setReopening(true)
+          setNotice(null)
+          try {
+            await apiJson(`${API}/reopen`, {
+              method: 'POST',
+              body: JSON.stringify({ taskId: selectedId }),
+            })
+            setPendingReopen(false)
+            await loadList({ silent: true })
+            await loadDetail(selectedId, { silent: false, preserveEditor: false })
+            setNotice({ kind: 'ok', text: t('notice.reopened') })
+          } catch (err) {
+            setNotice({ kind: 'err', text: String(err?.message ?? err) })
+          } finally {
+            setReopening(false)
           }
         }
 
@@ -2692,11 +2726,32 @@ window.__ModuleLoader__.load({
               : h('div', { className: 'avw-empty' }, t('label.noCompare'))
           }
           if (currentRefTab === 'draft') {
-            return detail.texts?.draft
-              ? h('div', null, detail.texts.draft)
-              : h('div', { className: 'avw-empty' }, t('label.noDraft'))
+            if (!detail.texts?.draft) return h('div', { className: 'avw-empty' }, t('label.noDraft'))
+            return h(
+              'div',
+              null,
+              detail.task?.needs_review && editorBase !== 'draft'
+                ? h(
+                    'div',
+                    { style: { display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' } },
+                    h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => handleLoadSource('draft') }, t('action.useInEditor')),
+                  )
+                : null,
+              detail.texts.draft,
+            )
           }
-          return h('div', null, detail.texts?.primary || '')
+          return h(
+            'div',
+            null,
+            detail.task?.needs_review && editorBase !== 'primary'
+              ? h(
+                  'div',
+                  { style: { display: 'flex', justifyContent: 'flex-end', marginBottom: '8px' } },
+                  h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => handleLoadSource('primary') }, t('action.useInEditor')),
+                )
+              : null,
+            detail.texts?.primary || '',
+          )
         }
 
         const renderAudioBar = () => {
@@ -2763,13 +2818,13 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'avw-tabs' },
             [
-              { id: 'proofreadDiff', label: t('ref.proofreadDiff'), show: Boolean(detail?.diffs?.proofread) },
-              { id: 'compareDiff', label: t('ref.compareDiff'), show: Boolean(detail?.diffs?.compare) },
-              { id: 'humanDiff', label: t('ref.humanDiff'), show: true },
-              { id: 'versionsDiff', label: t('ref.versionsDiff'), show: Boolean(detail?.proofreadVersions?.length) },
               { id: 'primary', label: t('ref.primary'), show: true },
               { id: 'compare', label: t('ref.compare'), show: Boolean(detail?.texts?.compare) },
               { id: 'draft', label: t('ref.draft'), show: Boolean(detail?.texts?.draft) },
+              { id: 'compareDiff', label: t('ref.compareDiff'), show: Boolean(detail?.diffs?.compare) },
+              { id: 'proofreadDiff', label: t('ref.proofreadDiff'), show: Boolean(detail?.diffs?.proofread) },
+              { id: 'versionsDiff', label: t('ref.versionsDiff'), show: Boolean(detail?.proofreadVersions?.length) },
+              { id: 'humanDiff', label: t('ref.humanDiff'), show: true },
             ]
               .filter((x) => x.show)
               .map((tab) =>
@@ -3276,10 +3331,6 @@ window.__ModuleLoader__.load({
                       h(
                         'div',
                         { style: { display: 'flex', gap: '4px', flexShrink: 0 } },
-                        detail.texts?.draft
-                          ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', title: t('action.loadDraft'), onClick: () => handleLoadSource('draft') }, t('action.loadDraftShort'))
-                          : null,
-                        h('button', { className: 'avw-btn avw-btn-sm', type: 'button', title: t('action.loadPrimary'), onClick: () => handleLoadSource('primary') }, t('action.loadPrimaryShort')),
                         detail.texts?.human && editorBase !== 'human'
                           ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', title: t('action.loadHuman'), onClick: () => handleLoadSource('human') }, t('action.loadHumanShort'))
                           : null,
@@ -3501,6 +3552,16 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'avw-inline-ctrl' },
+                  h(
+                    'button',
+                    {
+                      className: 'avw-btn avw-btn-sm',
+                      type: 'button',
+                      disabled: reopening,
+                      onClick: () => setPendingReopen(true),
+                    },
+                    t('action.reopenForEdit'),
+                  ),
                   renderLlmSelect({ value: reformatChoice, onChange: setReformatChoice, allowSkip: true, ariaLabel: t('llm.formatLabel'), disabled: reformatting }),
                   h(
                     'button',
@@ -3514,6 +3575,19 @@ window.__ModuleLoader__.load({
                   ),
                 ),
               ),
+              pendingReopen
+                ? h(
+                    'div',
+                    { className: 'avw-banner avw-banner-warn' },
+                    h('span', null, t('notice.reopenConfirm')),
+                    h(
+                      'div',
+                      { style: { display: 'flex', gap: '6px', flexShrink: 0 } },
+                      h('button', { className: 'avw-btn avw-btn-sm', type: 'button', disabled: reopening, onClick: () => setPendingReopen(false) }, t('action.cancel')),
+                      h('button', { className: 'avw-btn avw-btn-sm avw-btn-primary', type: 'button', disabled: reopening, onClick: () => void handleReopenForEdit() }, reopening ? t('action.reopening') : t('action.reopenForEdit')),
+                    ),
+                  )
+                : null,
               fmt.status === 'pending' || detail.task.phase === 'formatting'
                 ? h('div', { className: 'avw-banner' }, t('label.formatPending'))
                 : fmt.status === 'ok'
@@ -3632,7 +3706,9 @@ window.__ModuleLoader__.load({
                                         ? `${entry.sourceKind ? t(`source.${entry.sourceKind}`) || entry.sourceKind : ''} · ${entry.timestamp}`
                                         : entry.kind === 'proofread'
                                           ? `${t('history.proofreadArchive')} · ${entry.stickyKey || entry.model || '-'} · ${entry.status || ''} · ${entry.timestamp}`
-                                          : entry.timestamp,
+                                          : entry.kind === 'reopen'
+                                            ? `${t('history.reopen')} · ${entry.timestamp}`
+                                            : entry.timestamp,
                                     ),
                                   ),
                                 ),

@@ -2323,6 +2323,82 @@ export function createOrchestrator({
     }
   }
 
+  /**
+   * Re-open a confirmed task for further proofreading & editing.
+   * Backs up current `transcript.txt` (and `transcript.md` if present) into `history/`,
+   * seeds `proofread/human.txt` with the current confirmed `transcript.txt` so earlier
+   * edits are preserved, and moves the task back to `needs_review`.
+   */
+  async function reopenForEdit({ taskId, operator = 'user' } = {}) {
+    requireValidTaskId(taskId)
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    const locks = await acquireTaskLocks(cfg.outputRoot, taskId, lockOptions)
+    try {
+      const task = await loadTask(cfg.outputRoot, taskId)
+      if (!task) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+      if (task.proofread?.status !== 'confirmed') {
+        throw makeError('AV_NOT_CONFIRMED', `Task "${taskId}" is not confirmed yet`)
+      }
+      const paths = taskPaths(cfg.outputRoot, taskId)
+      if (!(await isRegularFile(paths.transcriptTxt))) {
+        throw makeError('AV_ARTIFACT_MISSING', 'transcript.txt does not exist; cannot reopen task')
+      }
+
+      await mkdir(paths.historyDir, { recursive: true })
+      await mkdir(paths.proofreadDir, { recursive: true })
+      const stamp = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(2).toString('hex')}`
+      await copyFile(paths.transcriptTxt, join(paths.historyDir, `${stamp}-reopen-transcript.txt`))
+      if (await fileExists(paths.transcriptMd)) {
+        await copyFile(paths.transcriptMd, join(paths.historyDir, `${stamp}-reopen-transcript.md`))
+      }
+
+      const currentFinal = await readFile(paths.transcriptTxt, 'utf8')
+      await atomicWriteFile(paths.proofreadHumanTxt, currentFinal)
+
+      const reopenedAt = formatIsoInTimeZone(new Date(), task.timeZone || cfg.timeZone)
+      const charCount = currentFinal.replace(/[\s\p{P}\p{S}]+/gu, '').length
+      const prevConfirmation = task.confirmation ?? null
+      await atomicWriteJson(join(paths.historyDir, `${stamp}-reopen.json`), {
+        taskId,
+        reopenedAt,
+        operator,
+        prevConfirmation,
+      })
+
+      if (prevConfirmation) {
+        task.previousConfirmations = [...(task.previousConfirmations ?? []), prevConfirmation]
+      }
+      task.confirmation = null
+      task.proofread = {
+        ...(task.proofread ?? {}),
+        status: 'needs_review',
+        reopenedAt,
+        reopenedBy: operator,
+        humanEditedAt: reopenedAt,
+        humanOperator: operator,
+        humanChars: charCount,
+      }
+      task.format = {
+        ...(task.format ?? {}),
+        stale: true,
+      }
+      task.phase = 'needs_review'
+      await saveTask(cfg.outputRoot, task)
+
+      return {
+        ok: true,
+        taskId,
+        reopenedAt,
+        charCount,
+      }
+    } finally {
+      await locks.release()
+    }
+  }
+
   return {
     preflight,
     executeTranscribePipeline,
@@ -2339,6 +2415,7 @@ export function createOrchestrator({
     reproofread,
     retryFormat,
     confirmTask,
+    reopenForEdit,
     dispose,
   }
 }

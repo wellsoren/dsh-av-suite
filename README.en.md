@@ -2,7 +2,7 @@
 
 A general-purpose DeepSeek Harness (DSH) suite bundle combining a **configurable media model capability layer** (`dsh-media-models`) and a **deterministic local audio/video transcription orchestrator** (`dsh-av-transcribe`).
 
-- Version: `0.4.1` (`dsh-av-transcribe` `0.4.1` / `dsh-media-models` `0.2.0`, see [CHANGELOG.md](CHANGELOG.md))
+- Version: `0.4.2` (`dsh-av-transcribe` `0.4.2` / `dsh-media-models` `0.2.0`, see [CHANGELOG.md](CHANGELOG.md))
 - Verified environment: Linux (Node `v24.22.3`, DSH `0.3.0-rc.4`, `ffmpeg 9.1` static build; unit/integration tests and short-audio end-to-end run passed; 1h+ long audio and macOS/Windows not yet verified)
 
 ## Overview
@@ -82,7 +82,7 @@ See [Instructions.en.md](Instructions.en.md) for architecture details, configura
 
 ## Performance and Security
 
-- Local test suite: `33/33` passing in `~1.93s` (including local `ffmpeg` extraction, FLAC encoding, workbench routes, HTTP Range 206/416, `verbose_json` fallback & cross-track timestamp projection, silence-pause detection, cross-provider LLM fallback on 401/402, `llm-options` caching/timeout isolation, proofread archive A/B diff, new-task route, and traversal protection).
+- Local test suite: `34/34` passing in `~2.03s` (including local `ffmpeg` extraction, FLAC encoding, workbench routes, HTTP Range 206/416, `verbose_json` fallback & cross-track timestamp projection, silence-pause detection, cross-provider LLM fallback on 401/402, `llm-options` caching/timeout isolation, proofread archive A/B diff, reopen confirmed task, new-task route, and traversal protection).
 - Zero secrets stored in plugin config, logs, errors, or browser responses; the test route strictly whitelists request fields and ignores any injected raw key.
 - `POST /api/dsh-media-models/test-connection` and `/api/dsh-av-transcribe/*` are registered through `ctx.connection.fetch.register()`, automatically inheriting DSH Host/Origin trust checks and owner authentication (no loopback-only hacks; works behind `--trusted-host` proxies and Desktop).
 - Audio streaming validates `taskId`, rejects symlinks/path traversal, and streams byte ranges directly from disk via HTTP `Range` without buffering whole recordings in memory.
@@ -93,7 +93,7 @@ See [Instructions.en.md](Instructions.en.md) for architecture details, configura
 - Never paste real API keys into chat or commit them to git; use the write-only sidebar field or DSH credentials UI.
 - Because `dsh-av-transcribe` injects `mediaModels`, reloading `dsh-media-models` cancels in-flight jobs while preserving disk checkpoints for safe resumption.
 - **Test Connection** uses free `GET /models`; **Audio Probe** sends a 0.5s silent WAV to `/audio/transcriptions`, which may incur a tiny API charge on billed endpoints.
-- Already-confirmed tasks never overwrite `transcript.txt`, but you can click **Retry Format** in the **Transcripts** workbench (or call `av_transcribe({ task_id })`) to retry a `pending`/`failed`/`skipped` Markdown formatting stage.
+- Already-confirmed tasks can be re-formatted via **Re-format** (or `av_transcribe({ task_id })`). If you later spot errors in the text, click **Re-open to Edit** to back up the current final files into `history/`, unlock the task into the editor, and re-confirm when fixed.
 
 ## Acknowledgements
 

@@ -116,6 +116,7 @@ dsh-av-suite/
   - `POST /api/dsh-av-transcribe/draft`：保存人工编辑草稿 `proofread/human.txt`（已定稿返回 `409`）
   - `POST /api/dsh-av-transcribe/reproofread`：复用缓存 `asr/primary.txt` 重跑 AI 校对（零 ASR 费用；重跑前自动归档旧稿至 `history/*-proofread-draft.txt` + `*-proofread.json`；不覆盖 `human.txt`）
   - `POST /api/dsh-av-transcribe/confirm`：人工确认定稿（支持 `human` / `draft` / `raw`、`editedText` 与可选 `formatOverride` 含 `{ mode: 'skip' }`）
+  - `POST /api/dsh-av-transcribe/reopen`：已定稿任务重新解锁校对（自动备份当前 `transcript.txt` / `transcript.md` 与确认记录到 `history/`，写入 `proofread/human.txt` 并切回 `needs_review`）
   - `POST /api/dsh-av-transcribe/retry-format`：已定稿任务重试/换模型重跑异步排版规整（支持 `llmOverride` 与 `force: true`）
   - `POST /api/dsh-av-transcribe/resume`：失败/取消任务断点续跑
 

@@ -2,7 +2,7 @@
 
 为 DeepSeek Harness（DSH）提供**可配置媒体模型能力层**与**确定性本地音视频转写编排层**的通用组合包。
 
-- 版本：`0.4.1`（`dsh-av-transcribe` `0.4.1` / `dsh-media-models` `0.2.0`，变更记录见 [CHANGELOG.md](CHANGELOG.md)）
+- 版本：`0.4.2`（`dsh-av-transcribe` `0.4.2` / `dsh-media-models` `0.2.0`，变更记录见 [CHANGELOG.md](CHANGELOG.md)）
 - 已验证环境：Linux（Node `v24.22.3`、DSH `0.3.0-rc.4`、`ffmpeg 9.1` 静态版；已完成单元/集成测试与短音频全链路实测，1 小时以上长音频与跨平台尚未实测）
 
 ## 简介与作用
@@ -84,7 +84,7 @@ dsh plugin --profile web remove dsh-av-suite
 
 ## 性能与安全
 
-- 本地单元测试：`33/33` 通过（耗时约 `1.93s`，含本地 `ffmpeg` 抽音、FLAC 编码、工作台路由、HTTP Range 206/416、`verbose_json` 回退与跨稿时间戳映射、静音停顿检测、跨提供商 LLM 回退/402 降级、`llm-options` 缓存与超时隔离、校对版本归档 A/B 对比、新建任务路由及路径穿越防护）。
+- 本地单元测试：`34/34` 通过（耗时约 `2.03s`，含本地 `ffmpeg` 抽音、FLAC 编码、工作台路由、HTTP Range 206/416、`verbose_json` 回退与跨稿时间戳映射、静音停顿检测、跨提供商 LLM 回退/402 降级、`llm-options` 缓存与超时隔离、校对版本归档 A/B 对比、定稿重开修改、新建任务路由及路径穿越防护）。
 - 密钥不落配置、不入日志、不回传浏览器；错误信息与路由响应均经过脱敏与字段白名单过滤。
 - 侧栏 API（`POST /api/dsh-media-models/test-connection` 及 `/api/dsh-av-transcribe/*`）通过 DSH `ctx.connection.fetch.register()` 注册，复用宿主同源/可信主机鉴权，不依赖回环地址白名单。
 - 音频流路由严格校验 `taskId` 与符号链接，防止目录穿越；`audio.wav` 按 HTTP `Range` 分片流式读取，不将整段长音频读入内存。
@@ -96,7 +96,7 @@ dsh plugin --profile web remove dsh-av-suite
 - **不要把真实 API Key 发到聊天或写入仓库**；请通过侧栏或 DSH 凭据界面录入。
 - **重载注意**：`dsh-av-transcribe` 强依赖 `ctx.mediaModels`，重载 `dsh-media-models` 会取消在途任务，但磁盘检查点会保留，恢复后可用 `av_transcribe({ task_id })` 续跑。
 - **音频探针说明**：**测试连接** 调用免费 `GET /models`；**音频探针** 会发送 0.5 秒静音 WAV 到 `/audio/transcriptions`，部分计费接口可能产生极少量费用。
-- **已确认任务重试规整**：任务一旦定稿，不会再覆盖 `transcript.txt`；若规整阶段失败或中断，可在「转写工作台」点击 **重新规整**，或调用 `av_transcribe({ task_id })` 仅重试规整。
+- **已确认任务重试规整或重新校对**：定稿后若规整失败或想换模型重排，可在「转写工作台」点击 **重新规整**（或调用 `av_transcribe({ task_id })`）；若发现正文有误需要修改，可点击 **重新校对修改**，系统会自动将旧正式稿备份到 `history/` 后解锁载入编辑区，再次定稿时更新 `transcript.txt` 并重新规整。
 
 ## 感谢
 

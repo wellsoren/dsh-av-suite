@@ -112,6 +112,14 @@ export async function listHistoryEntries(outputRoot, taskId) {
         kind: 'backup',
         timestamp: f.name.replace(/-transcript\.txt$/, ''),
       })
+    } else if (f.name.endsWith('-reopen.json')) {
+      const meta = await readJsonIfExists(join(historyDir, f.name)).catch(() => null)
+      entries.push({
+        file: f.name,
+        kind: 'reopen',
+        timestamp: meta?.reopenedAt ?? f.name.replace(/-reopen\.json$/, ''),
+        operator: meta?.operator ?? null,
+      })
     } else if (f.name.endsWith('-proofread.json')) {
       const archiveId = f.name.replace(/-proofread\.json$/, '')
       const meta = await readJsonIfExists(join(historyDir, f.name)).catch(() => null)

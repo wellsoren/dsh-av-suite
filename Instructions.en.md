@@ -116,6 +116,7 @@ dsh-av-suite/
   - `POST /api/dsh-av-transcribe/draft` — save human-edited draft `proofread/human.txt` (`409` if already confirmed)
   - `POST /api/dsh-av-transcribe/reproofread` — re-run AI proofreading from cached `asr/primary.txt` (zero ASR cost; archives previous draft into `history/`; never overwrites `human.txt`)
   - `POST /api/dsh-av-transcribe/confirm` — confirm finalization (`human` / `draft` / `raw`, inline `editedText`, and optional `formatOverride` incl. `{ mode: 'skip' }`)
+  - `POST /api/dsh-av-transcribe/reopen` — unlock a confirmed task for further editing (backs up `transcript.txt` / `transcript.md` + metadata to `history/`, seeds `proofread/human.txt`, and returns to `needs_review`)
   - `POST /api/dsh-av-transcribe/retry-format` — retry or force re-run async Markdown formatting on a confirmed task (`llmOverride`, `force: true`)
   - `POST /api/dsh-av-transcribe/resume` — resume a failed/cancelled task
 

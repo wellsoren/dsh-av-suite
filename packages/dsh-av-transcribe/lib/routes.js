@@ -16,6 +16,7 @@
  * - POST /api/dsh-av-transcribe/draft                 (save human edited draft)
  * - POST /api/dsh-av-transcribe/reproofread           (re-run AI proofreading from cached ASR)
  * - POST /api/dsh-av-transcribe/confirm               (human confirmation + async format)
+ * - POST /api/dsh-av-transcribe/reopen                (re-open confirmed task for editing)
  * - POST /api/dsh-av-transcribe/retry-format          (retry/rerun format on confirmed task)
  * - POST /api/dsh-av-transcribe/resume                (resume failed/cancelled task)
  */
@@ -342,6 +343,21 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
           return jsonResponse({ ok: true, ...res }, 200)
         } catch (err) {
           return errorResponse(err, logger, 'POST /confirm')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/reopen`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const body = await readJsonBody(request)
+          const taskId = typeof body.taskId === 'string' ? body.taskId.trim() : ''
+          const res = await orchestrator.reopenForEdit({ taskId, operator: 'user' })
+          return jsonResponse({ ok: true, ...res }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /reopen')
         }
       },
     },

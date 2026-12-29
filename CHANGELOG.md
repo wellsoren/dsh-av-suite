@@ -6,6 +6,10 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.4.2 / `dsh-av-transcribe` 0.4.2 (2026-12-29)
+- **Re-open Confirmed Tasks for Editing**: Added `POST /api/dsh-av-transcribe/reopen`, `reopenForEdit()`, `kind: 'reopen'` history audit entries, and **Re-open to Edit** confirmation flow in the confirmed view. Backs up current `transcript.txt` / `transcript.md` into `history/`, seeds `proofread/human.txt`, preserves `previousConfirmations`, marks `format.stale = true`, and lets users re-edit, re-confirm, and re-format.
+- **Reference Tab Order & Right Editor Header Cleanup**: Reordered and renamed left reference tabs to `主ASR`, `对照ASR`, `AI 校对稿`, `双 ASR`, `AI 改动`, `版本 A/B`, `人工对比`; removed redundant `AI 稿` / `主 ASR` buttons from the right editor header and added a subtle **Load into Editor** action inside the left `主ASR` / `AI 校对稿` panes when reviewing.
+
 ## `dsh-av-suite` 0.4.1 / `dsh-av-transcribe` 0.4.1 (2026-12-29)
 - **Workbench UI Polish & Maximized Editor Viewport**:
   - Reworked main area into a full-height flex layout (`flex: 1; min-height: 0`) so split panes, textarea, and lyric-sync list fill the entire available viewport height instead of clipping inside an outer scroll box.
