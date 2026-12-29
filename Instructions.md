@@ -47,6 +47,7 @@ dsh-av-suite/
 - 主区：`dsh-av-transcribe` 的 `main` 入口声明子 slot `av-transcribe.settings.asr`（`single` / `root`），在 ⚙ 模型设置弹窗的「语音识别模型」标签内通过 `renderSlot()` 渲染。
 - 内嵌设置面板：`dsh-media-models/client.js` 用 `ctx.slots.inject('av-transcribe.settings.asr')` 注册组件，并接收 `{ embedded: true }` owner prop 调整布局；若工作台未加载，该面板不会显示。
 - 模型设置弹窗：两个标签「文本模型」（`av-transcribe` 命名空间：默认 LLM 与跨提供商候选链）和「语音识别模型」（`media-models` 命名空间：ASR profile、默认项、只写密钥与连接测试）。两个命名空间保持独立，避免配置迁移。
+- 语音识别页为两级结构：第一级是厂商列表（按 `adapter + baseURL + credentialRef` 聚合，显示厂商名称、模型数、密钥状态和默认模型），点击「编辑厂商」进入第二级编辑页，填写可编辑的 `providerName`、Base URL、凭据引用/密钥与模型列表（含启用、默认、单独的上限）。`providerName` 保存在同组每个 profile 上；留空时显示 Base URL 主机名。编辑页会按当前 Base URL 显示实际拼接出的 `POST <baseURL>/audio/transcriptions` 与 `GET <baseURL>/models`。
 
 ## 2. `ctx.mediaModels` 服务契约（`apiVersion: 1`）
 
@@ -79,10 +80,11 @@ dsh-av-suite/
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
-| `profiles` | `[]` | ASR profile 数组：`id`/`kind`/`label`/`adapter`/`baseURL`/`model`/`credentialRef`/`enabled`/`limits` |
+| `profiles` | `[]` | ASR profile 数组：`id`/`kind`/`label`/`providerName`/`adapter`/`baseURL`/`model`/`credentialRef`/`enabled`/`limits` |
 | `defaults.asr` | `""` | 工具 `media_asr_transcribe` 省略 `profile` 时使用的默认 profile ID |
 
 - `baseURL` 仅允许 `http:` / `https:`，禁止嵌入用户名/密码与 `#fragment`；显式放行 `127.0.0.1`、`localhost` 与内网 HTTP 地址（可配合空 `credentialRef`）。
+- **Base URL 拼接规则**：`validateBaseURL()` 会去掉末尾所有斜杠；转写请求固定为 `POST <normalized>/audio/transcriptions`，连接测试固定为 `GET <normalized>/models`，音频探针也走转写路径。该规则只适用于 OpenAI 兼容端点，Base URL 需包含版本前缀（如 `.../v1`）；Azure OpenAI、Deepgram 等非标准路径/私有协议厂商需先经兼容网关。`providerName` 仅用于界面显示，不影响请求。
 - 客户端使用 `ctx.remote.settings.replace(ns, payload, expectedRevision)` 与 `ctx.remote.credentials.describe/set/unset`；`client.js` 只注册内嵌工作台子 slot，不再有独立侧栏页面。
 
 ### `dsh-av-transcribe`（条目标识 `av-transcribe`）

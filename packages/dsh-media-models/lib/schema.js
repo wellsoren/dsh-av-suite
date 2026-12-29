@@ -12,6 +12,7 @@ const ProfileSchema = z.object({
   id: z.string().required().description('Stable unique profile identifier (not the vendor model ID).'),
   kind: z.union(['asr']).default('asr').description('Capability kind (v1 supports asr).'),
   label: z.string().default('').description('Display label in the Media Models UI.'),
+  providerName: z.string().default('').description('Optional editable provider/vendor display name shown in the workbench settings; falls back to the Base URL host when blank.'),
   adapter: z.union(['openai-compatible-asr']).default('openai-compatible-asr').description('Protocol adapter.'),
   baseURL: z.string().required().description('HTTP(S) API base URL, e.g. https://api.siliconflow.com/v1 or http://127.0.0.1:8000/v1.'),
   model: z.string().required().description('Vendor model ID sent to the endpoint.'),

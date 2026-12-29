@@ -32,6 +32,7 @@ function toProfileView(profile, defaultAsrId, credInfo) {
     isDefault: profile.kind === 'asr' && profile.id === defaultAsrId,
     credentialConfigured: Boolean(credInfo?.configured),
   }
+  if (profile.providerName) view.providerName = profile.providerName
   if (profile.credentialRef) view.credentialRef = profile.credentialRef
   if (profile.limits) view.limits = structuredClone(profile.limits)
   return view

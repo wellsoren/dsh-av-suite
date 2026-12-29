@@ -2,7 +2,7 @@
 
 A DeepSeek Harness (DSH) suite bundle that provides a **single-sidebar audio/video transcription workbench** with built-in speech-recognition model settings and a deterministic local transcription orchestrator.
 
-- Version: `0.5.0` (`dsh-av-transcribe` `0.5.0` / `dsh-media-models` `0.3.0`, see [CHANGELOG.md](CHANGELOG.md))
+- Version: `0.6.0` (`dsh-av-transcribe` `0.5.0` / `dsh-media-models` `0.4.0`, see [CHANGELOG.md](CHANGELOG.md))
 - Verified environment: Linux (Node `v24.22.3`, DSH `0.3.0-rc.4`, `ffmpeg 9.1` static build; unit/integration tests and short-audio end-to-end run passed; 1h+ long audio and macOS/Windows not yet verified)
 
 ## Overview
@@ -15,7 +15,7 @@ Separates *which speech model you use* from *how long-running local transcriptio
 Key capabilities:
 
 1. **Configurable ASR profiles**: Works with any OpenAI-compatible `/audio/transcriptions` endpoint (including unauthenticated local/LAN servers) with zero hardcoded vendor model IDs.
-2. **One entry, unified model settings**: The left sidebar keeps only **Transcripts**; the settings dialog has **Text Models** and **Speech Recognition** tabs with full CRUD, enable/disable, default selection, and write-only credential entry/replacement via DSH `remote.credentials`.
+2. **One entry, unified model settings**: The left sidebar keeps only **Transcripts**; the settings dialog has **Text Models** and **Speech Recognition** tabs. Speech Recognition uses a two-level **Provider list → Edit Provider** flow: browse providers first, then edit the provider name, Base URL, credential, key and multiple models on a detail page; credentials remain write-only via DSH `remote.credentials`.
 3. **Built-in connection testing**: Free `GET /models` check plus an optional 0.5s silent-WAV `/audio/transcriptions` audio probe returning latency, HTTP status, and request ID.
 4. **Deterministic long-audio pipeline**: `ffmpeg` extraction (zero `ffprobe`), silence-aware chunking, overlap anchor deduplication, dynamic resplitting, dual exclusive locks with stale-lock recovery, and unowned background jobs.
 5. **Human proofreading & confirmation workbench**: Left-sidebar **Transcripts** panel with a **New Task** dialog, **LLM default & cross-provider fallback settings** (including "Follow Current Default" and per-action overrides with one-click retry on failure), HTTP Range audio streaming (speed & hotkeys), **lyric-sync sentence follow** (real `verbose_json` segment timestamps with cross-track LCS projection and local silence-pause fallback; click timestamp to seek, click text to edit inline), three token-level diff views plus **archived AI draft A/B comparison**, and one-click confirm + async Markdown formatting.
@@ -74,6 +74,7 @@ dsh plugin --profile web remove dsh-av-suite
 
 - **The UI is focused on audio/video transcription**: Model settings cover ASR profiles and text LLMs only. `dsh-media-models` remains as an internal ASR capability layer, not a standalone hub page, and there are no plans for a TTS/image/video model settings UI.
 - **ASR protocol only in v1**: Implements OpenAI-compatible `POST <baseURL>/audio/transcriptions`. TTS, image, and video are not implemented.
+- **Base URL is joined with fixed OpenAI-compatible paths**: trailing slashes are stripped, then `/audio/transcriptions` (transcription) and `/models` (connection test) are appended. The Base URL must include the version prefix (e.g. `https://api.example.com/v1`). This works only for OpenAI-compatible endpoints; vendors such as Azure OpenAI, Deepgram or other non-standard/private protocols need a compatibility gateway first.
 - **Local absolute paths only**: Rejects URLs, directories, special files, and missing paths.
 - **No media probing or downloading**: No downloads, platform metadata, official subtitles, diarization, translation, or summarization.
 - **Single active task**: `maxConcurrentTasks` is fixed to `1` in v1.
@@ -83,7 +84,7 @@ See [Instructions.en.md](Instructions.en.md) for architecture details, configura
 
 ## Performance and Security
 
-- Local test suite: `36/36` passing in `~4.2s` (including local `ffmpeg` extraction, FLAC encoding, workbench routes, HTTP Range 206/416, `verbose_json` fallback & cross-track timestamp projection, silence-pause detection, cross-provider LLM fallback on 401/402, `llm-options` caching/timeout isolation, proofread archive A/B diff, reopen confirmed task, new-task route, traversal protection, and client registration checks for the single sidebar entry plus embedded ASR settings panel).
+- Local test suite: `36/36` passing in `~4.2s` (including local `ffmpeg` extraction, FLAC encoding, workbench routes, HTTP Range 206/416, `verbose_json` fallback & cross-track timestamp projection, silence-pause detection, cross-provider LLM fallback on 401/402, `llm-options` caching/timeout isolation, proofread archive A/B diff, reopen confirmed task, new-task route, traversal protection, client registration checks for the single sidebar entry plus embedded ASR settings panel, and the provider list/detail flow with editable provider name persistence).
 - Zero secrets stored in plugin config, logs, errors, or browser responses; the test route strictly whitelists request fields and ignores any injected raw key.
 - `POST /api/dsh-media-models/test-connection` and `/api/dsh-av-transcribe/*` are registered through `ctx.connection.fetch.register()`, automatically inheriting DSH Host/Origin trust checks and owner authentication (no loopback-only hacks; works behind `--trusted-host` proxies and Desktop).
 - Audio streaming validates `taskId`, rejects symlinks/path traversal, and streams byte ranges directly from disk via HTTP `Range` without buffering whole recordings in memory.

@@ -6,6 +6,13 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.6.0 / `dsh-media-models` 0.4.0 (2026-12-29)
+- **Two-Level Speech Recognition Settings**: Reworked the embedded ASR panel into a **provider list → Edit Provider** flow. The first level shows provider cards (name, model count, enabled count, key status, default model); **Edit Provider** opens a second-level page with provider fields and the full model list. Added/removed/edited models are saved together with the provider.
+- **Editable Provider Name**: Added optional `providerName` to each ASR profile (validated, max 80 chars). The provider editor pre-fills the current host when no name is set, saves the name to every model in the group, and falls back to the Base URL host when blank. `ctx.mediaModels` profile views now include `providerName` when present.
+- **Visible Endpoint Preview**: The provider editor shows the exact resolved request URLs (`POST <baseURL>/audio/transcriptions` and `GET <baseURL>/models`) and explains the join rule. No change to the request paths: trailing slashes are stripped and the two fixed OpenAI-compatible paths are appended, so non-standard/private ASR protocols still require a compatibility gateway.
+- **API Key Handling**: The separate key modal was folded into the provider editor: write/replace key is saved with the provider, the current key status/masked preview is shown inline, and clearing a key remains available with confirmation.
+- **Tests & Docs**: Updated client tests for the two-level flow, provider name persistence and multi-model save; added `providerName` config/service validation coverage; updated Chinese/English README and Instructions.
+
 ## `dsh-av-suite` 0.5.0 / `dsh-av-transcribe` 0.5.0 / `dsh-media-models` 0.3.0 (2026-12-29)
 - **Unified Sidebar & Model Settings**: Removed the standalone **Media Models** sidebar entry; the left sidebar now has only **Transcripts**. The ⚙ Model Settings dialog gained two tabs — **Text Models** (LLM defaults / fallback chain) and **Speech Recognition** (ASR profiles, default, write-only keys, connection tests).
 - **Embedded ASR Settings via Child Slot**: `dsh-av-transcribe` declares child slot `av-transcribe.settings.asr` (`single` / `root`) and renders it in the settings dialog; `dsh-media-models/client.js` now registers only that embedded panel (no `sidebar.panellist` / `main` registration). The Host service `ctx.mediaModels`, tools, namespaces, and configs are unchanged, so no user config migration is needed.

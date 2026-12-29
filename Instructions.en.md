@@ -47,6 +47,7 @@ dsh-av-suite/
 - Main: the `dsh-av-transcribe` `main` entry declares the child slot `av-transcribe.settings.asr` (`single` / `root`), rendered via `renderSlot()` inside the **Speech Recognition** tab of the ⚙ Model Settings dialog.
 - Embedded panel: `dsh-media-models/client.js` injects the `av-transcribe.settings.asr` slot and registers its panel there, receiving the `{ embedded: true }` owner prop to adjust layout. Without the workbench loaded, the panel is not shown.
 - Model settings dialog: two tabs — **Text Models** (`av-transcribe` namespace: default LLM + cross-provider candidates) and **Speech Recognition** (`media-models` namespace: ASR profiles, default, write-only keys, connection tests). The namespaces stay separate to avoid config migration.
+- Speech Recognition uses a two-level layout: the first level is a provider list (grouped by `adapter + baseURL + credentialRef`, showing the provider name, model count, key status and default model); **Edit Provider** opens the second-level editor for the editable `providerName`, Base URL, credential/key and model list (enable, default, per-model limits). `providerName` is stored on each profile in the group; when blank the Base URL host is shown. The editor previews the resolved `POST <baseURL>/audio/transcriptions` and `GET <baseURL>/models`.
 
 ## 2. `ctx.mediaModels` Service Contract (`apiVersion: 1`)
 
@@ -79,10 +80,11 @@ dsh-av-suite/
 
 | Field | Default | Description |
 | --- | --- | --- |
-| `profiles` | `[]` | Array of ASR profiles (`id`, `kind`, `label`, `adapter`, `baseURL`, `model`, `credentialRef`, `enabled`, `limits`) |
+| `profiles` | `[]` | Array of ASR profiles (`id`, `kind`, `label`, `providerName`, `adapter`, `baseURL`, `model`, `credentialRef`, `enabled`, `limits`) |
 | `defaults.asr` | `""` | Default ASR profile ID used when `media_asr_transcribe` omits `profile` |
 
 - `baseURL` accepts `http:` and `https:` only (disallows embedded userinfo and `#fragment`). Localhost/loopback/LAN HTTP endpoints are explicitly supported with an empty `credentialRef`.
+- **Base URL join rule**: `validateBaseURL()` strips trailing slashes; transcription is always `POST <normalized>/audio/transcriptions`, the connection test is `GET <normalized>/models`, and the audio probe uses the transcription path. This works only with OpenAI-compatible endpoints whose Base URL includes the version prefix (e.g. `.../v1`). Vendors with non-standard paths or private protocols (Azure OpenAI, Deepgram, etc.) need a compatibility gateway. `providerName` is display-only and does not affect requests.
 - The client UI uses `ctx.remote.settings.replace(ns, payload, expectedRevision)` and `ctx.remote.credentials.describe/set/unset`; `client.js` only registers the embedded workbench child slot and has no standalone sidebar page.
 
 ### `dsh-av-transcribe` (row id `av-transcribe`)

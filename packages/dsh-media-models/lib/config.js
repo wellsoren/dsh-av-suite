@@ -85,6 +85,11 @@ export function validateProfile(raw, index = 0) {
     errors.push(`${prefix}.label: must be a non-empty string`)
   }
 
+  const providerName = typeof raw.providerName === 'string' ? raw.providerName.trim() : ''
+  if (providerName && (providerName.length > 80 || /[\r\n\t]/.test(providerName))) {
+    errors.push(`${prefix}.providerName: must be at most 80 characters without line breaks or tabs`)
+  }
+
   const adapter = typeof raw.adapter === 'string' ? raw.adapter.trim() : 'openai-compatible-asr'
   if (!SUPPORTED_ASR_ADAPTERS.includes(adapter)) {
     errors.push(`${prefix}.adapter: unsupported adapter "${adapter}" (v1 supports: ${SUPPORTED_ASR_ADAPTERS.join(', ')})`)
@@ -146,6 +151,7 @@ export function validateProfile(raw, index = 0) {
     model,
     enabled,
   }
+  if (providerName) value.providerName = providerName
   if (refCheck.value) value.credentialRef = refCheck.value
   if (limits) value.limits = limits
   return { ok: true, value }
@@ -235,4 +241,3 @@ export function snapshotMediaModelsConfig(config) {
     : {}
   return { profiles, defaults }
 }
-
