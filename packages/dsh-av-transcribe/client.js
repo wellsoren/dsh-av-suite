@@ -300,6 +300,17 @@ window.__ModuleLoader__.load({
       'importDraft.doneProofreading': '草稿已导入，正在后台 AI 校对。',
       'importDraft.audioFailed': '草稿已导入，但音频处理失败：',
       'importDraft.textRequired': '请先选择字幕/草稿文件或粘贴内容。',
+      'sub.probe': '检测内嵌字幕',
+      'sub.probing': '检测中…',
+      'sub.none': '未检测到内嵌字幕轨。',
+      'sub.useForImport': '提取并导入校对（免 ASR）',
+      'sub.fillDraft': '提取填入草稿',
+      'sub.extracting': '提取中…',
+      'sub.bitmapHint': '图形字幕需 OCR',
+      'sub.unsupportedHint': '暂不支持此字幕编码',
+      'sub.defaultTag': '默认',
+      'sub.forcedTag': '强制',
+      'sub.extractedOk': '已提取字幕轨',
     }
 
     const en = {
@@ -591,6 +602,17 @@ window.__ModuleLoader__.load({
       'importDraft.doneProofreading': 'Draft imported; AI proofreading running in background.',
       'importDraft.audioFailed': 'Draft imported, but audio upload failed: ',
       'importDraft.textRequired': 'Please choose a file or paste draft/subtitle text first.',
+      'sub.probe': 'Detect Subtitles',
+      'sub.probing': 'Probing…',
+      'sub.none': 'No embedded subtitle tracks detected.',
+      'sub.useForImport': 'Use for Proofread (No ASR)',
+      'sub.fillDraft': 'Fill into Draft',
+      'sub.extracting': 'Extracting…',
+      'sub.bitmapHint': 'Bitmap (OCR required)',
+      'sub.unsupportedHint': 'Unsupported codec',
+      'sub.defaultTag': 'default',
+      'sub.forcedTag': 'forced',
+      'sub.extractedOk': 'Extracted subtitle track',
     }
 
     const CSS = `
@@ -2648,6 +2670,7 @@ window.__ModuleLoader__.load({
         const [importProgress, setImportProgress] = useState(null)
         const [newTaskSubmitting, setNewTaskSubmitting] = useState(false)
         const [newTaskError, setNewTaskError] = useState(null)
+        const [subProbeState, setSubProbeState] = useState({ source: '', loading: false, tracks: null, extractingIdx: null, note: null })
         const importDraftFileRef = useRef(null)
         const importAudioFileRef = useRef(null)
 
@@ -2798,6 +2821,7 @@ window.__ModuleLoader__.load({
         const openNewTaskModal = async () => {
           setNewTaskError(null)
           setImportProgress(null)
+          setSubProbeState({ source: '', loading: false, tracks: null, extractingIdx: null, note: null })
           setNewTaskOpen(true)
           const [asrRes] = await Promise.all([
             apiJson(`${API}/asr-options`).catch((err) => ({ ok: false, error: String(err?.message ?? err), profiles: [] })),
@@ -3010,6 +3034,106 @@ window.__ModuleLoader__.load({
             setImportProgress(null)
             setNewTaskSubmitting(false)
           }
+        }
+
+        const handleProbeSubtitles = async (sourcePath) => {
+          const src = String(sourcePath ?? '').trim()
+          if (!src) return
+          setNewTaskError(null)
+          setSubProbeState({ source: src, loading: true, tracks: null, extractingIdx: null, note: null })
+          try {
+            const res = await apiJson(`${API}/probe-subtitles`, {
+              method: 'POST',
+              body: JSON.stringify({ source: src }),
+            })
+            const tracks = Array.isArray(res.tracks) ? res.tracks : []
+            setSubProbeState({ source: src, loading: false, tracks, extractingIdx: null, note: null })
+          } catch (err) {
+            setSubProbeState({ source: src, loading: false, tracks: null, extractingIdx: null, note: null })
+            setNewTaskError(String(err?.message ?? err))
+          }
+        }
+
+        const handleExtractSubtitleToDraft = async (sourcePath, streamIndex, { switchTab = false } = {}) => {
+          const src = String(sourcePath ?? '').trim()
+          if (!src) return
+          setNewTaskError(null)
+          setSubProbeState((prev) => ({ ...prev, extractingIdx: streamIndex, note: null }))
+          try {
+            const res = await apiJson(`${API}/extract-subtitle`, {
+              method: 'POST',
+              body: JSON.stringify({ source: src, streamIndex }),
+            })
+            const cleanBase = src.split(/[\\/]/).pop() || 'video'
+            const stem = cleanBase.replace(/\.[^.]+$/, '').trim()
+            setImportForm((prev) => ({
+              ...prev,
+              filename: `${stem}.srt`,
+              title: prev.title.trim() ? prev.title : stem,
+              text: res.text || '',
+              audioSource: src,
+              audioFile: null,
+            }))
+            setSubProbeState((prev) => ({
+              ...prev,
+              extractingIdx: null,
+              note: `${t('sub.extractedOk')} #0:${streamIndex} (${res.cueCount || 0} ${t('importDraft.cueUnit')})`,
+            }))
+            if (switchTab) {
+              setNewTaskTab('import')
+            }
+          } catch (err) {
+            setSubProbeState((prev) => ({ ...prev, extractingIdx: null }))
+            setNewTaskError(String(err?.message ?? err))
+          }
+        }
+
+        const renderSubtitleProbeResult = (sourcePath, { switchTab = false } = {}) => {
+          const src = String(sourcePath ?? '').trim()
+          if (!src || subProbeState.source !== src) return null
+          if (subProbeState.note) {
+            return h('div', { className: 'avw-banner avw-banner-ok', style: { marginTop: '4px', padding: '6px 10px', fontSize: '12px' } }, subProbeState.note)
+          }
+          if (!Array.isArray(subProbeState.tracks)) return null
+          if (subProbeState.tracks.length === 0) {
+            return h('div', { className: 'avw-hint', style: { marginTop: '4px' } }, t('sub.none'))
+          }
+          return h(
+            'div',
+            { style: { display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.22))', background: 'var(--dsw-alias-bg-layer-2, rgba(128,128,128,0.04))' } },
+            subProbeState.tracks.map((tr) => {
+              const tags = [
+                `#0:${tr.streamIndex}`,
+                tr.language || 'und',
+                tr.codec,
+                tr.isDefault ? t('sub.defaultTag') : '',
+                tr.isForced ? t('sub.forcedTag') : '',
+                tr.title || '',
+              ].filter(Boolean).join(' · ')
+              const busy = subProbeState.extractingIdx === tr.streamIndex
+              return h(
+                'div',
+                { key: tr.streamIndex, style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+                h('span', { className: 'avw-mono', style: { fontSize: '11.5px', minWidth: 0, overflowWrap: 'anywhere' } }, tags),
+                tr.extractable
+                  ? h(
+                      'button',
+                      {
+                        className: 'avw-btn avw-btn-sm avw-btn-primary',
+                        type: 'button',
+                        disabled: newTaskSubmitting || subProbeState.extractingIdx !== null,
+                        onClick: () => void handleExtractSubtitleToDraft(src, tr.streamIndex, { switchTab }),
+                      },
+                      busy ? t('sub.extracting') : switchTab ? t('sub.useForImport') : t('sub.fillDraft'),
+                    )
+                  : h(
+                      'span',
+                      { className: 'avw-badge' },
+                      tr.reason === 'bitmap_ocr_required' ? t('sub.bitmapHint') : t('sub.unsupportedHint'),
+                    ),
+              )
+            }),
+          )
         }
 
         // Reset version diff selectors when task changes
@@ -5353,14 +5477,35 @@ window.__ModuleLoader__.load({
                             : null,
                         ),
                         !importForm.audioFile
-                          ? h('input', {
-                              className: 'avw-input',
-                              style: { width: '100%' },
-                              placeholder: t('importDraft.audioPathPlaceholder'),
-                              value: importForm.audioSource,
-                              disabled: newTaskSubmitting,
-                              onChange: (ev) => setImportForm((prev) => ({ ...prev, audioSource: ev.target.value })),
-                            })
+                          ? h(
+                              React.Fragment,
+                              null,
+                              h(
+                                'div',
+                                { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' } },
+                                h('input', {
+                                  className: 'avw-input',
+                                  style: { flex: '1 1 200px', minWidth: 0 },
+                                  placeholder: t('importDraft.audioPathPlaceholder'),
+                                  value: importForm.audioSource,
+                                  disabled: newTaskSubmitting,
+                                  onChange: (ev) => setImportForm((prev) => ({ ...prev, audioSource: ev.target.value })),
+                                }),
+                                importForm.audioSource.trim()
+                                  ? h(
+                                      'button',
+                                      {
+                                        className: 'avw-btn avw-btn-sm',
+                                        type: 'button',
+                                        disabled: newTaskSubmitting || subProbeState.loading,
+                                        onClick: () => void handleProbeSubtitles(importForm.audioSource),
+                                      },
+                                      subProbeState.loading && subProbeState.source === importForm.audioSource.trim() ? t('sub.probing') : t('sub.probe'),
+                                    )
+                                  : null,
+                              ),
+                              renderSubtitleProbeResult(importForm.audioSource, { switchTab: false }),
+                            )
                           : null,
                       ),
                       h(
@@ -5424,16 +5569,33 @@ window.__ModuleLoader__.load({
                     )
                   : null,
                 h(
-                  'label',
+                  'div',
                   { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
                   h('span', { className: 'avw-hint' }, t('newTask.source')),
-                  h('input', {
-                    className: 'avw-input',
-                    style: { width: '100%' },
-                    placeholder: t('newTask.sourcePlaceholder'),
-                    value: newTaskForm.source,
-                    onChange: (ev) => setNewTaskForm((prev) => ({ ...prev, source: ev.target.value })),
-                  }),
+                  h(
+                    'div',
+                    { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' } },
+                    h('input', {
+                      className: 'avw-input',
+                      style: { flex: '1 1 200px', minWidth: 0 },
+                      placeholder: t('newTask.sourcePlaceholder'),
+                      value: newTaskForm.source,
+                      onChange: (ev) => setNewTaskForm((prev) => ({ ...prev, source: ev.target.value })),
+                    }),
+                    newTaskForm.source.trim()
+                      ? h(
+                          'button',
+                          {
+                            className: 'avw-btn avw-btn-sm',
+                            type: 'button',
+                            disabled: newTaskSubmitting || subProbeState.loading,
+                            onClick: () => void handleProbeSubtitles(newTaskForm.source),
+                          },
+                          subProbeState.loading && subProbeState.source === newTaskForm.source.trim() ? t('sub.probing') : t('sub.probe'),
+                        )
+                      : null,
+                  ),
+                  renderSubtitleProbeResult(newTaskForm.source, { switchTab: true }),
                 ),
                 h(
                   'label',

@@ -15,6 +15,8 @@
  * - POST /api/dsh-av-transcribe/start                 (create a new transcription task)
  * - POST /api/dsh-av-transcribe/import-draft          (import existing transcript/subtitle draft)
  * - POST /api/dsh-av-transcribe/upload-audio          (stream audio/video upload for an imported task)
+ * - POST /api/dsh-av-transcribe/probe-subtitles       (detect embedded subtitle tracks in local video)
+ * - POST /api/dsh-av-transcribe/extract-subtitle      (extract embedded text subtitle track to SRT)
  * - POST /api/dsh-av-transcribe/draft                 (save human edited draft)
  * - POST /api/dsh-av-transcribe/reproofread           (re-run AI proofreading from cached ASR)
  * - POST /api/dsh-av-transcribe/confirm               (human confirmation + async format)
@@ -55,6 +57,8 @@ function errorStatusFromCode(code) {
     case 'AV_INVALID_ARGS':
     case 'AV_INVALID_SOURCE':
     case 'AV_INVALID_TERMS':
+    case 'AV_SUBTITLE_UNSUPPORTED':
+    case 'AV_SUBTITLE_EMPTY':
     case 'AV_PROFILE_NOT_FOUND':
     case 'AV_PROFILE_DISABLED':
     case 'AV_CREDENTIAL_MISSING':
@@ -67,6 +71,7 @@ function errorStatusFromCode(code) {
     case 'AV_TASK_NOT_FOUND':
     case 'AV_AUDIO_NOT_FOUND':
     case 'AV_ARTIFACT_MISSING':
+    case 'AV_SUBTITLE_NOT_FOUND':
       return 404
     case 'AV_ALREADY_CONFIRMED':
     case 'AV_ASR_NOT_READY':
@@ -330,6 +335,38 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
           if (tempFilePath) {
             await rm(tempFilePath, { force: true }).catch(() => {})
           }
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/probe-subtitles`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const body = await readJsonBody(request)
+          const source = typeof body.source === 'string' ? body.source.trim() : ''
+          const res = await orchestrator.probeSubtitles({ source })
+          return jsonResponse({ ok: true, ...res }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /probe-subtitles')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/extract-subtitle`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const body = await readJsonBody(request)
+          const source = typeof body.source === 'string' ? body.source.trim() : ''
+          const rawIdx = body.streamIndex
+          const streamIndex = Number.isInteger(rawIdx) && rawIdx >= 0 ? rawIdx : undefined
+          const res = await orchestrator.extractSubtitle({ source, streamIndex })
+          return jsonResponse({ ok: true, ...res }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /extract-subtitle')
         }
       },
     },

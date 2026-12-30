@@ -40,6 +40,7 @@ export function taskPaths(outputRoot, taskId) {
     asrPrimaryDir: join(dir, 'asr', 'primary'),
     asrPrimaryTxt: join(dir, 'asr', 'primary.txt'),
     asrReportJson: join(dir, 'asr', 'report.json'),
+    asrEmbeddedSrt: join(dir, 'asr', 'embedded.srt'),
     proofreadDir: join(dir, 'proofread'),
     proofreadAttemptsDir: join(dir, 'proofread', 'attempts'),
     proofreadRawTxt: join(dir, 'proofread', 'raw.txt'),

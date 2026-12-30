@@ -7,6 +7,39 @@ import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { ENCODER_BY_FORMAT } from './config.js'
 
+const TEXT_SUBTITLE_CODECS = new Set([
+  'subrip',
+  'srt',
+  'ass',
+  'ssa',
+  'mov_text',
+  'webvtt',
+  'text',
+  'tx3g',
+  'jacosub',
+  'microdvd',
+  'realtext',
+  'sami',
+  'subviewer',
+  'subviewer1',
+  'vplayer',
+  'mpl2',
+  'pjs',
+  'stl',
+  'ttml',
+])
+
+const BITMAP_SUBTITLE_CODECS = new Set([
+  'hdmv_pgs_subtitle',
+  'pgssub',
+  'dvd_subtitle',
+  'dvdsub',
+  'dvb_subtitle',
+  'dvbsub',
+  'xsub',
+  'vobsub',
+])
+
 function runProcess(bin, args, { signal } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -149,4 +182,111 @@ export async function encodeUploadChunk({
   args.push(outPath)
   await runProcess(ffmpegPath, args, { signal })
   return outPath
+}
+
+/**
+ * Parse subtitle streams from `ffmpeg -hide_banner -i <file>` stderr output.
+ * Strictly avoids `ffprobe`.
+ */
+export function parseSubtitleStreamsFromStderr(stderr) {
+  const lines = String(stderr ?? '').replace(/\r\n?/g, '\n').split('\n')
+  const tracks = []
+  let subtitleIndex = 0
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]
+    const m = /^\s*Stream\s+#\d+:(\d+)(?:\[[^\]]*\])?(?:\(([^)]+)\))?:\s*Subtitle:\s*([A-Za-z0-9_+-]+)(.*)$/i.exec(line)
+    if (!m) continue
+    const streamIndex = Number(m[1])
+    const language = (m[2] ?? '').trim() || 'und'
+    const codec = (m[3] ?? '').trim().toLowerCase()
+    const tail = m[4] ?? ''
+    const isDefault = /\(default\)/i.test(tail)
+    const isForced = /\(forced\)/i.test(tail)
+
+    let title = ''
+    // Look ahead inside the stream's indented Metadata block for a `title` tag
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const sub = lines[j]
+      if (/^\s*Stream\s+#/i.test(sub) || /^\S/.test(sub)) break
+      const tm = /^\s*title\s*:\s*(.+?)\s*$/i.exec(sub)
+      if (tm) {
+        title = tm[1].trim()
+        break
+      }
+    }
+
+    const isBitmap = BITMAP_SUBTITLE_CODECS.has(codec)
+    const extractable = !isBitmap && TEXT_SUBTITLE_CODECS.has(codec)
+    tracks.push({
+      streamIndex,
+      subtitleIndex,
+      mapSpec: `0:${streamIndex}`,
+      language,
+      codec,
+      ...(title ? { title } : {}),
+      isDefault,
+      isForced,
+      extractable,
+      ...(isBitmap ? { reason: 'bitmap_ocr_required' } : !extractable ? { reason: 'unsupported_codec' } : {}),
+    })
+    subtitleIndex += 1
+  }
+  return tracks
+}
+
+/**
+ * Probe embedded subtitle tracks from a local media file using `ffmpeg -i` (zero `ffprobe`).
+ */
+export async function probeTextSubtitleTracks({ ffmpegPath, sourcePath, signal }) {
+  const args = ['-hide_banner', '-nostdin', '-i', sourcePath]
+  let stderr = ''
+  try {
+    const res = await runProcess(ffmpegPath, args, { signal })
+    stderr = res.stderr
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err
+    // `ffmpeg -i <file>` with no output file normally exits with code 1 after printing streams
+    if (typeof err?.stderr === 'string' && err.stderr.includes('Input #')) {
+      stderr = err.stderr
+    } else {
+      throw err
+    }
+  }
+  return { tracks: parseSubtitleStreamsFromStderr(stderr) }
+}
+
+/**
+ * Extract one text subtitle track from a local media file into a clean SRT file.
+ */
+export async function extractSubtitleToSrt({
+  ffmpegPath,
+  ffmpegThreads = 2,
+  sourcePath,
+  streamIndex,
+  outSrtPath,
+  signal,
+}) {
+  if (!Number.isInteger(streamIndex) || streamIndex < 0) {
+    throw new Error(`Invalid subtitle streamIndex: ${streamIndex}`)
+  }
+  await mkdir(dirname(outSrtPath), { recursive: true })
+  const args = [
+    '-hide_banner',
+    '-nostdin',
+    '-y',
+    '-threads',
+    String(ffmpegThreads),
+    '-i',
+    sourcePath,
+    '-map',
+    `0:${streamIndex}`,
+    '-map_metadata',
+    '-1',
+    '-c:s',
+    'srt',
+    outSrtPath,
+  ]
+  await runProcess(ffmpegPath, args, { signal })
+  return outSrtPath
 }

@@ -17,7 +17,13 @@ import { copyFile, lstat, mkdir, readdir, readFile, realpath, rm, stat } from 'n
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { normalizeLlmOverride, resolveStageCandidates, snapshotAvConfig, validateStaticConfig } from './config.js'
 import { parseImportedTranscript } from './draft-import.js'
-import { checkFfmpegCapabilities, encodeUploadChunk, extractAudioToWav } from './ffmpeg.js'
+import {
+  checkFfmpegCapabilities,
+  encodeUploadChunk,
+  extractAudioToWav,
+  extractSubtitleToSrt,
+  probeTextSubtitleTracks,
+} from './ffmpeg.js'
 import {
   acquireTaskLocks,
   atomicWriteFile,
@@ -1306,6 +1312,40 @@ export function createOrchestrator({
           outWavPath: paths.audioWav,
           signal,
         })
+        // Best-effort: preserve any extractable embedded text subtitle instead of silently discarding it
+        if (!(await fileExists(paths.asrEmbeddedSrt))) {
+          try {
+            const { tracks } = await probeTextSubtitleTracks({
+              ffmpegPath: cfg.ffmpegPath,
+              sourcePath: task.source,
+              signal,
+            })
+            const extractable = tracks.filter((tr) => tr.extractable)
+            if (extractable.length > 0) {
+              const chosen = extractable.find((tr) => tr.isDefault) ?? extractable[0]
+              await extractSubtitleToSrt({
+                ffmpegPath: cfg.ffmpegPath,
+                ffmpegThreads: cfg.ffmpegThreads,
+                sourcePath: task.source,
+                streamIndex: chosen.streamIndex,
+                outSrtPath: paths.asrEmbeddedSrt,
+                signal,
+              })
+              task.embeddedSubtitles = {
+                count: extractable.length,
+                archivedTrack: chosen,
+                archivedPath: paths.asrEmbeddedSrt,
+              }
+              task.warnings = [
+                ...(task.warnings ?? []),
+                `检测到 ${extractable.length} 条内嵌文本字幕，已自动备份默认字幕轨（stream #0:${chosen.streamIndex}, ${chosen.language}/${chosen.codec}）到 asr/embedded.srt`,
+              ]
+              await saveTask(outputRoot, task)
+            }
+          } catch (subErr) {
+            logger?.warn?.(`dsh-av-transcribe embedded subtitle backup skipped for ${taskId}: ${subErr?.message ?? subErr}`)
+          }
+        }
       }
 
       // 2. Plan silence-aware overlapping chunks from WAV master
@@ -2823,6 +2863,87 @@ export function createOrchestrator({
   }
 
   /**
+   * Probe embedded subtitle tracks from a local video/media file (zero `ffprobe`).
+   */
+  async function probeSubtitles({ source }) {
+    const trimmed = String(source ?? '').trim()
+    if (!trimmed) {
+      throw makeError('AV_INVALID_SOURCE', 'source path is required')
+    }
+    if (isUrlString(trimmed)) {
+      throw makeError('AV_INVALID_SOURCE', 'URLs are not supported; source must be a local absolute file path')
+    }
+    if (!isAbsolute(trimmed)) {
+      throw makeError('AV_INVALID_SOURCE', 'source must be an absolute local file path')
+    }
+    if (!(await isRegularFile(trimmed))) {
+      throw makeError('AV_INVALID_SOURCE', `source file does not exist or is not a regular file: ${trimmed}`)
+    }
+    const cfg = readConfig()
+    const { tracks } = await probeTextSubtitleTracks({
+      ffmpegPath: cfg.ffmpegPath,
+      sourcePath: trimmed,
+    })
+    return { source: trimmed, tracks }
+  }
+
+  /**
+   * Extract a selected text subtitle track from a local video file as SRT text
+   * so it can be loaded directly into the Import Draft editor (zero ASR cost).
+   */
+  async function extractSubtitle({ source, streamIndex }) {
+    const { source: cleanSource, tracks } = await probeSubtitles({ source })
+    const extractable = tracks.filter((tr) => tr.extractable)
+    if (extractable.length === 0) {
+      throw makeError('AV_SUBTITLE_NOT_FOUND', 'No extractable text subtitle tracks found in this media file')
+    }
+    const chosen =
+      Number.isInteger(streamIndex) && streamIndex >= 0
+        ? tracks.find((tr) => tr.streamIndex === streamIndex)
+        : extractable.find((tr) => tr.isDefault) ?? extractable[0]
+    if (!chosen) {
+      throw makeError('AV_SUBTITLE_NOT_FOUND', `Subtitle stream #0:${streamIndex} not found`)
+    }
+    if (!chosen.extractable) {
+      throw makeError(
+        'AV_SUBTITLE_UNSUPPORTED',
+        `Subtitle stream #0:${chosen.streamIndex} (${chosen.codec}) is not a text subtitle track and cannot be extracted without OCR`,
+      )
+    }
+
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    await mkdir(cfg.outputRoot, { recursive: true })
+    const tmpSrt = join(cfg.outputRoot, `.tmp-sub-${Date.now()}-${randomBytes(4).toString('hex')}.srt`)
+    try {
+      await extractSubtitleToSrt({
+        ffmpegPath: cfg.ffmpegPath,
+        ffmpegThreads: cfg.ffmpegThreads,
+        sourcePath: cleanSource,
+        streamIndex: chosen.streamIndex,
+        outSrtPath: tmpSrt,
+      })
+      const rawSrt = await readFile(tmpSrt, 'utf8')
+      const parsed = parseImportedTranscript(rawSrt, { format: 'srt' })
+      if (parsed.segments.length === 0) {
+        throw makeError('AV_SUBTITLE_EMPTY', 'Extracted subtitle track contains no text cues')
+      }
+      return {
+        source: cleanSource,
+        track: chosen,
+        format: 'srt',
+        text: rawSrt,
+        cueCount: parsed.segments.length,
+        durationSeconds: parsed.durationSeconds,
+      }
+    } finally {
+      await rm(tmpSrt, { force: true }).catch(() => {})
+    }
+  }
+
+  /**
    * Convert a temporary uploaded audio/video file inside the task directory into
    * `audio.wav` (16kHz mono PCM16, metadata stripped) and update `chunks/manifest.json`.
    */
@@ -2890,6 +3011,8 @@ export function createOrchestrator({
     getProofreadDiff,
     startOrResume,
     importDraft,
+    probeSubtitles,
+    extractSubtitle,
     prepareAudioUploadTarget,
     attachUploadedAudio,
     getStatus,

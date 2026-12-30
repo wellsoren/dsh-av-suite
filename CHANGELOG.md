@@ -6,6 +6,12 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.8.1 / `dsh-av-transcribe` 0.7.1 / `dsh-media-models` 0.4.1 (2026-12-30)
+- **Embedded Subtitle Detection & Extraction (Zero `ffprobe`)**: Added `parseSubtitleStreamsFromStderr()`, `probeTextSubtitleTracks()`, and `extractSubtitleToSrt()` in `lib/ffmpeg.js` using `ffmpeg -i` (never calls `ffprobe`). Text codecs (`subrip`/`srt`, `ass`, `ssa`, `mov_text`, `webvtt`, `tx3g`, etc.) are classified as extractable; bitmap tracks (`hdmv_pgs_subtitle`, `dvd_subtitle`, etc.) are surfaced as requiring OCR.
+- **Backend Endpoints & Automatic Backup**: Added `POST /api/dsh-av-transcribe/probe-subtitles` and `POST /api/dsh-av-transcribe/extract-subtitle`. During normal video transcription (`executeTranscribePipeline`), if extractable text subtitles are present, the default/first track is now automatically backed up to `asr/embedded.srt` instead of being silently discarded.
+- **Workbench UI**: Added **Detect Subtitles (`检测内嵌字幕`)** in both **Transcribe Media** (with one-click **Use for Proofread (No ASR)** jump into Import Draft preserving the video path) and **Import Draft** (with **Fill into Draft**).
+- **Tests**: Added stderr parser unit tests plus real `ffmpeg`-muxed MKV embedded-SRT probe/extract/backup integration tests and UI assertions.
+
 ## `dsh-av-suite` 0.8.0 / `dsh-av-transcribe` 0.7.0 / `dsh-media-models` 0.4.1 (2026-12-30)
 - **Import Existing Drafts & Timestamped Subtitles**: Added a **Import Draft (`导入已有草稿`)** tab inside the **New Task** modal (pinned `.avw-modal-tabs` outside the scrollable body), allowing users to paste text or pick local `.srt`, `.vtt`, `.lrc`, `.txt`, or `.md` files directly without running ASR (zero ASR cost).
 - **Subtitle Timestamp Parsing & Exact Sync (`lib/draft-import.js`)**: Automatically detects and parses SRT, WebVTT (including `NOTE`/`STYLE` skipping and `<v Speaker>` normalization), LRC (multi-tag & `[offset:]`), and timestamped plain text (`[HH:MM:SS] ...`, `MM:SS - MM:SS ...`, requiring ≥2 lines to avoid false positives). Subtitle cues are persisted into `asr/primary/chunk-0000.json` + `chunks/manifest.json` (`timingSource: 'imported_subtitle'`), immediately unlocking exact lyric-sync playback, suspect timestamp alignment, and one-click audio jump.
