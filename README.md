@@ -2,7 +2,7 @@
 
 为 DeepSeek Harness（DSH）提供**单一侧栏入口的音视频转写工作台**，以及其内置的语音识别模型配置与确定性本地转写编排能力。
 
-- 版本：`0.6.0`（`dsh-av-transcribe` `0.5.0` / `dsh-media-models` `0.4.0`，变更记录见 [CHANGELOG.md](CHANGELOG.md)）
+- 版本：`0.6.1`（`dsh-av-transcribe` `0.5.1` / `dsh-media-models` `0.4.1`，变更记录见 [CHANGELOG.md](CHANGELOG.md)）
 - 已验证环境：Linux（Node `v24.22.3`、DSH `0.3.0-rc.4`、`ffmpeg 9.1` 静态版；已完成单元/集成测试与短音频全链路实测，1 小时以上长音频与跨平台尚未实测）
 
 ## 简介与作用
@@ -86,7 +86,7 @@ dsh plugin --profile web remove dsh-av-suite
 
 ## 性能与安全
 
-- 本地单元测试：`36/36` 通过（耗时约 `4.2s`，含本地 `ffmpeg` 抽音、FLAC 编码、工作台路由、HTTP Range 206/416、`verbose_json` 回退与跨稿时间戳映射、静音停顿检测、跨提供商 LLM 回退/402 降级、`llm-options` 缓存与超时隔离、校对版本归档 A/B 对比、定稿重开修改、新建任务路由、路径穿越防护，以及“单一侧栏入口 + 内嵌 ASR 设置面板”的客户端注册检查、厂商列表/二级编辑页与可编辑厂商名保存）。
+- 本地单元测试：`37/37` 通过（耗时约 `2.1s`，含本地 `ffmpeg` 抽音、FLAC 编码、工作台路由、HTTP Range 206/416、`verbose_json` 回退与跨稿时间戳映射、静音停顿检测、跨提供商 LLM 回退/402 降级、`llm-options` 缓存与超时隔离、校对版本归档 A/B 对比、定稿重开修改、新建任务路由、路径穿越防护，以及“单一侧栏入口 + 内嵌 ASR 设置面板”的客户端注册检查、厂商列表/二级编辑页与可编辑厂商名保存、弹窗标签栏固定与跟随默认模型布局回归）。
 - 密钥不落配置、不入日志、不回传浏览器；错误信息与路由响应均经过脱敏与字段白名单过滤。
 - 侧栏 API（`POST /api/dsh-media-models/test-connection` 及 `/api/dsh-av-transcribe/*`）通过 DSH `ctx.connection.fetch.register()` 注册，复用宿主同源/可信主机鉴权，不依赖回环地址白名单。
 - 音频流路由严格校验 `taskId` 与符号链接，防止目录穿越；`audio.wav` 按 HTTP `Range` 分片流式读取，不将整段长音频读入内存。

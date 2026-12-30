@@ -2,7 +2,7 @@
 
 A DeepSeek Harness (DSH) suite bundle that provides a **single-sidebar audio/video transcription workbench** with built-in speech-recognition model settings and a deterministic local transcription orchestrator.
 
-- Version: `0.6.0` (`dsh-av-transcribe` `0.5.0` / `dsh-media-models` `0.4.0`, see [CHANGELOG.md](CHANGELOG.md))
+- Version: `0.6.1` (`dsh-av-transcribe` `0.5.1` / `dsh-media-models` `0.4.1`, see [CHANGELOG.md](CHANGELOG.md))
 - Verified environment: Linux (Node `v24.22.3`, DSH `0.3.0-rc.4`, `ffmpeg 9.1` static build; unit/integration tests and short-audio end-to-end run passed; 1h+ long audio and macOS/Windows not yet verified)
 
 ## Overview
@@ -84,7 +84,7 @@ See [Instructions.en.md](Instructions.en.md) for architecture details, configura
 
 ## Performance and Security
 
-- Local test suite: `36/36` passing in `~4.2s` (including local `ffmpeg` extraction, FLAC encoding, workbench routes, HTTP Range 206/416, `verbose_json` fallback & cross-track timestamp projection, silence-pause detection, cross-provider LLM fallback on 401/402, `llm-options` caching/timeout isolation, proofread archive A/B diff, reopen confirmed task, new-task route, traversal protection, client registration checks for the single sidebar entry plus embedded ASR settings panel, and the provider list/detail flow with editable provider name persistence).
+- Local test suite: `37/37` passing in `~2.1s` (including local `ffmpeg` extraction, FLAC encoding, workbench routes, HTTP Range 206/416, `verbose_json` fallback & cross-track timestamp projection, silence-pause detection, cross-provider LLM fallback on 401/402, `llm-options` caching/timeout isolation, proofread archive A/B diff, reopen confirmed task, new-task route, traversal protection, client registration checks for the single sidebar entry plus embedded ASR settings panel, the provider list/detail flow with editable provider name persistence, and settings modal pinned-tabs/mobile follow-default layout checks).
 - Zero secrets stored in plugin config, logs, errors, or browser responses; the test route strictly whitelists request fields and ignores any injected raw key.
 - `POST /api/dsh-media-models/test-connection` and `/api/dsh-av-transcribe/*` are registered through `ctx.connection.fetch.register()`, automatically inheriting DSH Host/Origin trust checks and owner authentication (no loopback-only hacks; works behind `--trusted-host` proxies and Desktop).
 - Audio streaming validates `taskId`, rejects symlinks/path traversal, and streams byte ranges directly from disk via HTTP `Range` without buffering whole recordings in memory.

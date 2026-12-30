@@ -937,6 +937,7 @@ window.__ModuleLoader__.load({
   align-items: center;
   gap: 2px;
   flex-wrap: nowrap;
+  flex-shrink: 0;
   overflow-x: auto;
   max-width: 100%;
   scrollbar-width: none;
@@ -1326,27 +1327,75 @@ window.__ModuleLoader__.load({
   box-shadow: 0 18px 48px rgba(0,0,0,0.22);
   overflow: hidden;
 }
+.avw-modal.is-wide {
+  width: min(900px, 96vw);
+}
+.avw-modal.is-compact {
+  width: min(580px, 96vw);
+}
 .avw-modal-head {
+  flex-shrink: 0;
   padding: 14px 18px;
   border-bottom: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.18));
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 6px;
+}
+.avw-modal-head-top {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+.avw-modal-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 .avw-modal-title {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
+  min-width: 0;
+}
+.avw-modal-sub {
+  line-height: 1.45;
+}
+.avw-modal-tabs {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.18));
+  background: var(--dsw-alias-bg-base, #ffffff);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.avw-modal-tabs::-webkit-scrollbar {
+  display: none;
+}
+.avw-modal-tabs .avw-tab {
+  height: 38px;
+  padding: 0 12px;
+  font-size: 13px;
+  flex-shrink: 0;
 }
 .avw-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 14px 18px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 .avw-modal-foot {
+  flex-shrink: 0;
   padding: 12px 18px;
   border-top: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.18));
   display: flex;
@@ -1355,7 +1404,15 @@ window.__ModuleLoader__.load({
   gap: 8px;
   flex-wrap: wrap;
 }
+.avw-modal-foot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
 .avw-settings-pane {
+  flex-shrink: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1368,12 +1425,104 @@ window.__ModuleLoader__.load({
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+}
+.avw-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.avw-stage-head > strong {
+  min-width: 0;
+}
+.avw-stage-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.avw-follow-default-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.avw-check-label {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 12.5px;
+  line-height: 1.45;
+  min-width: 0;
+}
+.avw-check-label input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+}
+.avw-model-chip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+  line-height: 1.4;
+  padding: 2px 8px;
+}
+.avw-cand-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+.avw-cand-head .avw-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.45;
+}
+.avw-cand-head .avw-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .avw-cand-row {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr) auto;
   gap: 6px;
   align-items: center;
+  min-width: 0;
+}
+.avw-cand-row .avw-select,
+.avw-cand-row .avw-input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.avw-cand-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.avw-stage-params {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 12px;
+}
+.avw-stage-param {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
 }
 @media (max-width: 640px) {
   .avw-cand-row {
@@ -1787,11 +1936,79 @@ window.__ModuleLoader__.load({
     border-radius: 16px 16px 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
+  .avw-modal.is-wide,
+  .avw-modal.is-compact {
+    width: 100%;
+  }
   .avw-modal-head,
   .avw-modal-body,
   .avw-modal-foot {
     padding-left: 14px;
     padding-right: 14px;
+  }
+  .avw-modal-head {
+    padding-top: 12px;
+    padding-bottom: 10px;
+  }
+  .avw-modal-head-actions .avw-btn-sm {
+    min-height: 30px;
+    padding: 0 9px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .avw-modal-tabs {
+    padding: 0 14px;
+  }
+  .avw-modal-tabs .avw-tab {
+    height: 40px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+  .avw-modal-foot .avw-hint {
+    flex: 1 1 120px;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+  .avw-modal-foot-asr .avw-hint {
+    flex-basis: 100%;
+  }
+  .avw-modal-foot-asr .avw-btn {
+    margin-left: auto;
+  }
+  .avw-follow-default-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .avw-follow-default-row .avw-model-chip,
+  .avw-follow-default-row .avw-hint {
+    margin-left: 22px;
+    max-width: calc(100% - 22px);
+  }
+  .avw-cand-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.18));
+    border-radius: 8px;
+    background: var(--dsw-alias-bg-base, #ffffff);
+  }
+  .avw-cand-actions {
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .avw-stage-params {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+  .avw-stage-param {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .avw-stage-param .avw-input {
+    width: 100% !important;
   }
 }
 `
@@ -3558,11 +3775,11 @@ window.__ModuleLoader__.load({
             { className: 'avw-stage-card' },
             h(
               'div',
-              { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+              { className: 'avw-stage-head' },
               h('strong', { style: { fontSize: '13px' } }, title),
               h(
                 'label',
-                { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px' } },
+                { className: 'avw-stage-toggle' },
                 h('input', {
                   type: 'checkbox',
                   checked: st.enabled,
@@ -3572,16 +3789,20 @@ window.__ModuleLoader__.load({
               ),
             ),
             h(
-              'label',
-              { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px' } },
-              h('input', {
-                type: 'checkbox',
-                checked: st.followDefault,
-                onChange: (ev) => updateStageDraft(stageKey, { followDefault: ev.target.checked }),
-              }),
-              h('span', null, t('llm.followDefaultToggle')),
+              'div',
+              { className: 'avw-follow-default-row' },
+              h(
+                'label',
+                { className: 'avw-check-label' },
+                h('input', {
+                  type: 'checkbox',
+                  checked: st.followDefault,
+                  onChange: (ev) => updateStageDraft(stageKey, { followDefault: ev.target.checked }),
+                }),
+                h('span', null, t('llm.followDefaultToggle')),
+              ),
               defSel
-                ? h('span', { className: 'avw-badge avw-badge-accent avw-mono' }, `${defSel.provider}/${defSel.model}`)
+                ? h('span', { className: 'avw-badge avw-badge-accent avw-mono avw-model-chip' }, `${defSel.provider}/${defSel.model}`)
                 : h('span', { className: 'avw-hint' }, `(${t('llm.noDefaultSelected')})`),
             ),
             h(
@@ -3589,7 +3810,7 @@ window.__ModuleLoader__.load({
               { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
               h(
                 'div',
-                { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+                { className: 'avw-cand-head' },
                 h('span', { className: 'avw-hint' }, t('llm.candidatesTitle')),
                 h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => addCandidateRow(stageKey) }, `+ ${t('action.addCandidate')}`),
               ),
@@ -3651,7 +3872,7 @@ window.__ModuleLoader__.load({
                           ),
                       h(
                         'div',
-                        { style: { display: 'inline-flex', gap: '4px' } },
+                        { className: 'avw-cand-actions' },
                         models.length > 0
                           ? h(
                               'button',
@@ -3672,10 +3893,10 @@ window.__ModuleLoader__.load({
             ),
             h(
               'div',
-              { style: { display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', fontSize: '12px' } },
+              { className: 'avw-stage-params' },
               h(
                 'label',
-                { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+                { className: 'avw-stage-param' },
                 h('span', { className: 'avw-hint' }, t('llm.unitMaxChars')),
                 h('input', {
                   className: 'avw-input',
@@ -3689,7 +3910,7 @@ window.__ModuleLoader__.load({
               ),
               h(
                 'label',
-                { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+                { className: 'avw-stage-param' },
                 h('span', { className: 'avw-hint' }, t('llm.maxAttempts')),
                 h('input', {
                   className: 'avw-input',
@@ -3735,60 +3956,59 @@ window.__ModuleLoader__.load({
             h(
               'div',
               {
-                className: 'avw-modal',
-                style: { width: settingsTab === 'asr' ? 'min(900px, 96vw)' : 'min(760px, 96vw)' },
+                className: `avw-modal${settingsTab === 'asr' ? ' is-wide' : ''}`,
               },
               h(
                 'div',
                 { className: 'avw-modal-head' },
                 h(
                   'div',
-                  null,
+                  { className: 'avw-modal-head-top' },
                   h('h3', { className: 'avw-modal-title' }, t('llm.settingsTitle')),
-                  h('div', { className: 'avw-hint' }, t('llm.settingsSubtitle')),
+                  h(
+                    'div',
+                    { className: 'avw-modal-head-actions' },
+                    settingsTab === 'llm'
+                      ? h(
+                          'button',
+                          { className: 'avw-btn avw-btn-sm', type: 'button', disabled: loadingLlmOptions, onClick: () => void loadLlmOptions({ refresh: true }) },
+                          loadingLlmOptions ? t('label.loading') : t('action.refreshModels'),
+                        )
+                      : null,
+                    h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => setSettingsOpen(false) }, t('action.close')),
+                  ),
+                ),
+                h('div', { className: 'avw-hint avw-modal-sub' }, t('llm.settingsSubtitle')),
+              ),
+              h(
+                'div',
+                { className: 'avw-modal-tabs', role: 'tablist' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': settingsTab === 'llm',
+                    className: `avw-tab${settingsTab === 'llm' ? ' is-active' : ''}`,
+                    onClick: () => setSettingsTab('llm'),
+                  },
+                  t('settings.tab.llm'),
                 ),
                 h(
-                  'div',
-                  { style: { display: 'flex', gap: '6px' } },
-                  settingsTab === 'llm'
-                    ? h(
-                        'button',
-                        { className: 'avw-btn avw-btn-sm', type: 'button', disabled: loadingLlmOptions, onClick: () => void loadLlmOptions({ refresh: true }) },
-                        loadingLlmOptions ? t('label.loading') : t('action.refreshModels'),
-                      )
-                    : null,
-                  h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => setSettingsOpen(false) }, t('action.close')),
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': settingsTab === 'asr',
+                    className: `avw-tab${settingsTab === 'asr' ? ' is-active' : ''}`,
+                    onClick: () => setSettingsTab('asr'),
+                  },
+                  t('settings.tab.asr'),
                 ),
               ),
               h(
                 'div',
                 { className: 'avw-modal-body' },
-                h(
-                  'div',
-                  { className: 'avw-tabs', role: 'tablist' },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      role: 'tab',
-                      'aria-selected': settingsTab === 'llm',
-                      className: `avw-tab${settingsTab === 'llm' ? ' is-active' : ''}`,
-                      onClick: () => setSettingsTab('llm'),
-                    },
-                    t('settings.tab.llm'),
-                  ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      role: 'tab',
-                      'aria-selected': settingsTab === 'asr',
-                      className: `avw-tab${settingsTab === 'asr' ? ' is-active' : ''}`,
-                      onClick: () => setSettingsTab('asr'),
-                    },
-                    t('settings.tab.asr'),
-                  ),
-                ),
                 h(
                   'div',
                   { className: 'avw-settings-pane', style: { display: settingsTab === 'llm' ? 'flex' : 'none' } },
@@ -3827,7 +4047,7 @@ window.__ModuleLoader__.load({
                     h('span', { className: 'avw-hint' }, settingsNs ? `namespace: ${settingsNs}` : ''),
                     h(
                       'div',
-                      { style: { display: 'flex', gap: '8px' } },
+                      { className: 'avw-modal-foot-actions' },
                       h('button', { className: 'avw-btn', type: 'button', onClick: () => setSettingsOpen(false) }, t('action.cancel')),
                       h(
                         'button',
@@ -3843,7 +4063,7 @@ window.__ModuleLoader__.load({
                   )
                 : h(
                     'div',
-                    { className: 'avw-modal-foot' },
+                    { className: 'avw-modal-foot avw-modal-foot-asr' },
                     h('span', { className: 'avw-hint' }, t('settings.asrHint')),
                     h('button', { className: 'avw-btn', type: 'button', onClick: () => setSettingsOpen(false) }, t('action.close')),
                   ),
@@ -4050,17 +4270,17 @@ window.__ModuleLoader__.load({
             { className: 'avw-modal-backdrop', onClick: (ev) => { if (ev.target === ev.currentTarget) setNewTaskOpen(false) } },
             h(
               'div',
-              { className: 'avw-modal', style: { width: 'min(580px, 96vw)' } },
+              { className: 'avw-modal is-compact' },
               h(
                 'div',
                 { className: 'avw-modal-head' },
                 h(
                   'div',
-                  null,
+                  { className: 'avw-modal-head-top' },
                   h('h3', { className: 'avw-modal-title' }, t('newTask.title')),
-                  h('div', { className: 'avw-hint' }, t('newTask.subtitle')),
+                  h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => setNewTaskOpen(false) }, t('action.close')),
                 ),
-                h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => setNewTaskOpen(false) }, t('action.close')),
+                h('div', { className: 'avw-hint avw-modal-sub' }, t('newTask.subtitle')),
               ),
               h(
                 'div',

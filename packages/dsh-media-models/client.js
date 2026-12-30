@@ -642,6 +642,18 @@ window.__ModuleLoader__.load({
 .mm-root.is-embedded .mm-header > div:first-child {
   display: none;
 }
+@media (max-width: 768px) {
+  .mm-input {
+    font-size: 16px;
+    height: 36px;
+  }
+  .mm-root.is-embedded .mm-card {
+    padding: 12px;
+  }
+  .mm-root.is-embedded .mm-model-draft-card {
+    padding: 10px;
+  }
+}
 `
 
     function findMediaNamespace(describeResult) {

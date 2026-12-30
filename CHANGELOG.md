@@ -6,6 +6,11 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.6.1 / `dsh-av-transcribe` 0.5.1 / `dsh-media-models` 0.4.1 (2026-12-30)
+- **Fixed Model Settings Tabs Collapsing on Mobile**: Moved the **Text Models / Speech Recognition** tab bar (`.avw-modal-tabs`) out of the scrollable `.avw-modal-body` directly under `.avw-modal-head`, and added `flex-shrink: 0` on `.avw-tabs`, `.avw-modal-tabs`, `.avw-modal-head`, `.avw-modal-foot`, and `.avw-settings-pane` (plus `flex: 1 1 auto; min-height: 0` on `.avw-modal-body`). Previously, `.avw-tabs` had `overflow-x: auto` without `flex-shrink: 0` inside the column-flex body, causing the tab bar to collapse to `0px` right after loading finished.
+- **Fixed Text LLM Settings Layout on Mobile**: Separated the `followDefault` checkbox label from the default-model badge (`.avw-follow-default-row` / `.avw-check-label` / `.avw-model-chip`) so long `provider/model` IDs no longer crush the Chinese label into a 1-character-wide vertical column; stacked modal header subtitle full-width below the title/action row (also applied to New Task modal); refined mobile candidate rows, 2-column stage params, footer wrapping, and `16px` / tighter padding for the embedded ASR panel.
+- **Tests**: Added regression checks covering pinned modal tabs (`flex-shrink: 0`) and decoupled `followDefault` label/badge layout.
+
 ## `dsh-av-suite` 0.6.0 / `dsh-media-models` 0.4.0 (2026-12-29)
 - **Two-Level Speech Recognition Settings**: Reworked the embedded ASR panel into a **provider list → Edit Provider** flow. The first level shows provider cards (name, model count, enabled count, key status, default model); **Edit Provider** opens a second-level page with provider fields and the full model list. Added/removed/edited models are saved together with the provider.
 - **Editable Provider Name**: Added optional `providerName` to each ASR profile (validated, max 80 chars). The provider editor pre-fills the current host when no name is set, saves the name to every model in the group, and falls back to the Base URL host when blank. `ctx.mediaModels` profile views now include `providerName` when present.
