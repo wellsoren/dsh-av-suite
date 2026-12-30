@@ -6,6 +6,10 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.8.3 / `dsh-av-transcribe` 0.7.3 / `dsh-media-models` 0.4.1 (2026-12-31)
+- **Fixed Task List Right-Edge Clipping & Mobile Width Overflow**: Switching `.avw-task-item` from `<button>` to `<div>` in `v0.8.2` changed its browser default from `border-box` to `content-box`, causing `width: 100%` plus horizontal padding/borders to overflow by 22px (desktop) / 26px (mobile) and clip status badges, durations, and action icons. Added scoped `box-sizing: border-box` under `.avw-root`, `min-width: 0` / `max-width: 100%` / `overflow-x: hidden` guards on `.avw-shell`, `.avw-sidebar`, `.avw-task-list`, and `.avw-task-item`, `flex: 1 1 auto; min-width: 0` on `.avw-task-name`, and `flex-shrink: 0` on `.avw-badge`.
+- **Tests**: Added CSS regression check in `client-slots.test.mjs` verifying `border-box` sizing and overflow/shrink guards.
+
 ## `dsh-av-suite` 0.8.2 / `dsh-av-transcribe` 0.7.2 / `dsh-media-models` 0.4.1 (2026-12-31)
 - **Task Rename (`POST /api/dsh-av-transcribe/rename`)**: Added `renameTask()` in `lib/orchestrator.js` (per-task `.task.lock` only, so renaming an idle task is never blocked by another running transcription) to update `displayTitle` in `task.json` without touching the original media file on disk. Supports `reset: true` to restore the original filename, strips control characters/newlines, clamps to 120 chars, and exposes `orig_filename` in list/detail responses.
 - **Safe Task Delete (`POST /api/dsh-av-transcribe/delete`)**: Added `deleteTask()` in `lib/orchestrator.js` with `resolveSafeTaskDir()`, `lstat` symlink/non-directory rejection, `realpath` containment under `outputRoot`, active in-process job check, and per-task `.task.lock` check (returns HTTP `409` while running). Removes only the task directory (`<outputRoot>/<taskId>/`), never the original source audio/video file or shared `lexicon.json`.

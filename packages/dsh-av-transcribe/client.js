@@ -654,8 +654,17 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = `
+.avw-root,
+.avw-root *,
+.avw-root *::before,
+.avw-root *::after {
+  box-sizing: border-box;
+}
 .avw-root {
   height: 100%;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   color: var(--dsw-alias-label-primary, #1f2937);
@@ -667,6 +676,9 @@ window.__ModuleLoader__.load({
 }
 .avw-shell {
   flex: 1;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 0;
   display: grid;
   grid-template-columns: 256px minmax(0, 1fr);
@@ -681,7 +693,10 @@ window.__ModuleLoader__.load({
   border-right: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.2));
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
+  overflow: hidden;
   background: var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.025));
 }
 .avw-side-head {
@@ -766,7 +781,10 @@ window.__ModuleLoader__.load({
 }
 .avw-task-list {
   flex: 1;
+  min-width: 0;
+  max-width: 100%;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 6px 8px;
   display: flex;
   flex-direction: column;
@@ -774,7 +792,10 @@ window.__ModuleLoader__.load({
 }
 .avw-task-item {
   position: relative;
+  box-sizing: border-box;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   text-align: left;
   padding: 8px 10px 8px 12px;
   border-radius: 8px;
@@ -786,6 +807,7 @@ window.__ModuleLoader__.load({
   flex-direction: column;
   gap: 3px;
   font: inherit;
+  overflow: hidden;
   transition: background 0.12s ease;
 }
 .avw-task-item:hover {
@@ -805,6 +827,8 @@ window.__ModuleLoader__.load({
   background: var(--dsw-alias-state-business-primary, #2563eb);
 }
 .avw-task-name {
+  flex: 1 1 auto;
+  min-width: 0;
   font-weight: 600;
   font-size: 13px;
   overflow: hidden;
@@ -816,6 +840,7 @@ window.__ModuleLoader__.load({
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
   font-size: 11px;
   color: var(--dsw-alias-label-tertiary, #6b7280);
 }
@@ -978,6 +1003,7 @@ window.__ModuleLoader__.load({
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
   font-size: 11px;
   line-height: 16px;
   padding: 1px 7px;
@@ -6851,7 +6877,7 @@ window.__ModuleLoader__.load({
                           },
                           h(
                             'div',
-                            { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' } },
+                            { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', minWidth: 0 } },
                             h('span', { className: 'avw-task-name', title: item.source_name || item.task_id }, item.source_name || item.task_id),
                             renderStatusBadge(item),
                           ),
