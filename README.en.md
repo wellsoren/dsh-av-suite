@@ -2,7 +2,7 @@
 
 A DeepSeek Harness (DSH) suite bundle that provides a **single-sidebar audio/video transcription workbench** with built-in speech-recognition model settings and a deterministic local transcription orchestrator.
 
-- Version: `0.6.1` (`dsh-av-transcribe` `0.5.1` / `dsh-media-models` `0.4.1`, see [CHANGELOG.md](CHANGELOG.md))
+- Version: `0.7.0` (`dsh-av-transcribe` `0.6.0` / `dsh-media-models` `0.4.1`, see [CHANGELOG.md](CHANGELOG.md))
 - Verified environment: Linux (Node `v24.22.3`, DSH `0.3.0-rc.4`, `ffmpeg 9.1` static build; unit/integration tests and short-audio end-to-end run passed; 1h+ long audio and macOS/Windows not yet verified)
 
 ## Overview
@@ -18,12 +18,12 @@ Key capabilities:
 2. **One entry, unified model settings**: The left sidebar keeps only **Transcripts**; the settings dialog has **Text Models** and **Speech Recognition** tabs. Speech Recognition uses a two-level **Provider list → Edit Provider** flow: browse providers first, then edit the provider name, Base URL, credential, key and multiple models on a detail page; credentials remain write-only via DSH `remote.credentials`.
 3. **Built-in connection testing**: Free `GET /models` check plus an optional 0.5s silent-WAV `/audio/transcriptions` audio probe returning latency, HTTP status, and request ID.
 4. **Deterministic long-audio pipeline**: `ffmpeg` extraction (zero `ffprobe`), silence-aware chunking, overlap anchor deduplication, dynamic resplitting, dual exclusive locks with stale-lock recovery, and unowned background jobs.
-5. **Human proofreading & confirmation workbench**: Left-sidebar **Transcripts** panel with a **New Task** dialog, **LLM default & cross-provider fallback settings** (including "Follow Current Default" and per-action overrides with one-click retry on failure), HTTP Range audio streaming (speed & hotkeys), **lyric-sync sentence follow** (real `verbose_json` segment timestamps with cross-track LCS projection and local silence-pause fallback; click timestamp to seek, click text to edit inline), three token-level diff views plus **archived AI draft A/B comparison**, and one-click confirm + async Markdown formatting.
+5. **Human proofreading, suspects & calibration lexicon**: Left-sidebar **Transcripts** panel uses a **single-ASR → conservative AI proofread (with review suspects) → human confirm** workflow, with a **New Task** dialog, **LLM default & cross-provider fallback settings**, HTTP Range audio streaming (speed & hotkeys), **lyric-sync sentence follow** (`verbose_json` segment timestamps with local silence-pause fallback), **click-to-listen suspects**, a persistent **Calibration Lexicon & Glossary** (active entries guide ASR & proofreading; auto-extracted AI/human replacements enter a pending candidate queue until approved; supports bulk glossary import), and one-click confirm + async Markdown formatting.
 
 ## Use Cases
 
 1. Transcribe hour-long local recordings, interviews, podcasts, or videos with resumable disk checkpoints.
-2. Compare two ASR models side-by-side via deterministic `asr/compare-diff.md`.
+2. Improve domain-specific accuracy over time with conservative AI proofreading, review suspects, and a curated calibration lexicon.
 3. Connect self-hosted local or LAN Faster-Whisper / vLLM / FunASR OpenAI-compatible services without authentication.
 4. Keep one audio/video transcription entry in DSH instead of parallel “Media Models” and “Transcripts” panels.
 

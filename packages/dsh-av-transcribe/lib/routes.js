@@ -19,6 +19,11 @@
  * - POST /api/dsh-av-transcribe/reopen                (re-open confirmed task for editing)
  * - POST /api/dsh-av-transcribe/retry-format          (retry/rerun format on confirmed task)
  * - POST /api/dsh-av-transcribe/resume                (resume failed/cancelled task)
+ * - GET  /api/dsh-av-transcribe/lexicon               (list calibration lexicon & terminology)
+ * - POST /api/dsh-av-transcribe/lexicon/upsert        (create or edit a lexicon entry)
+ * - POST /api/dsh-av-transcribe/lexicon/status        (approve/reject/clear candidate entries)
+ * - POST /api/dsh-av-transcribe/lexicon/delete        (delete a lexicon entry)
+ * - POST /api/dsh-av-transcribe/lexicon/import        (import plain-text glossary)
  */
 import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
@@ -220,7 +225,6 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
           const res = await orchestrator.startOrResume({
             source,
             primaryProfile: typeof body.primaryProfile === 'string' && body.primaryProfile.trim() ? body.primaryProfile.trim() : undefined,
-            compareProfile: typeof body.compareProfile === 'string' ? body.compareProfile.trim() : undefined,
             termsPath: typeof body.termsPath === 'string' && body.termsPath.trim() ? body.termsPath.trim() : undefined,
             language: typeof body.language === 'string' && body.language.trim() ? body.language.trim() : undefined,
             until,
@@ -390,6 +394,83 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
           return jsonResponse({ ok: true, ...res }, 200)
         } catch (err) {
           return errorResponse(err, logger, 'POST /resume')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/lexicon`,
+      methods: ['GET'],
+      requestBody: 'buffered',
+      fetch: async () => {
+        try {
+          const data = await orchestrator.getLexicon()
+          return jsonResponse({ ok: true, ...data }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'GET /lexicon')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/lexicon/upsert`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const body = await readJsonBody(request)
+          const data = await orchestrator.upsertLexicon(body)
+          return jsonResponse({ ok: true, ...data }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /lexicon/upsert')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/lexicon/status`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const body = await readJsonBody(request)
+          const data = await orchestrator.updateLexiconEntryStatus({
+            ids: Array.isArray(body.ids) ? body.ids : [],
+            action: typeof body.action === 'string' ? body.action.trim() : 'activate',
+          })
+          return jsonResponse({ ok: true, ...data }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /lexicon/status')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/lexicon/delete`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const body = await readJsonBody(request)
+          const data = await orchestrator.removeLexiconEntry({
+            id: typeof body.id === 'string' ? body.id.trim() : '',
+          })
+          return jsonResponse({ ok: true, ...data }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /lexicon/delete')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/lexicon/import`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const body = await readJsonBody(request)
+          const data = await orchestrator.importLexicon({
+            text: typeof body.text === 'string' ? body.text : '',
+            defaultStatus: body.defaultStatus === 'candidate' ? 'candidate' : 'active',
+          })
+          return jsonResponse({ ok: true, ...data }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /lexicon/import')
         }
       },
     },

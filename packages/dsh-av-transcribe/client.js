@@ -68,15 +68,53 @@ window.__ModuleLoader__.load({
       'mode.edit': '专注编辑',
       'mode.diff': '差异总览',
       'ref.proofreadDiff': 'AI改动',
-      'ref.compareDiff': '双ASR',
+      'ref.suspects': '疑点',
       'ref.humanDiff': '人工对比',
       'humanBase.draft': '对比 AI 校对稿',
-      'humanBase.primary': '对比主 ASR 原稿',
-      'action.saveAndCompare': '保存草稿并查看对比',
+      'humanBase.primary': '对比 ASR 原稿',
+      'action.saveAndCompare': '保存草稿并对比',
       'empty.noHumanDiff': '尚未保存人工编辑草稿。修改右侧文本并保存后，可在这里逐词对比你改了哪些地方。',
-      'ref.primary': '主ASR',
-      'ref.compare': '对照ASR',
+      'ref.primary': 'ASR原稿',
       'ref.draft': 'AI校对稿',
+      'tab.suspects': '疑点',
+      'label.noSuspects': '本次校对未发现待人工回听疑点。',
+      'label.suspectJump': '定位回听',
+      'label.suspectSuggestion': '参考建议',
+      'label.suspectSourceGuard': '守卫提醒',
+      'label.suspectSourceLlm': 'AI标注',
+      'action.lexicon': '校准词库',
+      'lexicon.title': '校准字词库与术语表',
+      'lexicon.subtitle': '收录人工与 AI 校对过的字词及专有术语。已启用词条会自动注入 ASR 提示与文本校对；自动提取的候选词须人工采纳后才会生效，避免误改自我污染。',
+      'lexicon.tabActive': '已启用词库',
+      'lexicon.tabCandidate': '待确认候选',
+      'lexicon.searchPlaceholder': '搜索正写、误写或备注…',
+      'lexicon.addTitle': '新增 / 编辑词条',
+      'lexicon.correct': '正确写法 / 术语',
+      'lexicon.correctPlaceholder': '例如：Qwen3-ASR-1.7B',
+      'lexicon.wrong': '常见误写（逗号分隔，可选）',
+      'lexicon.wrongPlaceholder': '例如：千问三ASR, 圈三ASR',
+      'lexicon.note': '备注（可选）',
+      'lexicon.notePlaceholder': '如：模型名 / 人名 / 缩写',
+      'lexicon.save': '保存词条',
+      'lexicon.cancelEdit': '取消编辑',
+      'lexicon.importToggle': '批量导入术语表',
+      'lexicon.importPlaceholder': '每行一条，支持：\nQwen3-ASR-1.7B\n圈三ASR => Qwen3-ASR-1.7B\nSiliconFlow | 硅基流东, 矽基流动',
+      'lexicon.importBtn': '导入到已启用词库',
+      'lexicon.approve': '采纳',
+      'lexicon.ignore': '忽略',
+      'lexicon.approveAll': '全部采纳',
+      'lexicon.clearCandidates': '清空候选',
+      'lexicon.clearCandidatesConfirm': '确定清空全部待确认候选词条吗？（不会影响已启用词库）',
+      'lexicon.emptyActive': '暂无已启用词条。可手动新增或批量导入术语表。',
+      'lexicon.emptyCandidate': '暂无待确认候选。运行 AI 校对或保存人工编辑后会自动提取短词替换供你审核。',
+      'lexicon.source.manual': '手动',
+      'lexicon.source.terms_import': '导入',
+      'lexicon.source.human_diff': '人工校对',
+      'lexicon.source.llm': 'AI校对',
+      'lexicon.noRoot': '请先在插件设置中配置 outputRoot 输出目录。',
+      'lexicon.saved': '词条已保存。',
+      'lexicon.imported': '导入完成',
+      'lexicon.countSuffix': '次',
       'action.reopenForEdit': '重新校对修改',
       'action.reopening': '解锁中…',
       'action.backToList': '返回',
@@ -89,7 +127,6 @@ window.__ModuleLoader__.load({
       'tab.transcriptTxt': '正式纯文本',
       'tab.humanDiff': '人工对比',
       'tab.proofreadDiff': 'AI改动',
-      'tab.compareDiff': '双ASR',
       'tab.failedDraft': '失败排版草稿',
       'tab.history': '历史备份',
       'empty.noRoot': '尚未配置 outputRoot 输出目录，请先在插件设置中为 dsh-av-transcribe 指定绝对路径。',
@@ -118,7 +155,6 @@ window.__ModuleLoader__.load({
       'label.confirmedAt': '定稿时间',
       'label.sourceKind': '定稿来源',
       'label.noHistory': '暂无历史记录',
-      'label.noCompare': '未配置或未生成对照稿',
       'label.noDraft': '未生成 AI 校对稿（例如仅跑了 ASR）',
       'label.noMd': '尚未生成规整版 transcript.md',
       'label.formatPending': '异步排版规整正在后台运行，完成后会自动显示在此处…',
@@ -137,8 +173,7 @@ window.__ModuleLoader__.load({
       'mode.editShort': '编辑',
       'mode.diffShort': '差异',
       'tab.follow': '逐句跟随',
-      'timing.asr_primary': '真实时间轴 · 主稿',
-      'timing.asr_compare_projected': '真实时间轴 · 对照映射',
+      'timing.asr_primary': '真实时间轴 · ASR',
       'timing.estimated': '估算时间轴 · 静音对齐',
       'timing.estimatedHint': '当前任务无 ASR 句级时间戳，已自动按音频静音停顿与语速比例对齐；使用支持 verbose_json 的模型后自动升级为真实时间轴。',
       'follow.autoOn': '自动跟随：开',
@@ -220,9 +255,7 @@ window.__ModuleLoader__.load({
       'newTask.subtitle': '从本机绝对路径发起后台转写任务（不上传原始文件到浏览器，无需回会话调用工具）',
       'newTask.source': '音视频绝对路径',
       'newTask.sourcePlaceholder': '/绝对路径/to/audio.mp3 或 video.mp4',
-      'newTask.primaryAsr': '主 ASR 模型',
-      'newTask.compareAsr': '对照 ASR 模型（可选）',
-      'newTask.noCompare': '不使用对照模型',
+      'newTask.primaryAsr': 'ASR 模型',
       'newTask.language': '语言提示（可选）',
       'newTask.languagePlaceholder': '如 zh、en（留空自动）',
       'newTask.termsPath': '术语表文件绝对路径（可选）',
@@ -241,7 +274,7 @@ window.__ModuleLoader__.load({
 
     const en = {
       'panel.title': 'Transcripts',
-      'panel.subtitle': 'Listen, compare diffs, edit, confirm final transcript, and inspect formatted Markdown',
+      'panel.subtitle': 'Listen, review AI edits & suspects, edit, confirm final transcript, and inspect formatted Markdown',
       'filter.all': 'All',
       'filter.review': 'Needs Review',
       'filter.done': 'Confirmed',
@@ -300,15 +333,53 @@ window.__ModuleLoader__.load({
       'mode.editShort': 'Edit',
       'mode.diffShort': 'Diff',
       'ref.proofreadDiff': 'AI Changes',
-      'ref.compareDiff': 'Dual ASR',
+      'ref.suspects': 'Suspects',
       'ref.humanDiff': 'Human Diff',
       'humanBase.draft': 'vs AI Draft',
       'humanBase.primary': 'vs Raw ASR',
-      'action.saveAndCompare': 'Save & Compare',
+      'action.saveAndCompare': 'Save & Diff',
       'empty.noHumanDiff': 'No saved human draft yet. Edit the transcript and save to see your token-level changes here.',
-      'ref.primary': 'Primary',
-      'ref.compare': 'Compare',
+      'ref.primary': 'Raw ASR',
       'ref.draft': 'AI Draft',
+      'tab.suspects': 'Suspects',
+      'label.noSuspects': 'No review suspects flagged by AI proofreading.',
+      'label.suspectJump': 'Jump & Listen',
+      'label.suspectSuggestion': 'Suggestion',
+      'label.suspectSourceGuard': 'Guard Alert',
+      'label.suspectSourceLlm': 'AI Flag',
+      'action.lexicon': 'Lexicon',
+      'lexicon.title': 'Calibration Lexicon & Glossary',
+      'lexicon.subtitle': 'Collects human- and AI-verified corrections and terminology. Active entries guide ASR prompts and conservative proofreading; auto-extracted candidates stay pending until approved.',
+      'lexicon.tabActive': 'Active Lexicon',
+      'lexicon.tabCandidate': 'Pending Candidates',
+      'lexicon.searchPlaceholder': 'Search correct form, misrecognitions, or notes…',
+      'lexicon.addTitle': 'Add / Edit Entry',
+      'lexicon.correct': 'Correct term',
+      'lexicon.correctPlaceholder': 'e.g. Qwen3-ASR-1.7B',
+      'lexicon.wrong': 'Common misrecognitions (comma-separated, optional)',
+      'lexicon.wrongPlaceholder': 'e.g. Qwen 3 ASR, Qwen3 A S R',
+      'lexicon.note': 'Note (optional)',
+      'lexicon.notePlaceholder': 'e.g. model name / person / acronym',
+      'lexicon.save': 'Save Entry',
+      'lexicon.cancelEdit': 'Cancel Edit',
+      'lexicon.importToggle': 'Bulk Import Glossary',
+      'lexicon.importPlaceholder': 'One entry per line:\nQwen3-ASR-1.7B\nQwen 3 ASR => Qwen3-ASR-1.7B\nSiliconFlow | Silicon Flow, SliconFlow',
+      'lexicon.importBtn': 'Import to Active Lexicon',
+      'lexicon.approve': 'Approve',
+      'lexicon.ignore': 'Dismiss',
+      'lexicon.approveAll': 'Approve All',
+      'lexicon.clearCandidates': 'Clear Pending',
+      'lexicon.clearCandidatesConfirm': 'Clear all pending candidate entries? Active lexicon entries will not be affected.',
+      'lexicon.emptyActive': 'No active entries yet. Add one manually or bulk import a glossary.',
+      'lexicon.emptyCandidate': 'No pending candidates. Short replacements from AI proofreading and human edits will appear here for review.',
+      'lexicon.source.manual': 'Manual',
+      'lexicon.source.terms_import': 'Imported',
+      'lexicon.source.human_diff': 'Human Edit',
+      'lexicon.source.llm': 'AI Proofread',
+      'lexicon.noRoot': 'Configure outputRoot in plugin settings first.',
+      'lexicon.saved': 'Lexicon entry saved.',
+      'lexicon.imported': 'Import complete',
+      'lexicon.countSuffix': 'x',
       'action.reopenForEdit': 'Re-open to Edit',
       'action.reopening': 'Re-opening…',
       'action.backToList': 'Back',
@@ -321,7 +392,6 @@ window.__ModuleLoader__.load({
       'tab.transcriptTxt': 'Final Plain Text',
       'tab.humanDiff': 'Human Diff',
       'tab.proofreadDiff': 'AI Changes',
-      'tab.compareDiff': 'Dual ASR',
       'tab.failedDraft': 'Failed Format Draft',
       'tab.history': 'History',
       'empty.noRoot': 'outputRoot is not configured yet. Please set an absolute path for dsh-av-transcribe in plugin settings.',
@@ -350,7 +420,6 @@ window.__ModuleLoader__.load({
       'label.confirmedAt': 'Confirmed',
       'label.sourceKind': 'Source',
       'label.noHistory': 'No history backups yet',
-      'label.noCompare': 'No compare ASR output available',
       'label.noDraft': 'No AI proofread draft available',
       'label.noMd': 'No formatted transcript.md yet',
       'label.formatPending': 'Formatting Markdown in background… this view refreshes automatically.',
@@ -365,8 +434,7 @@ window.__ModuleLoader__.load({
       'label.loading': 'Loading…',
       'mode.follow': 'Lyric Sync',
       'tab.follow': 'Lyric Sync',
-      'timing.asr_primary': 'Exact Timeline · Primary',
-      'timing.asr_compare_projected': 'Exact Timeline · Projected',
+      'timing.asr_primary': 'Exact Timeline · ASR',
       'timing.estimated': 'Estimated · Silence Snap',
       'timing.estimatedHint': 'No ASR segment timestamps were stored for this task; aligned locally using detected audio pauses. Tasks using verbose_json-capable ASR models automatically upgrade to exact timestamps.',
       'follow.autoOn': 'Auto-Follow: On',
@@ -448,9 +516,7 @@ window.__ModuleLoader__.load({
       'newTask.subtitle': 'Launch a background transcription from a local absolute path right inside the workbench.',
       'newTask.source': 'Media absolute path',
       'newTask.sourcePlaceholder': '/abs/path/to/audio.mp3 or video.mp4',
-      'newTask.primaryAsr': 'Primary ASR profile',
-      'newTask.compareAsr': 'Compare ASR profile (optional)',
-      'newTask.noCompare': 'None',
+      'newTask.primaryAsr': 'ASR profile',
       'newTask.language': 'Language hint (optional)',
       'newTask.languagePlaceholder': 'e.g. zh, en (auto if empty)',
       'newTask.termsPath': 'Terminology glossary path (optional)',
@@ -2011,6 +2077,139 @@ window.__ModuleLoader__.load({
     width: 100% !important;
   }
 }
+
+.avw-icon-btn.has-badge {
+  position: relative;
+}
+.avw-icon-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-warn-label, #d97706);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+.avw-suspect-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.avw-suspect-card {
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-left: 3px solid var(--dsw-alias-state-warn-label, #d97706);
+  border-radius: 8px;
+  padding: 9px 11px;
+  background: var(--dsw-alias-bg-layer-2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.avw-suspect-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.avw-suspect-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(217, 119, 6, 0.14);
+  color: var(--dsw-alias-state-warn-label, #d97706);
+}
+.avw-suspect-tag.is-guard {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--dsw-alias-state-error-label, #dc2626);
+}
+.avw-suspect-snippet {
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  word-break: break-word;
+}
+.avw-suspect-reason {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+.avw-lx-form {
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--dsw-alias-bg-layer-2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.avw-lx-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.avw-lx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.avw-lx-row {
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--dsw-alias-bg-layer-1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.avw-lx-main {
+  min-width: 0;
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.avw-lx-term {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  word-break: break-word;
+}
+.avw-lx-meta {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary);
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.avw-lx-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+}
+@media (max-width: 768px) {
+  .avw-lx-grid {
+    grid-template-columns: 1fr;
+  }
+  .avw-lx-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .avw-lx-actions {
+    justify-content: flex-end;
+  }
+}
 `
 
     function countNormChars(str) {
@@ -2229,6 +2428,10 @@ window.__ModuleLoader__.load({
       )
     }
 
+    const BookIcon = () => h(SvgIcon, { size: 14, children: [
+      h('path', { d: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20' }),
+      h('path', { d: 'M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z' }),
+    ] })
     const GearIcon = () => h(SvgIcon, { size: 14, children: [
       h('circle', { cx: 12, cy: 12, r: 3 }),
       h('path', { d: 'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z' }),
@@ -2311,7 +2514,7 @@ window.__ModuleLoader__.load({
 
         // View tabs
         const [viewMode, setViewMode] = useState('follow') // 'follow' | 'split' | 'edit' | 'diff'
-        const [refTab, setRefTab] = useState('proofreadDiff') // 'proofreadDiff' | 'compareDiff' | 'humanDiff' | 'primary' | 'compare' | 'draft'
+        const [refTab, setRefTab] = useState('proofreadDiff') // 'proofreadDiff' | 'suspects' | 'humanDiff' | 'primary' | 'draft' | 'versionsDiff'
         const [doneTab, setDoneTab] = useState('transcriptMd')
         const [humanDiffBase, setHumanDiffBase] = useState('draft') // 'draft' | 'primary'
         const [activeDiffIdx, setActiveDiffIdx] = useState(0)
@@ -2365,7 +2568,6 @@ window.__ModuleLoader__.load({
         const [newTaskForm, setNewTaskForm] = useState({
           source: '',
           primaryProfile: '',
-          compareProfile: '',
           language: '',
           termsPath: '',
           until: 'proofread',
@@ -2374,6 +2576,19 @@ window.__ModuleLoader__.load({
         })
         const [newTaskSubmitting, setNewTaskSubmitting] = useState(false)
         const [newTaskError, setNewTaskError] = useState(null)
+
+        // Calibration lexicon modal state
+        const [lexiconOpen, setLexiconOpen] = useState(false)
+        const [lexiconTab, setLexiconTab] = useState('active') // 'active' | 'candidate'
+        const [lexiconData, setLexiconData] = useState({ outputRootConfigured: true, entries: [], stats: { total: 0, activeCount: 0, candidateCount: 0, mappingCount: 0 } })
+        const [lexiconLoading, setLexiconLoading] = useState(false)
+        const [lexiconSaving, setLexiconSaving] = useState(false)
+        const [lexiconError, setLexiconError] = useState(null)
+        const [lexiconNotice, setLexiconNotice] = useState(null)
+        const [lexiconQuery, setLexiconQuery] = useState('')
+        const [lexiconForm, setLexiconForm] = useState({ id: '', correct: '', wrong: '', note: '' })
+        const [lexiconImportOpen, setLexiconImportOpen] = useState(false)
+        const [lexiconImportText, setLexiconImportText] = useState('')
 
         const dirty = editorText !== savedText
 
@@ -2518,7 +2733,6 @@ window.__ModuleLoader__.load({
             setNewTaskForm((prev) => ({
               ...prev,
               primaryProfile: prev.primaryProfile || asrRes.defaults?.primaryProfile || asrRes.profiles.find((p) => p.enabled)?.id || '',
-              compareProfile: prev.compareProfile || asrRes.defaults?.compareProfile || '',
             }))
           }
         }
@@ -2538,7 +2752,6 @@ window.__ModuleLoader__.load({
               body: JSON.stringify({
                 source,
                 ...(newTaskForm.primaryProfile ? { primaryProfile: newTaskForm.primaryProfile } : {}),
-                compareProfile: newTaskForm.compareProfile || '',
                 ...(newTaskForm.language.trim() ? { language: newTaskForm.language.trim() } : {}),
                 ...(newTaskForm.termsPath.trim() ? { termsPath: newTaskForm.termsPath.trim() } : {}),
                 until: newTaskForm.until,
@@ -2666,7 +2879,7 @@ window.__ModuleLoader__.load({
                 setPendingReplaceSource(null)
                 setActiveDiffIdx(0)
                 if (res.diffs?.proofread) setRefTab('proofreadDiff')
-                else if (res.diffs?.compare) setRefTab('compareDiff')
+                else if (Array.isArray(res.suspects) && res.suspects.length > 0) setRefTab('suspects')
                 else if (res.diffs?.humanVsDraft || res.diffs?.humanVsPrimary) setRefTab('humanDiff')
                 else setRefTab('primary')
                 if (res.diffs?.humanVsDraft) setHumanDiffBase('draft')
@@ -2822,6 +3035,7 @@ window.__ModuleLoader__.load({
             setNotice({ kind: 'ok', text: t('notice.draftSaved') })
             await loadDetail(selectedId, { silent: true, preserveEditor: true })
             await loadList({ silent: true })
+            void loadLexiconData({ silent: true })
             if (openDiff) {
               setViewMode('split')
               setRefTab('humanDiff')
@@ -2863,6 +3077,7 @@ window.__ModuleLoader__.load({
             })
             await loadList({ silent: true })
             await loadDetail(selectedId, { silent: false, preserveEditor: false })
+            void loadLexiconData({ silent: true })
           } catch (err) {
             setNotice({ kind: 'err', text: String(err?.message ?? err) })
           } finally {
@@ -3249,13 +3464,11 @@ window.__ModuleLoader__.load({
           if (!detail) return null
           if (detail.task?.confirmed) {
             if (doneTab === 'humanDiff') return resolveHumanDiffObj()
-            if (doneTab === 'compareDiff') return detail.diffs?.compare ?? null
             if (doneTab === 'proofreadDiff') return detail.diffs?.proofread ?? null
             if (doneTab === 'versionsDiff') return verDiffData?.diff ?? null
             return null
           }
           if (refTab === 'humanDiff') return resolveHumanDiffObj()
-          if (refTab === 'compareDiff') return detail.diffs?.compare ?? null
           if (refTab === 'proofreadDiff') return detail.diffs?.proofread ?? null
           if (refTab === 'versionsDiff') return verDiffData?.diff ?? null
           return null
@@ -3448,8 +3661,475 @@ window.__ModuleLoader__.load({
           )
         }
 
+        const loadLexiconData = useCallback(async ({ silent = false } = {}) => {
+          if (!silent) {
+            setLexiconLoading(true)
+            setLexiconError(null)
+          }
+          try {
+            const res = await apiJson(`${API}/lexicon`)
+            setLexiconData(res)
+          } catch (err) {
+            if (!silent) setLexiconError(String(err?.message ?? err))
+          } finally {
+            if (!silent) setLexiconLoading(false)
+          }
+        }, [])
+
+        useEffect(() => {
+          void loadLexiconData({ silent: true })
+        }, [loadLexiconData])
+
+        const openLexiconModal = async ({ tab } = {}) => {
+          setLexiconError(null)
+          setLexiconNotice(null)
+          if (tab) setLexiconTab(tab)
+          setLexiconOpen(true)
+          await loadLexiconData({ silent: false })
+        }
+
+        const handleSaveLexiconEntry = async () => {
+          const correct = lexiconForm.correct.trim()
+          if (!correct) {
+            setLexiconError(t('lexicon.correct'))
+            return
+          }
+          setLexiconSaving(true)
+          setLexiconError(null)
+          setLexiconNotice(null)
+          try {
+            const res = await apiJson(`${API}/lexicon/upsert`, {
+              method: 'POST',
+              body: JSON.stringify({
+                ...(lexiconForm.id ? { id: lexiconForm.id } : {}),
+                correct,
+                wrong: lexiconForm.wrong,
+                note: lexiconForm.note,
+                status: 'active',
+                source: 'manual',
+              }),
+            })
+            setLexiconData({ outputRootConfigured: true, ...res })
+            setLexiconForm({ id: '', correct: '', wrong: '', note: '' })
+            setLexiconNotice(t('lexicon.saved'))
+            setLexiconTab('active')
+          } catch (err) {
+            setLexiconError(String(err?.message ?? err))
+          } finally {
+            setLexiconSaving(false)
+          }
+        }
+
+        const handleLexiconStatus = async ({ ids = [], action }) => {
+          if (action === 'clear_candidates' && typeof window !== 'undefined' && !window.confirm(t('lexicon.clearCandidatesConfirm'))) {
+            return
+          }
+          setLexiconSaving(true)
+          setLexiconError(null)
+          setLexiconNotice(null)
+          try {
+            const res = await apiJson(`${API}/lexicon/status`, {
+              method: 'POST',
+              body: JSON.stringify({ ids, action }),
+            })
+            setLexiconData({ outputRootConfigured: true, ...res })
+          } catch (err) {
+            setLexiconError(String(err?.message ?? err))
+          } finally {
+            setLexiconSaving(false)
+          }
+        }
+
+        const handleDeleteLexicon = async (id) => {
+          setLexiconSaving(true)
+          setLexiconError(null)
+          setLexiconNotice(null)
+          try {
+            const res = await apiJson(`${API}/lexicon/delete`, {
+              method: 'POST',
+              body: JSON.stringify({ id }),
+            })
+            setLexiconData({ outputRootConfigured: true, ...res })
+          } catch (err) {
+            setLexiconError(String(err?.message ?? err))
+          } finally {
+            setLexiconSaving(false)
+          }
+        }
+
+        const handleImportLexicon = async () => {
+          if (!lexiconImportText.trim()) return
+          setLexiconSaving(true)
+          setLexiconError(null)
+          setLexiconNotice(null)
+          try {
+            const res = await apiJson(`${API}/lexicon/import`, {
+              method: 'POST',
+              body: JSON.stringify({ text: lexiconImportText, defaultStatus: 'active' }),
+            })
+            setLexiconData({ outputRootConfigured: true, ...res })
+            setLexiconImportText('')
+            setLexiconImportOpen(false)
+            setLexiconNotice(`${t('lexicon.imported')} (+${res.added || 0} / ~${res.merged || 0})`)
+            setLexiconTab('active')
+          } catch (err) {
+            setLexiconError(String(err?.message ?? err))
+          } finally {
+            setLexiconSaving(false)
+          }
+        }
+
+        const renderSuspectsPane = () => {
+          const list = Array.isArray(detail?.suspects) ? detail.suspects : []
+          if (list.length === 0) {
+            return h('div', { className: 'avw-empty' }, t('label.noSuspects'))
+          }
+          return h(
+            'div',
+            { className: 'avw-suspect-list' },
+            list.map((item, idx) =>
+              h(
+                'div',
+                { key: idx, className: 'avw-suspect-card' },
+                h(
+                  'div',
+                  { className: 'avw-suspect-head' },
+                  h(
+                    'span',
+                    { className: `avw-suspect-tag${item.source === 'guard' ? ' is-guard' : ''}` },
+                    item.source === 'guard' ? t('label.suspectSourceGuard') : t('label.suspectSourceLlm'),
+                  ),
+                  typeof item.startSec === 'number'
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'avw-btn avw-btn-sm',
+                          style: { height: '24px', padding: '0 8px', fontSize: '11.5px' },
+                          onClick: () => seekToAndPlay(item.startSec),
+                        },
+                        `${formatTimecode(item.startSec)} · ${t('label.suspectJump')}`,
+                      )
+                    : null,
+                ),
+                h('div', { className: 'avw-suspect-snippet' }, item.snippet),
+                h('div', { className: 'avw-suspect-reason' }, item.reason),
+                item.suggestion
+                  ? h('div', { className: 'avw-hint' }, `${t('label.suspectSuggestion')}：${item.suggestion}`)
+                  : null,
+              ),
+            ),
+          )
+        }
+
+        const renderLexiconModal = () => {
+          if (!lexiconOpen) return null
+          const entries = Array.isArray(lexiconData?.entries) ? lexiconData.entries : []
+          const stats = lexiconData?.stats ?? { activeCount: 0, candidateCount: 0, mappingCount: 0 }
+          const q = lexiconQuery.trim().toLowerCase()
+          const filtered = entries
+            .filter((e) => e.status === lexiconTab)
+            .filter((e) => {
+              if (!q) return true
+              return (
+                String(e.correct ?? '').toLowerCase().includes(q)
+                || (e.wrong ?? []).some((w) => String(w).toLowerCase().includes(q))
+                || String(e.note ?? '').toLowerCase().includes(q)
+              )
+            })
+          return h(
+            'div',
+            { className: 'avw-modal-backdrop', onClick: (ev) => { if (ev.target === ev.currentTarget) setLexiconOpen(false) } },
+            h(
+              'div',
+              { className: 'avw-modal', role: 'dialog', 'aria-modal': true, 'aria-label': t('lexicon.title') },
+              h(
+                'div',
+                { className: 'avw-modal-head' },
+                h(
+                  'div',
+                  { className: 'avw-modal-head-top' },
+                  h('div', { className: 'avw-modal-title' }, t('lexicon.title')),
+                  h(
+                    'div',
+                    { className: 'avw-modal-head-actions' },
+                    h('button', { className: 'avw-btn avw-btn-sm', type: 'button', disabled: lexiconLoading, onClick: () => void loadLexiconData({ silent: false }) }, t('action.refresh')),
+                    h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => setLexiconOpen(false) }, t('action.close')),
+                  ),
+                ),
+                h('div', { className: 'avw-modal-sub' }, t('lexicon.subtitle')),
+              ),
+              h(
+                'div',
+                { className: 'avw-tabs avw-modal-tabs', role: 'tablist' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': lexiconTab === 'active',
+                    className: `avw-tab${lexiconTab === 'active' ? ' is-active' : ''}`,
+                    onClick: () => setLexiconTab('active'),
+                  },
+                  `${t('lexicon.tabActive')} (${stats.activeCount ?? 0})`,
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': lexiconTab === 'candidate',
+                    className: `avw-tab${lexiconTab === 'candidate' ? ' is-active' : ''}`,
+                    onClick: () => setLexiconTab('candidate'),
+                  },
+                  `${t('lexicon.tabCandidate')} (${stats.candidateCount ?? 0})`,
+                ),
+              ),
+              h(
+                'div',
+                { className: 'avw-modal-body' },
+                lexiconData?.outputRootConfigured === false
+                  ? h('div', { className: 'avw-banner avw-banner-warn' }, t('lexicon.noRoot'))
+                  : null,
+                lexiconError ? h('div', { className: 'avw-banner avw-banner-err' }, lexiconError) : null,
+                lexiconNotice ? h('div', { className: 'avw-banner avw-banner-ok' }, lexiconNotice) : null,
+                h('input', {
+                  className: 'avw-input',
+                  style: { width: '100%' },
+                  placeholder: t('lexicon.searchPlaceholder'),
+                  value: lexiconQuery,
+                  onChange: (ev) => setLexiconQuery(ev.target.value),
+                }),
+                lexiconTab === 'active'
+                  ? h(
+                      React.Fragment,
+                      null,
+                      h(
+                        'div',
+                        { className: 'avw-lx-form' },
+                        h(
+                          'div',
+                          { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+                          h('span', { style: { fontSize: '12.5px', fontWeight: 600 } }, t('lexicon.addTitle')),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'avw-btn avw-btn-sm',
+                              onClick: () => setLexiconImportOpen((prev) => !prev),
+                            },
+                            t('lexicon.importToggle'),
+                          ),
+                        ),
+                        lexiconImportOpen
+                          ? h(
+                              'div',
+                              { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+                              h('textarea', {
+                                className: 'avw-textarea',
+                                style: { minHeight: '92px', border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '6px', padding: '8px', fontSize: '12.5px' },
+                                placeholder: t('lexicon.importPlaceholder'),
+                                value: lexiconImportText,
+                                onChange: (ev) => setLexiconImportText(ev.target.value),
+                              }),
+                              h(
+                                'div',
+                                { style: { display: 'flex', justifyContent: 'flex-end', gap: '6px' } },
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'avw-btn avw-btn-sm avw-btn-primary',
+                                    disabled: lexiconSaving || !lexiconImportText.trim(),
+                                    onClick: () => void handleImportLexicon(),
+                                  },
+                                  t('lexicon.importBtn'),
+                                ),
+                              ),
+                            )
+                          : h(
+                              React.Fragment,
+                              null,
+                              h(
+                                'div',
+                                { className: 'avw-lx-grid' },
+                                h('input', {
+                                  className: 'avw-input',
+                                  style: { width: '100%' },
+                                  placeholder: t('lexicon.correctPlaceholder'),
+                                  value: lexiconForm.correct,
+                                  onChange: (ev) => setLexiconForm((prev) => ({ ...prev, correct: ev.target.value })),
+                                }),
+                                h('input', {
+                                  className: 'avw-input',
+                                  style: { width: '100%' },
+                                  placeholder: t('lexicon.wrongPlaceholder'),
+                                  value: lexiconForm.wrong,
+                                  onChange: (ev) => setLexiconForm((prev) => ({ ...prev, wrong: ev.target.value })),
+                                }),
+                              ),
+                              h(
+                                'div',
+                                { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+                                h('input', {
+                                  className: 'avw-input',
+                                  style: { flex: '1 1 160px' },
+                                  placeholder: t('lexicon.notePlaceholder'),
+                                  value: lexiconForm.note,
+                                  onChange: (ev) => setLexiconForm((prev) => ({ ...prev, note: ev.target.value })),
+                                }),
+                                lexiconForm.id
+                                  ? h(
+                                      'button',
+                                      {
+                                        type: 'button',
+                                        className: 'avw-btn avw-btn-sm',
+                                        onClick: () => setLexiconForm({ id: '', correct: '', wrong: '', note: '' }),
+                                      },
+                                      t('lexicon.cancelEdit'),
+                                    )
+                                  : null,
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'avw-btn avw-btn-sm avw-btn-primary',
+                                    disabled: lexiconSaving || !lexiconForm.correct.trim() || lexiconData?.outputRootConfigured === false,
+                                    onClick: () => void handleSaveLexiconEntry(),
+                                  },
+                                  t('lexicon.save'),
+                                ),
+                              ),
+                            ),
+                      ),
+                    )
+                  : stats.candidateCount > 0
+                    ? h(
+                        'div',
+                        { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' } },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'avw-btn avw-btn-sm',
+                            disabled: lexiconSaving,
+                            onClick: () => void handleLexiconStatus({ action: 'clear_candidates' }),
+                          },
+                          t('lexicon.clearCandidates'),
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'avw-btn avw-btn-sm avw-btn-primary',
+                            disabled: lexiconSaving,
+                            onClick: () => void handleLexiconStatus({ action: 'activate_all_candidates' }),
+                          },
+                          t('lexicon.approveAll'),
+                        ),
+                      )
+                    : null,
+                lexiconLoading
+                  ? h('div', { className: 'avw-empty' }, t('label.loading'))
+                  : filtered.length === 0
+                    ? h('div', { className: 'avw-empty' }, lexiconTab === 'active' ? t('lexicon.emptyActive') : t('lexicon.emptyCandidate'))
+                    : h(
+                        'div',
+                        { className: 'avw-lx-list' },
+                        filtered.map((entry) =>
+                          h(
+                            'div',
+                            { key: entry.id, className: 'avw-lx-row' },
+                            h(
+                              'div',
+                              { className: 'avw-lx-main' },
+                              h(
+                                'div',
+                                { className: 'avw-lx-term' },
+                                entry.wrong?.length ? `${entry.wrong.join(' / ')} → ${entry.correct}` : entry.correct,
+                              ),
+                              h(
+                                'div',
+                                { className: 'avw-lx-meta' },
+                                h('span', null, t(`lexicon.source.${entry.source}`) || entry.source),
+                                entry.count > 1 ? h('span', null, `${entry.count}${t('lexicon.countSuffix')}`) : null,
+                                entry.note ? h('span', null, entry.note) : null,
+                              ),
+                            ),
+                            h(
+                              'div',
+                              { className: 'avw-lx-actions' },
+                              lexiconTab === 'candidate'
+                                ? h(
+                                    React.Fragment,
+                                    null,
+                                    h(
+                                      'button',
+                                      {
+                                        type: 'button',
+                                        className: 'avw-btn avw-btn-sm avw-btn-primary',
+                                        disabled: lexiconSaving,
+                                        onClick: () => void handleLexiconStatus({ ids: [entry.id], action: 'activate' }),
+                                      },
+                                      t('lexicon.approve'),
+                                    ),
+                                    h(
+                                      'button',
+                                      {
+                                        type: 'button',
+                                        className: 'avw-btn avw-btn-sm',
+                                        disabled: lexiconSaving,
+                                        onClick: () => void handleLexiconStatus({ ids: [entry.id], action: 'reject' }),
+                                      },
+                                      t('lexicon.ignore'),
+                                    ),
+                                  )
+                                : h(
+                                    React.Fragment,
+                                    null,
+                                    h(
+                                      'button',
+                                      {
+                                        type: 'button',
+                                        className: 'avw-btn avw-btn-sm',
+                                        disabled: lexiconSaving,
+                                        onClick: () => {
+                                          setLexiconImportOpen(false)
+                                          setLexiconForm({
+                                            id: entry.id,
+                                            correct: entry.correct || '',
+                                            wrong: (entry.wrong || []).join(', '),
+                                            note: entry.note || '',
+                                          })
+                                        },
+                                      },
+                                      t('action.edit'),
+                                    ),
+                                    h(
+                                      'button',
+                                      {
+                                        type: 'button',
+                                        className: 'avw-btn avw-btn-sm',
+                                        disabled: lexiconSaving,
+                                        onClick: () => void handleDeleteLexicon(entry.id),
+                                      },
+                                      t('action.delete'),
+                                    ),
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          )
+        }
+
         const renderRefPaneBody = (currentRefTab) => {
           if (!detail) return null
+          if (currentRefTab === 'suspects') {
+            return renderSuspectsPane()
+          }
           if (currentRefTab === 'humanDiff') {
             return renderHumanDiffPane({ allowSaveAction: true })
           }
@@ -3460,16 +4140,6 @@ window.__ModuleLoader__.load({
             return detail.diffs?.proofread
               ? renderDiffContent(detail.diffs.proofread)
               : h('div', { className: 'avw-empty' }, t('label.noDraft'))
-          }
-          if (currentRefTab === 'compareDiff') {
-            return detail.diffs?.compare
-              ? renderDiffContent(detail.diffs.compare)
-              : h('div', { className: 'avw-empty' }, t('label.noCompare'))
-          }
-          if (currentRefTab === 'compare') {
-            return detail.texts?.compare
-              ? h('div', null, detail.texts.compare)
-              : h('div', { className: 'avw-empty' }, t('label.noCompare'))
           }
           if (currentRefTab === 'draft') {
             return detail.texts?.draft
@@ -3642,10 +4312,13 @@ window.__ModuleLoader__.load({
             { className: 'avw-tabs' },
             [
               { id: 'primary', label: t('ref.primary'), show: true },
-              { id: 'compare', label: t('ref.compare'), show: Boolean(detail?.texts?.compare) },
               { id: 'draft', label: t('ref.draft'), show: Boolean(detail?.texts?.draft) },
-              { id: 'compareDiff', label: t('ref.compareDiff'), show: Boolean(detail?.diffs?.compare) },
               { id: 'proofreadDiff', label: t('ref.proofreadDiff'), show: Boolean(detail?.diffs?.proofread) },
+              {
+                id: 'suspects',
+                label: detail?.suspects?.length ? `${t('ref.suspects')} (${detail.suspects.length})` : t('ref.suspects'),
+                show: Boolean(detail?.texts?.draft || detail?.suspects?.length),
+              },
               { id: 'versionsDiff', label: t('ref.versionsDiff'), show: Boolean(detail?.proofreadVersions?.length) },
               { id: 'humanDiff', label: t('ref.humanDiff'), show: true },
             ]
@@ -4318,48 +4991,22 @@ window.__ModuleLoader__.load({
                   }),
                 ),
                 h(
-                  'div',
-                  { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' } },
+                  'label',
+                  { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                  h('span', { className: 'avw-hint' }, t('newTask.primaryAsr')),
                   h(
-                    'label',
-                    { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-                    h('span', { className: 'avw-hint' }, t('newTask.primaryAsr')),
-                    h(
-                      'select',
-                      {
-                        className: 'avw-select',
-                        style: { maxWidth: '100%' },
-                        value: newTaskForm.primaryProfile,
-                        onChange: (ev) => setNewTaskForm((prev) => ({ ...prev, primaryProfile: ev.target.value })),
-                      },
-                      profiles.map((p) =>
-                        h(
-                          'option',
-                          { key: p.id, value: p.id, disabled: !p.enabled || !p.credentialConfigured },
-                          `${p.label || p.id}${!p.enabled ? ` (${t('newTask.disabled')})` : !p.credentialConfigured ? ` (${t('newTask.noKey')})` : ''}`,
-                        ),
-                      ),
-                    ),
-                  ),
-                  h(
-                    'label',
-                    { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-                    h('span', { className: 'avw-hint' }, t('newTask.compareAsr')),
-                    h(
-                      'select',
-                      {
-                        className: 'avw-select',
-                        style: { maxWidth: '100%' },
-                        value: newTaskForm.compareProfile,
-                        onChange: (ev) => setNewTaskForm((prev) => ({ ...prev, compareProfile: ev.target.value })),
-                      },
-                      h('option', { value: '' }, t('newTask.noCompare')),
-                      profiles.map((p) =>
-                        h(
-                          'option',
-                          { key: p.id, value: p.id, disabled: !p.enabled || !p.credentialConfigured },
-                          `${p.label || p.id}${!p.enabled ? ` (${t('newTask.disabled')})` : !p.credentialConfigured ? ` (${t('newTask.noKey')})` : ''}`,
-                        ),
+                    'select',
+                    {
+                      className: 'avw-select',
+                      style: { maxWidth: '100%' },
+                      value: newTaskForm.primaryProfile,
+                      onChange: (ev) => setNewTaskForm((prev) => ({ ...prev, primaryProfile: ev.target.value })),
+                    },
+                    profiles.map((p) =>
+                      h(
+                        'option',
+                        { key: p.id, value: p.id, disabled: !p.enabled || !p.credentialConfigured },
+                        `${p.label || p.id}${!p.enabled ? ` (${t('newTask.disabled')})` : !p.credentialConfigured ? ` (${t('newTask.noKey')})` : ''}`,
                       ),
                     ),
                   ),
@@ -4573,7 +5220,11 @@ window.__ModuleLoader__.load({
                     { id: 'humanDiff', label: t('tab.humanDiff'), show: Boolean(detail.diffs?.humanVsDraft || detail.diffs?.humanVsPrimary) },
                     { id: 'versionsDiff', label: t('tab.versionsDiff'), show: Boolean(detail.proofreadVersions?.length) },
                     { id: 'proofreadDiff', label: t('tab.proofreadDiff'), show: Boolean(detail.diffs?.proofread) },
-                    { id: 'compareDiff', label: t('tab.compareDiff'), show: Boolean(detail.diffs?.compare) },
+                    {
+                      id: 'suspects',
+                      label: detail.suspects?.length ? `${t('tab.suspects')} (${detail.suspects.length})` : t('tab.suspects'),
+                      show: Boolean(detail.suspects?.length),
+                    },
                     { id: 'failedDraft', label: t('tab.failedDraft'), show: Boolean(detail.texts?.formatFailedDraft) },
                     { id: 'history', label: t('tab.history'), show: true },
                   ]
@@ -4594,7 +5245,7 @@ window.__ModuleLoader__.load({
                       ),
                     ),
                 ),
-                (doneTab === 'humanDiff' || doneTab === 'versionsDiff' || doneTab === 'proofreadDiff' || doneTab === 'compareDiff') && activeDiffObj?.diffCount > 0
+                (doneTab === 'humanDiff' || doneTab === 'versionsDiff' || doneTab === 'proofreadDiff') && activeDiffObj?.diffCount > 0
                   ? renderDiffNavBar(activeDiffObj)
                   : doneTab === 'transcriptMd' && detail.texts?.transcriptMd
                   ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void handleCopy('md', detail.texts.transcriptMd) }, copiedKey === 'md' ? t('action.copied') : t('action.copy'))
@@ -4617,8 +5268,8 @@ window.__ModuleLoader__.load({
                       ? renderVersionsDiffPane()
                     : doneTab === 'proofreadDiff'
                       ? renderDiffContent(detail.diffs?.proofread)
-                      : doneTab === 'compareDiff'
-                        ? renderDiffContent(detail.diffs?.compare)
+                      : doneTab === 'suspects'
+                        ? renderSuspectsPane()
                         : doneTab === 'failedDraft'
                           ? detail.texts?.formatFailedDraft || ''
                           : detail.history?.length
@@ -4995,6 +5646,20 @@ window.__ModuleLoader__.load({
                   h(
                     'div',
                     { style: { display: 'flex', gap: '2px', alignItems: 'center' } },
+                    h(
+                      'button',
+                      {
+                        className: `avw-icon-btn${lexiconData?.stats?.candidateCount > 0 ? ' has-badge' : ''}`,
+                        type: 'button',
+                        title: t('action.lexicon'),
+                        'aria-label': t('action.lexicon'),
+                        onClick: () => void openLexiconModal(),
+                      },
+                      h(BookIcon),
+                      lexiconData?.stats?.candidateCount > 0
+                        ? h('span', { className: 'avw-icon-badge' }, lexiconData.stats.candidateCount > 99 ? '99+' : String(lexiconData.stats.candidateCount))
+                        : null,
+                    ),
                     h('button', { className: 'avw-icon-btn', type: 'button', title: t('action.llmSettings'), 'aria-label': t('action.llmSettings'), onClick: () => void openSettingsModal() }, h(GearIcon)),
                     h('button', { className: 'avw-icon-btn', type: 'button', title: t('action.refresh'), 'aria-label': t('action.refresh'), onClick: () => void handleRefresh() }, h(RefreshIcon)),
                   ),
@@ -5071,6 +5736,7 @@ window.__ModuleLoader__.load({
             h('main', { className: 'avw-main' }, renderMainContent()),
           ),
           renderSettingsModal(),
+          renderLexiconModal(),
           renderNewTaskModal(),
         )
       }

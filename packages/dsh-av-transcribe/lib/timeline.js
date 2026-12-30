@@ -3,10 +3,7 @@
  *
  * Strategy priority ("Plan B + Plan A fallback"):
  * 1. `asr_primary`           — Real `verbose_json` segment timestamps from the primary ASR track.
- * 2. `asr_compare_projected` — Real segment timestamps from the compare ASR track, projected onto
- *                              the target text via windowed LCS token alignment (e.g. Qwen3 text +
- *                              SenseVoice timestamps).
- * 3. `estimated`             — Local WAV silence-pause detection + spoken-weight proportional
+ * 2. `estimated`             — Local WAV silence-pause detection + spoken-weight proportional
  *                              alignment (zero extra API cost; works on all historical tasks).
  */
 import { alignTokens, normalizeForMatch, tokenizeForDiff } from './merge.js'
@@ -351,7 +348,6 @@ export function estimateSentencesTimeline(targetText, pauseInfo) {
 export function buildTaskTimeline({
   targetText,
   primaryChunkRecords = [],
-  compareChunkRecords = [],
   manifest = null,
   pauseInfo = null,
   totalDurationSec = 0,
@@ -377,21 +373,7 @@ export function buildTaskTimeline({
     }
   }
 
-  // Priority 2: compare ASR real timestamps projected onto target text via LCS
-  const compareSegs = collectGlobalSegments(compareChunkRecords, manifestChunks)
-  if (compareSegs.length > 0) {
-    const projected = projectSegmentsToText(targetText, compareSegs, duration)
-    if (projected.sentences.length > 0 && projected.matchRatio >= 0.35) {
-      return {
-        timingSource: 'asr_compare_projected',
-        matchRatio: projected.matchRatio,
-        segmentCount: compareSegs.length,
-        sentences: projected.sentences,
-      }
-    }
-  }
-
-  // Priority 3: Plan A fallback — WAV silence pauses + spoken weight estimation
+  // Priority 2: Plan A fallback — WAV silence pauses + spoken weight estimation
   const estimated = estimateSentencesTimeline(targetText, pauseInfo ?? { durationSeconds: duration, speechStartSec: 0, speechEndSec: duration, pauses: [] })
   return {
     timingSource: 'estimated',

@@ -35,10 +35,6 @@ export function createAvTools(orchestrator) {
         type: 'string',
         description: 'Optional per-task override for primary ASR profile id (from dsh-media-models).',
       },
-      compare_profile: {
-        type: 'string',
-        description: 'Optional per-task override for compare ASR profile id.',
-      },
       terms_path: {
         type: 'string',
         description: 'Optional local absolute path to a terminology glossary file.',
@@ -75,7 +71,6 @@ export function createAvTools(orchestrator) {
         source: hasSource ? args.source.trim() : undefined,
         taskId: hasTaskId ? args.task_id.trim() : undefined,
         primaryProfile: typeof args?.primary_profile === 'string' && args.primary_profile.trim() ? args.primary_profile.trim() : undefined,
-        compareProfile: typeof args?.compare_profile === 'string' ? args.compare_profile.trim() : undefined,
         termsPath: typeof args?.terms_path === 'string' && args.terms_path.trim() ? args.terms_path.trim() : undefined,
         language: typeof args?.language === 'string' && args.language.trim() ? args.language.trim() : undefined,
         until,
@@ -86,7 +81,7 @@ export function createAvTools(orchestrator) {
 
   const statusTool = defineTool({
     name: 'av_status',
-    description: 'Read semantic task status from disk (asr/compare/proofread/format statuses and artifact paths). Lists recent tasks when task_id is omitted.',
+    description: 'Read semantic task status from disk (asr/proofread/format statuses and artifact paths). Lists recent tasks when task_id is omitted.',
     parameters: {
       task_id: {
         type: 'string',

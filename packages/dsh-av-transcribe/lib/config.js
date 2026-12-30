@@ -23,9 +23,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   timeZone: 'Asia/Shanghai',
   asr: {
     primaryProfile: '',
-    compareProfile: '',
     fallbackProfiles: [],
-    compareRequired: false,
     targetChunkSeconds: 480,
     overlapSeconds: 10,
     uploadFormat: 'flac',
@@ -202,11 +200,9 @@ export function snapshotAvConfig(raw) {
     maxConcurrentTasks: 1,
     asr: {
       primaryProfile: String(asr.primaryProfile ?? '').trim(),
-      compareProfile: String(asr.compareProfile ?? '').trim(),
       fallbackProfiles: Array.isArray(asr.fallbackProfiles)
         ? asr.fallbackProfiles.map((x) => String(x).trim()).filter(Boolean)
         : [],
-      compareRequired: Boolean(asr.compareRequired ?? DEFAULT_CONFIG.asr.compareRequired),
       targetChunkSeconds: Number(asr.targetChunkSeconds ?? DEFAULT_CONFIG.asr.targetChunkSeconds),
       overlapSeconds: Number(asr.overlapSeconds ?? DEFAULT_CONFIG.asr.overlapSeconds),
       uploadFormat: String(asr.uploadFormat ?? DEFAULT_CONFIG.asr.uploadFormat).trim().toLowerCase(),

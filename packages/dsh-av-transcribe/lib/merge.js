@@ -1,5 +1,5 @@
 /**
- * ASR text cleaning, overlap anchor deduplication, and deterministic compare-diff.md generator.
+ * ASR text cleaning, overlap anchor deduplication, and token-level diff helper.
  */
 
 const CONTROL_CHAR_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g
@@ -271,112 +271,6 @@ export function alignTokens(tokensA, tokensB, windowSize = 1800) {
   return pairs
 }
 
-function sliceWithHighlight(raw, tokens, fromIdx, toIdx, ctxTokens = 6) {
-  if (!raw || tokens.length === 0) return '（空）'
-  const hasDiff = fromIdx < toIdx
-  const ctxStartIdx = Math.max(0, fromIdx - ctxTokens)
-  const ctxEndIdx = Math.min(tokens.length, Math.max(toIdx, fromIdx) + ctxTokens)
-  if (ctxStartIdx >= ctxEndIdx) return '（空）'
-
-  const rawStart = tokens[ctxStartIdx].start
-  const rawEnd = tokens[ctxEndIdx - 1].end
-  const prefixEllipsis = ctxStartIdx > 0 ? '…' : ''
-  const suffixEllipsis = ctxEndIdx < tokens.length ? '…' : ''
-
-  if (!hasDiff) {
-    const pos = fromIdx < tokens.length ? tokens[fromIdx].start : rawEnd
-    const before = raw.slice(rawStart, pos)
-    const after = raw.slice(pos, rawEnd)
-    return `${prefixEllipsis}${before}⟪缺失⟫${after}${suffixEllipsis}`
-  }
-
-  const diffRawStart = tokens[fromIdx].start
-  const diffRawEnd = tokens[toIdx - 1].end
-  const before = raw.slice(rawStart, diffRawStart)
-  const mid = raw.slice(diffRawStart, diffRawEnd)
-  const after = raw.slice(diffRawEnd, rawEnd)
-  return `${prefixEllipsis}${before}**${mid}**${after}${suffixEllipsis}`
-}
-
-/**
- * Build a deterministic Markdown diff report comparing primary vs compare ASR texts.
- * Aligns tokens via LCS (windowed for long transcripts) so differing sentence boundaries never cause drift.
- * Does NOT call any LLM.
- * @param {string} primaryText
- * @param {string} compareText
- * @param {{ primaryProfile?: string, compareProfile?: string, compareStatus?: string }} [meta]
- */
-export function buildCompareDiffMd(primaryText, compareText, meta = {}) {
-  const rawA = String(primaryText ?? '')
-  const rawB = String(compareText ?? '')
-  const normA = normalizeForMatch(rawA)
-  const normB = normalizeForMatch(rawB)
-  const identical = normA === normB
-
-  const lines = [
-    '# ASR 双稿差异报告（确定性对比）',
-    '',
-    `- 主稿 profile: \`${meta.primaryProfile ?? '-'}\``,
-    `- 对照 profile: \`${meta.compareProfile ?? '-'}\``,
-    `- 对照状态: \`${meta.compareStatus ?? 'ok'}\``,
-    `- 去标点空白后字符数: 主稿 ${normA.length} / 对照 ${normB.length}`,
-    `- 是否完全一致: ${identical ? '是' : '否'}`,
-    '',
-  ]
-
-  if (identical) {
-    lines.push('主稿与对照稿在去除标点与空白后完全一致。')
-    return `${lines.join('\n')}\n`
-  }
-
-  const tokensA = tokenizeForDiff(rawA)
-  const tokensB = tokenizeForDiff(rawB)
-  const pairs = alignTokens(tokensA, tokensB)
-
-  const rawHunks = []
-  let prevA = 0
-  let prevB = 0
-  for (const [mA, mB] of pairs) {
-    if (mA > prevA || mB > prevB) {
-      rawHunks.push({ aStart: prevA, aEnd: mA, bStart: prevB, bEnd: mB })
-    }
-    prevA = mA + 1
-    prevB = mB + 1
-  }
-  if (prevA < tokensA.length || prevB < tokensB.length) {
-    rawHunks.push({ aStart: prevA, aEnd: tokensA.length, bStart: prevB, bEnd: tokensB.length })
-  }
-
-  // Coalesce closely adjacent hunks (gap <= 3 matching tokens on both sides) for readability
-  const hunks = []
-  for (const h of rawHunks) {
-    const last = hunks[hunks.length - 1]
-    if (last && h.aStart - last.aEnd <= 3 && h.bStart - last.bEnd <= 3) {
-      last.aEnd = h.aEnd
-      last.bEnd = h.bEnd
-    } else {
-      hunks.push({ ...h })
-    }
-  }
-
-  lines.push('## 差异片段', '')
-  let diffCount = 0
-  for (const h of hunks) {
-    diffCount += 1
-    const labelA = h.aStart < h.aEnd ? `${h.aStart + 1}–${h.aEnd}` : `位 ${h.aStart}`
-    const labelB = h.bStart < h.bEnd ? `${h.bStart + 1}–${h.bEnd}` : `位 ${h.bStart}`
-    lines.push(`### #${diffCount}（主稿词位 ${labelA} / 对照词位 ${labelB}）`)
-    lines.push(`- 主稿: ${sliceWithHighlight(rawA, tokensA, h.aStart, h.aEnd)}`)
-    lines.push(`- 对照: ${sliceWithHighlight(rawB, tokensB, h.bStart, h.bEnd)}`)
-    lines.push('')
-  if (diffCount >= 200) {
-      lines.push(`> 差异超过 200 处，后续已省略。`)
-      break
-    }
-  }
-  return `${lines.join('\n')}\n`
-}
-
 /**
  * Compute inline token-level diff segments between two texts while preserving
  * original punctuation and whitespace for comfortable human proofreading in the UI.
@@ -386,7 +280,7 @@ export function buildCompareDiffMd(primaryText, compareText, meta = {}) {
  * - `{ op: 'del' | 'ins' | 'rep', id: number, a: string, b: string }`
  *
  * @param {string} textA - Reference/before text (e.g. primary ASR)
- * @param {string} textB - Candidate/after text (e.g. compare ASR, AI draft, or human edit)
+ * @param {string} textB - Candidate/after text (e.g. AI draft or human edit)
  */
 export function computeTokenDiff(textA, textB) {
   const rawA = String(textA ?? '')

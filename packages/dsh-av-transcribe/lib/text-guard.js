@@ -6,6 +6,48 @@ import { computeTokenDiff, normalizeForMatch } from './merge.js'
 
 const NEGATION_TOKENS = ['不', '没', '无', '非', '未', '别', '莫', '勿', 'not', "n't", 'never', 'no']
 const NUMBER_RE = /\d+(?:[.,:/-]\d+)*%?/g
+export const SUSPECTS_MARKER = '<<<AV_SUSPECTS_JSON>>>'
+
+/**
+ * Split structured review suspects appended by the conservative proofreading LLM
+ * from the clean transcript body so `proofread/draft.txt` is never polluted.
+ * Tolerates missing marker, fenced code blocks, or malformed JSON gracefully.
+ * @param {string} rawOutput
+ * @returns {{ text: string, suspects: Array<{ snippet: string, reason: string, suggestion?: string }> }}
+ */
+export function parseProofreadOutput(rawOutput) {
+  const raw = String(rawOutput ?? '')
+  const idx = raw.indexOf(SUSPECTS_MARKER)
+  if (idx === -1) {
+    return { text: raw.trim(), suspects: [] }
+  }
+  const cleanBody = raw.slice(0, idx).trim()
+  let tail = raw.slice(idx + SUSPECTS_MARKER.length).trim()
+  tail = tail.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim()
+  const suspects = []
+  if (tail) {
+    try {
+      const parsed = JSON.parse(tail)
+      const list = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.suspects)
+          ? parsed.suspects
+          : []
+      for (const item of list) {
+        if (!item || typeof item !== 'object') continue
+        const snippet = String(item.snippet ?? '').replace(/\s+/g, ' ').trim().slice(0, 120)
+        const reason = String(item.reason ?? '').replace(/\s+/g, ' ').trim().slice(0, 160)
+        const suggestion = String(item.suggestion ?? '').replace(/\s+/g, ' ').trim().slice(0, 120)
+        if (!snippet || !reason) continue
+        suspects.push(suggestion ? { snippet, reason, suggestion } : { snippet, reason })
+        if (suspects.length >= 10) break
+      }
+    } catch {
+      // Ignore malformed suspect metadata without failing the clean body.
+    }
+  }
+  return { text: cleanBody, suspects }
+}
 
 /**
  * Compute Levenshtein edit distance normalized to [0, 1] over strings up to reasonable size.

@@ -5,9 +5,7 @@ import z from '@deepseek-ai/schemastery'
 
 const AsrSchema = z.object({
   primaryProfile: z.string().default('').description('Primary ASR profile id from dsh-media-models.'),
-  compareProfile: z.string().default('').description('Optional compare ASR profile id from dsh-media-models.'),
   fallbackProfiles: z.array(z.string()).default([]).description('Fallback ASR profile ids tried in order.'),
-  compareRequired: z.boolean().default(false).description('When true, compare failure fails the task.'),
   targetChunkSeconds: z.number().step(1).min(30).max(3600).default(480).description('Target chunk length in seconds (recommended 300-600).'),
   overlapSeconds: z.number().step(1).min(0).max(60).default(10).description('Overlap window in seconds between adjacent chunks.'),
   uploadFormat: z.union(['flac', 'mp3', 'opus', 'wav']).default('flac').description('Temporary upload chunk format (decoupled from local WAV master).'),
