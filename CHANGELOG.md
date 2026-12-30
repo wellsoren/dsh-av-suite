@@ -6,6 +6,10 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.7.1 / `dsh-av-transcribe` 0.6.1 / `dsh-media-models` 0.4.1 (2026-12-30)
+- **Added "Load Raw ASR" (`载入ASR原稿`) Button in Human Proofread Editor**: Exposed the existing `handleLoadSource('primary')` action in the `.avw-editor-pane` header alongside **Load AI Draft (`载入AI校对稿`)** (disabled when the editor already matches the raw ASR text; triggers the unsaved-changes confirmation when dirty). Also tightened the Chinese label to `载入ASR原稿` / `ASR原稿`, allowed `.avw-pane-head` action buttons to wrap cleanly on narrow viewports, and kept **Load Saved Edit (`已存稿`)** available whenever a saved human draft differs from the current editor text.
+- **Tests**: Added regression check in `client-slots.test.mjs` verifying the **Load Raw ASR** button and disabled guard.
+
 ## `dsh-av-suite` 0.7.0 / `dsh-av-transcribe` 0.6.0 / `dsh-media-models` 0.4.1 (2026-12-30)
 - **Single-Model ASR Pipeline (Removed Dual-ASR Compare)**: Removed `compareProfile`, `compareRequired`, `compare_profile` tool parameter, `asr/compare.txt` / `asr/compare-diff.md` generation, `buildCompareDiffMd`, and `asr_compare_projected` timeline fallback. Also removed the dual-ASR tabs (`双ASR` / `对照ASR`) and New Task compare selector from the workbench UI. Historical task directories with legacy compare files/fields remain safely readable without errors.
 - **Conservative AI Proofreading & Structured Review Suspects**: Tightened `PROOFREAD_SYSTEM` to focus strictly on obvious homophone typos, punctuation, and active calibration lexicon entries without rewriting style or guessing ambiguous names/numbers. Added `parseProofreadOutput()` to strip trailing `<<<AV_SUSPECTS_JSON>>>` blocks into `proofread/suspects.json` (plus `number_change` / `negation_change` guard alerts) so `proofread/draft.txt` stays clean. Added a **Suspects (`疑点`)** tab in the workbench with one-click jump-to-audio playback.

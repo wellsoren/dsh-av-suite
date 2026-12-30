@@ -28,10 +28,10 @@ window.__ModuleLoader__.load({
       'action.confirming': '定稿中…',
       'action.cancel': '取消',
       'action.loadDraft': '载入AI校对稿',
-      'action.loadPrimary': '载入主 ASR 原稿',
+      'action.loadPrimary': '载入ASR原稿',
       'action.loadHuman': '载入已存人工稿',
       'action.loadDraftShort': 'AI 稿',
-      'action.loadPrimaryShort': '主 ASR',
+      'action.loadPrimaryShort': 'ASR原稿',
       'action.loadHumanShort': '已存稿',
       'action.retryFormat': '重新规整',
       'action.resume': '断点续跑',
@@ -4895,7 +4895,7 @@ window.__ModuleLoader__.load({
                     { className: 'avw-pane avw-editor-pane' },
                     h(
                       'div',
-                      { className: 'avw-pane-head', style: { flexWrap: 'nowrap' } },
+                      { className: 'avw-pane-head' },
                       h(
                         'div',
                         { style: { display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, overflow: 'hidden' } },
@@ -4905,9 +4905,22 @@ window.__ModuleLoader__.load({
                       ),
                       h(
                         'div',
-                        { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px', marginLeft: 'auto', flexShrink: 0 } },
-                        detail.texts?.human && editorBase !== 'human'
+                        { style: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px', marginLeft: 'auto', flexWrap: 'wrap' } },
+                        detail.texts?.human && (editorBase !== 'human' || editorText !== detail.texts.human)
                           ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', title: t('action.loadHuman'), onClick: () => handleLoadSource('human') }, t('action.loadHumanShort'))
+                          : null,
+                        detail.texts?.primary
+                          ? h(
+                              'button',
+                              {
+                                className: 'avw-btn avw-btn-sm',
+                                type: 'button',
+                                disabled: editorText === detail.texts.primary,
+                                title: t('action.loadPrimary'),
+                                onClick: () => handleLoadSource('primary'),
+                              },
+                              t('action.loadPrimary'),
+                            )
                           : null,
                         detail.texts?.draft
                           ? h(
