@@ -25,6 +25,7 @@ import {
   probeTextSubtitleTracks,
 } from './ffmpeg.js'
 import {
+  acquireExclusiveLock,
   acquireTaskLocks,
   atomicWriteFile,
   atomicWriteJson,
@@ -1787,6 +1788,27 @@ export function createOrchestrator({
     return summarizeTask(task)
   }
 
+  function computeSourceName(task) {
+    if (task?.displayTitle) return task.displayTitle
+    if (task?.source) return basename(task.source)
+    if (task?.imported?.filename) return deriveTitleFromFilename(task.imported.filename) || task.taskId
+    return task?.taskId ?? ''
+  }
+
+  function computeOrigFilename(task) {
+    if (task?.source) return basename(task.source)
+    if (task?.imported?.filename) return basename(task.imported.filename)
+    return null
+  }
+
+  function hasActiveLocalJob(taskId) {
+    const suffix = ` ${taskId}`
+    for (const entry of localJobs.values()) {
+      if (entry?.label && String(entry.label).endsWith(suffix)) return true
+    }
+    return false
+  }
+
   /**
    * Enriched task list for the human proofreading & confirmation workbench UI.
    */
@@ -1818,7 +1840,8 @@ export function createOrchestrator({
         const needsReview = !confirmed && task.asr?.status === 'ok' && !isActive && task.phase !== 'failed' && task.phase !== 'cancelled'
         return {
           ...summarizeTask(task),
-          source_name: task.displayTitle || (task.source ? basename(task.source) : task.taskId),
+          source_name: computeSourceName(task),
+          orig_filename: computeOrigFilename(task),
           duration_seconds: typeof manifest?.durationSeconds === 'number' ? manifest.durationSeconds : null,
           has_audio: hasAudio,
           has_draft: hasDraft,
@@ -1940,7 +1963,8 @@ export function createOrchestrator({
     return {
       task: {
         ...summarizeTask(task),
-        source_name: task.displayTitle || (task.source ? basename(task.source) : task.taskId),
+        source_name: computeSourceName(task),
+        orig_filename: computeOrigFilename(task),
         source_exists: sourceExists,
         duration_seconds: typeof manifest?.durationSeconds === 'number' ? manifest.durationSeconds : null,
         confirmed,
@@ -3002,6 +3026,134 @@ export function createOrchestrator({
     }
   }
 
+  /**
+   * Rename a task's display title inside `task.json` without touching the original
+   * audio/video file on disk. Pass `reset: true` to clear the custom title and fall
+   * back to the original filename (or task ID).
+   */
+  async function renameTask({ taskId, displayTitle, reset = false } = {}) {
+    requireValidTaskId(taskId)
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    const safeDir = resolveSafeTaskDir(cfg.outputRoot, taskId)
+    if (!safeDir) {
+      throw makeError('AV_INVALID_TASK_ID', `Invalid task id "${taskId}"`)
+    }
+    const existing = await loadTask(cfg.outputRoot, taskId)
+    if (!existing) {
+      throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+    }
+    if (hasActiveLocalJob(taskId)) {
+      throw makeError('AV_TASK_BUSY', `Task "${taskId}" is currently running and cannot be renamed`)
+    }
+
+    const cleanTitle = String(displayTitle ?? '')
+      .replace(/[\r\n\t\u0000-\u001f\u007f]+/g, ' ')
+      .trim()
+      .slice(0, 120)
+    if (!reset && !cleanTitle) {
+      throw makeError('AV_INVALID_ARGS', 'displayTitle cannot be empty')
+    }
+
+    const taskLockPath = join(safeDir, '.task.lock')
+    let taskLock
+    try {
+      taskLock = await acquireExclusiveLock(taskLockPath, { ...lockOptions, taskId })
+    } catch (err) {
+      if (err?.code === 'AV_LOCK_BUSY') {
+        throw makeError('AV_TASK_BUSY', `Task "${taskId}" is currently running and cannot be renamed`)
+      }
+      throw err
+    }
+
+    try {
+      const task = await loadTask(cfg.outputRoot, taskId)
+      if (!task) {
+        throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+      }
+      if (reset) {
+        delete task.displayTitle
+      } else {
+        task.displayTitle = cleanTitle
+      }
+      await saveTask(cfg.outputRoot, task)
+      return {
+        ok: true,
+        task_id: taskId,
+        display_title: task.displayTitle ?? null,
+        source_name: computeSourceName(task),
+        orig_filename: computeOrigFilename(task),
+      }
+    } finally {
+      await taskLock.release().catch(() => {})
+    }
+  }
+
+  /**
+   * Safely delete a task directory inside `outputRoot` (archived audio, transcripts,
+   * proofread drafts, history backups). Never deletes the original source media file
+   * outside `outputRoot` and refuses to delete symlinks or currently running tasks.
+   */
+  async function deleteTask({ taskId } = {}) {
+    requireValidTaskId(taskId)
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    const safeDir = resolveSafeTaskDir(cfg.outputRoot, taskId)
+    if (!safeDir) {
+      throw makeError('AV_INVALID_TASK_ID', `Invalid task id "${taskId}"`)
+    }
+    let lst
+    try {
+      lst = await lstat(safeDir)
+    } catch (err) {
+      if (err?.code === 'ENOENT') {
+        throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+      }
+      throw err
+    }
+    if (lst.isSymbolicLink() || !lst.isDirectory()) {
+      throw makeError('AV_INVALID_TASK_ID', `Refusing to delete non-directory or symlink task path "${taskId}"`)
+    }
+
+    const [realRoot, realDir] = await Promise.all([realpath(cfg.outputRoot), realpath(safeDir)])
+    const rel = relative(resolve(realRoot), resolve(realDir))
+    if (!rel || rel.startsWith('..') || rel.includes('/') || rel.includes('\\')) {
+      throw makeError('AV_INVALID_TASK_ID', `Refusing to delete path outside outputRoot: "${taskId}"`)
+    }
+    if (hasActiveLocalJob(taskId)) {
+      throw makeError('AV_TASK_BUSY', `Task "${taskId}" is currently running and cannot be deleted`)
+    }
+
+    const taskLockPath = join(realDir, '.task.lock')
+    let taskLock
+    try {
+      taskLock = await acquireExclusiveLock(taskLockPath, { ...lockOptions, taskId })
+    } catch (err) {
+      if (err?.code === 'AV_LOCK_BUSY') {
+        throw makeError('AV_TASK_BUSY', `Task "${taskId}" is currently running and cannot be deleted`)
+      }
+      throw err
+    }
+
+    try {
+      const task = await loadTask(cfg.outputRoot, taskId).catch(() => null)
+      const sourceKept = Boolean(task?.source)
+      await rm(realDir, { recursive: true, force: true })
+      return {
+        ok: true,
+        task_id: taskId,
+        deleted: true,
+        source_kept: sourceKept,
+      }
+    } finally {
+      await taskLock.release().catch(() => {})
+    }
+  }
+
   return {
     preflight,
     executeTranscribePipeline,
@@ -3024,6 +3176,8 @@ export function createOrchestrator({
     retryFormat,
     confirmTask,
     reopenForEdit,
+    renameTask,
+    deleteTask,
     getLexicon,
     upsertLexicon,
     updateLexiconEntryStatus,

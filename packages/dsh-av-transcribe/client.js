@@ -311,6 +311,25 @@ window.__ModuleLoader__.load({
       'sub.defaultTag': '默认',
       'sub.forcedTag': '强制',
       'sub.extractedOk': '已提取字幕轨',
+      'action.rename': '重命名',
+      'action.renameSave': '保存名称',
+      'action.renameReset': '恢复原文件名',
+      'action.deleteTask': '删除任务',
+      'action.deleting': '删除中…',
+      'rename.title': '修改任务名称',
+      'rename.label': '显示名称',
+      'rename.placeholder': '输入能体现音视频主题的名称…',
+      'rename.hint': '仅修改工作台中的显示名称，不会改动硬盘上的原始音视频文件。',
+      'rename.origFile': '原文件：',
+      'rename.emptyErr': '名称不能为空（如需还原原文件名请点击“恢复原文件名”）',
+      'notice.renamed': '任务名称已更新。',
+      'notice.deleted': '任务及其转写产物已删除（原始音视频文件已保留）。',
+      'delete.title': '删除转写任务',
+      'delete.desc': '将永久删除该任务目录（包含归档音频 audio.wav、转写稿、校对记录与历史备份），无法撤销。',
+      'delete.keepSource': '硬盘上的原始音视频文件不会被删除：',
+      'delete.noSourceHint': '这是导入的纯草稿任务，删除后仅移除本工作台中的任务记录与产物。',
+      'delete.activeBlocked': '任务正在后台运行中，请等待完成后再删除。',
+      'delete.confirmBtn': '确认删除',
     }
 
     const en = {
@@ -613,6 +632,25 @@ window.__ModuleLoader__.load({
       'sub.defaultTag': 'default',
       'sub.forcedTag': 'forced',
       'sub.extractedOk': 'Extracted subtitle track',
+      'action.rename': 'Rename',
+      'action.renameSave': 'Save Name',
+      'action.renameReset': 'Reset to Original',
+      'action.deleteTask': 'Delete Task',
+      'action.deleting': 'Deleting…',
+      'rename.title': 'Rename Task',
+      'rename.label': 'Display name',
+      'rename.placeholder': 'Enter a descriptive title…',
+      'rename.hint': 'Changes only the display name in the workbench; the original media file on disk is untouched.',
+      'rename.origFile': 'Original file: ',
+      'rename.emptyErr': 'Name cannot be empty (use Reset to Original to restore the filename)',
+      'notice.renamed': 'Task renamed.',
+      'notice.deleted': 'Task and its transcription files deleted (original media file kept).',
+      'delete.title': 'Delete Transcription Task',
+      'delete.desc': 'Permanently deletes this task folder (archived audio.wav, transcripts, proofread drafts, and history backups). This cannot be undone.',
+      'delete.keepSource': 'The original media file on disk will NOT be deleted: ',
+      'delete.noSourceHint': 'This is an imported draft task; deleting removes its workbench folder and artifacts.',
+      'delete.activeBlocked': 'Task is currently running. Wait for it to finish before deleting.',
+      'delete.confirmBtn': 'Delete Permanently',
     }
 
     const CSS = `
@@ -785,6 +823,81 @@ window.__ModuleLoader__.load({
   font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 10px;
   color: var(--dsw-alias-label-tertiary, #9ca3af);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.avw-task-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 20px;
+}
+.avw-task-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.avw-task-item:hover .avw-task-actions,
+.avw-task-item:focus-within .avw-task-actions,
+.avw-task-item.is-selected .avw-task-actions {
+  opacity: 1;
+}
+.avw-task-action-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #6b7280);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.avw-task-action-btn:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.14));
+  color: var(--dsw-alias-label-primary, #111827);
+}
+.avw-task-action-btn.is-danger:hover:not(:disabled) {
+  background: rgba(220,38,38,0.12);
+  color: var(--dsw-alias-state-error-primary, #dc2626);
+}
+.avw-task-action-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.avw-title-action-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #6b7280);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.avw-title-action-btn:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128,128,128,0.12));
+  color: var(--dsw-alias-label-primary, #111827);
+}
+.avw-title-action-btn.is-danger:hover:not(:disabled) {
+  background: rgba(220,38,38,0.12);
+  color: var(--dsw-alias-state-error-primary, #dc2626);
+}
+.avw-title-action-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 .avw-main {
   display: flex;
@@ -942,6 +1055,19 @@ window.__ModuleLoader__.load({
 .avw-btn-danger {
   color: var(--dsw-alias-state-error-primary, #dc2626);
   border-color: rgba(220,38,38,0.35);
+}
+.avw-btn-danger-solid {
+  background: #dc2626;
+  border-color: transparent;
+  color: #ffffff;
+  font-weight: 500;
+}
+.avw-btn-danger-solid:hover:not(:disabled) {
+  background: #b91c1c;
+}
+.avw-btn-danger-solid:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .avw-audio-bar {
   flex-shrink: 0;
@@ -1761,6 +1887,14 @@ window.__ModuleLoader__.load({
     border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.14));
     background: var(--dsw-alias-bg-base, #ffffff);
   }
+  .avw-task-actions {
+    opacity: 1;
+    gap: 4px;
+  }
+  .avw-task-action-btn {
+    width: 28px;
+    height: 28px;
+  }
   .avw-icon-btn {
     width: 34px;
     height: 34px;
@@ -2562,6 +2696,16 @@ window.__ModuleLoader__.load({
       h('circle', { cx: 12, cy: 12, r: 1.4 }),
       h('circle', { cx: 19, cy: 12, r: 1.4 }),
     ] })
+    const PencilIcon = () => h(SvgIcon, { size: 12, children: [
+      h('path', { d: 'M12 20h9' }),
+      h('path', { d: 'M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5z' }),
+    ] })
+    const TrashIcon = () => h(SvgIcon, { size: 12, children: [
+      h('polyline', { points: '3 6 5 6 21 6' }),
+      h('path', { d: 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6' }),
+      h('path', { d: 'M10 11v6M14 11v6' }),
+      h('path', { d: 'M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2' }),
+    ] })
 
     function createPanel(ctx, t) {
       return function AvWorkbenchPanel(props) {
@@ -2686,6 +2830,15 @@ window.__ModuleLoader__.load({
         const [lexiconForm, setLexiconForm] = useState({ id: '', correct: '', wrong: '', note: '' })
         const [lexiconImportOpen, setLexiconImportOpen] = useState(false)
         const [lexiconImportText, setLexiconImportText] = useState('')
+
+        // Task rename & delete modal state
+        const [renameTarget, setRenameTarget] = useState(null)
+        const [renameValue, setRenameValue] = useState('')
+        const [renameSubmitting, setRenameSubmitting] = useState(false)
+        const [renameError, setRenameError] = useState(null)
+        const [deleteTarget, setDeleteTarget] = useState(null)
+        const [deleteSubmitting, setDeleteSubmitting] = useState(false)
+        const [deleteError, setDeleteError] = useState(null)
 
         const dirty = editorText !== savedText
 
@@ -3528,6 +3681,128 @@ window.__ModuleLoader__.load({
             await loadDetail(selectedId, { silent: true, preserveEditor: false })
           } catch (err) {
             setNotice({ kind: 'err', text: String(err?.message ?? err) })
+          }
+        }
+
+        const openRenameModal = (item) => {
+          if (!item) return
+          setRenameTarget(item)
+          setRenameValue(String(item.display_title || item.source_name || item.task_id || ''))
+          setRenameError(null)
+        }
+
+        const closeRenameModal = () => {
+          if (renameSubmitting) return
+          setRenameTarget(null)
+          setRenameValue('')
+          setRenameError(null)
+        }
+
+        const handleSubmitRename = async ({ reset = false } = {}) => {
+          if (!renameTarget) return
+          const trimmed = renameValue.replace(/[\r\n\t]+/g, ' ').trim()
+          if (!reset && !trimmed) {
+            setRenameError(t('rename.emptyErr'))
+            return
+          }
+          setRenameSubmitting(true)
+          setRenameError(null)
+          try {
+            const res = await apiJson(`${API}/rename`, {
+              method: 'POST',
+              body: JSON.stringify({
+                taskId: renameTarget.task_id,
+                displayTitle: reset ? '' : trimmed,
+                reset,
+              }),
+            })
+            setTasks((prev) =>
+              prev.map((it) =>
+                it.task_id === renameTarget.task_id
+                  ? {
+                      ...it,
+                      display_title: res.display_title || undefined,
+                      source_name: res.source_name || it.source_name,
+                      orig_filename: res.orig_filename ?? it.orig_filename,
+                    }
+                  : it,
+              ),
+            )
+            setDetail((prev) =>
+              prev && prev.task?.task_id === renameTarget.task_id
+                ? {
+                    ...prev,
+                    task: {
+                      ...prev.task,
+                      display_title: res.display_title || undefined,
+                      source_name: res.source_name || prev.task.source_name,
+                      orig_filename: res.orig_filename ?? prev.task.orig_filename,
+                    },
+                  }
+                : prev,
+            )
+            setRenameTarget(null)
+            setRenameValue('')
+            setNotice({ kind: 'ok', text: t('notice.renamed') })
+          } catch (err) {
+            setRenameError(String(err?.message ?? err))
+          } finally {
+            setRenameSubmitting(false)
+          }
+        }
+
+        const openDeleteModal = (item) => {
+          if (!item) return
+          setDeleteTarget(item)
+          setDeleteError(null)
+        }
+
+        const closeDeleteModal = () => {
+          if (deleteSubmitting) return
+          setDeleteTarget(null)
+          setDeleteError(null)
+        }
+
+        const handleConfirmDelete = async () => {
+          if (!deleteTarget) return
+          const deletingId = deleteTarget.task_id
+          setDeleteSubmitting(true)
+          setDeleteError(null)
+          try {
+            await apiJson(`${API}/delete`, {
+              method: 'POST',
+              body: JSON.stringify({ taskId: deletingId }),
+            })
+            const remaining = tasks.filter((it) => it.task_id !== deletingId)
+            setTasks(remaining)
+            setDeleteTarget(null)
+            setMobileMoreOpen(false)
+            if (selectedId === deletingId) {
+              setPendingConfirm(null)
+              setPendingReopen(false)
+              setPendingSwitchId(null)
+              setPendingReplaceSource(null)
+              setDetail(null)
+              setEditorText('')
+              setSavedText('')
+              setFollowRows([])
+              setEditedSentIndices(new Set())
+              setEditingSentIdx(null)
+              setErrorMsg(null)
+              if (remaining.length > 0 && !isMobile) {
+                const next = remaining.find((it) => it.needs_review) ?? remaining[0]
+                setSelectedId(next.task_id)
+                void loadDetail(next.task_id)
+              } else {
+                setSelectedId(null)
+                if (isMobile) setMobileShowDetail(false)
+              }
+            }
+            setNotice({ kind: 'ok', text: t('notice.deleted') })
+          } catch (err) {
+            setDeleteError(String(err?.message ?? err))
+          } finally {
+            setDeleteSubmitting(false)
           }
         }
 
@@ -5920,6 +6195,161 @@ window.__ModuleLoader__.load({
           )
         }
 
+        const renderRenameModal = () => {
+          if (!renameTarget) return null
+          const hasOrig = Boolean(renameTarget.orig_filename)
+          const canReset = Boolean(renameTarget.display_title)
+          return h(
+            'div',
+            {
+              className: 'avw-modal-backdrop',
+              onClick: (e) => { if (e.target === e.currentTarget) closeRenameModal() },
+            },
+            h(
+              'div',
+              { className: 'avw-modal', role: 'dialog', 'aria-modal': true, 'aria-label': t('rename.title'), style: { maxWidth: '460px' } },
+              h(
+                'div',
+                { className: 'avw-modal-head' },
+                h(
+                  'div',
+                  { style: { minWidth: 0, flex: '1 1 auto' } },
+                  h('h3', { className: 'avw-modal-title' }, t('rename.title')),
+                  h('div', { className: 'avw-hint avw-mono', style: { marginTop: '2px' } }, renameTarget.task_id),
+                ),
+                h('button', { className: 'avw-btn avw-btn-sm', type: 'button', disabled: renameSubmitting, onClick: closeRenameModal }, t('action.close')),
+              ),
+              h(
+                'div',
+                { className: 'avw-modal-body' },
+                renameError ? h('div', { className: 'avw-banner avw-banner-err' }, renameError) : null,
+                h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+                  h(
+                    'div',
+                    { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
+                    h('label', { className: 'avw-hint', htmlFor: 'avw-rename-input', style: { fontWeight: 500 } }, t('rename.label')),
+                    h('span', { className: 'avw-hint avw-mono' }, `${renameValue.length}/120`),
+                  ),
+                  h('input', {
+                    id: 'avw-rename-input',
+                    type: 'text',
+                    className: 'avw-input',
+                    maxLength: 120,
+                    autoFocus: true,
+                    value: renameValue,
+                    placeholder: t('rename.placeholder'),
+                    disabled: renameSubmitting,
+                    onChange: (e) => {
+                      setRenameValue(e.target.value)
+                      if (renameError) setRenameError(null)
+                    },
+                    onKeyDown: (e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        void handleSubmitRename()
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault()
+                        closeRenameModal()
+                      }
+                    },
+                  }),
+                  hasOrig
+                    ? h('div', { className: 'avw-hint', style: { wordBreak: 'break-all' } }, `${t('rename.origFile')}${renameTarget.orig_filename}`)
+                    : null,
+                  h('div', { className: 'avw-hint' }, t('rename.hint')),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'avw-modal-foot', style: { justifyContent: 'space-between' } },
+                canReset
+                  ? h(
+                      'button',
+                      {
+                        className: 'avw-btn avw-btn-sm',
+                        type: 'button',
+                        disabled: renameSubmitting,
+                        onClick: () => void handleSubmitRename({ reset: true }),
+                      },
+                      t('action.renameReset'),
+                    )
+                  : h('span', null),
+                h(
+                  'div',
+                  { style: { display: 'flex', gap: '8px' } },
+                  h('button', { className: 'avw-btn', type: 'button', disabled: renameSubmitting, onClick: closeRenameModal }, t('action.cancel')),
+                  h(
+                    'button',
+                    {
+                      className: 'avw-btn avw-btn-primary',
+                      type: 'button',
+                      disabled: renameSubmitting,
+                      onClick: () => void handleSubmitRename(),
+                    },
+                    renameSubmitting ? t('action.saving') : t('action.renameSave'),
+                  ),
+                ),
+              ),
+            ),
+          )
+        }
+
+        const renderDeleteModal = () => {
+          if (!deleteTarget) return null
+          const hasSource = Boolean(deleteTarget.source)
+          return h(
+            'div',
+            {
+              className: 'avw-modal-backdrop',
+              onClick: (e) => { if (e.target === e.currentTarget) closeDeleteModal() },
+            },
+            h(
+              'div',
+              { className: 'avw-modal', role: 'dialog', 'aria-modal': true, 'aria-label': t('delete.title'), style: { maxWidth: '460px' } },
+              h(
+                'div',
+                { className: 'avw-modal-head' },
+                h(
+                  'div',
+                  { style: { minWidth: 0, flex: '1 1 auto' } },
+                  h('h3', { className: 'avw-modal-title' }, t('delete.title')),
+                  h('div', { className: 'avw-hint avw-mono', style: { marginTop: '2px' } }, deleteTarget.task_id),
+                ),
+                h('button', { className: 'avw-btn avw-btn-sm', type: 'button', disabled: deleteSubmitting, onClick: closeDeleteModal }, t('action.close')),
+              ),
+              h(
+                'div',
+                { className: 'avw-modal-body' },
+                deleteError ? h('div', { className: 'avw-banner avw-banner-err' }, deleteError) : null,
+                h('div', { style: { fontWeight: 600, wordBreak: 'break-word' } }, deleteTarget.source_name || deleteTarget.task_id),
+                h('div', { className: 'avw-hint', style: { marginTop: '6px' } }, t('delete.desc')),
+                h(
+                  'div',
+                  { className: 'avw-banner avw-banner-ok', style: { marginTop: '8px', wordBreak: 'break-all' } },
+                  hasSource ? `${t('delete.keepSource')}${deleteTarget.source}` : t('delete.noSourceHint'),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'avw-modal-foot' },
+                h('button', { className: 'avw-btn', type: 'button', disabled: deleteSubmitting, onClick: closeDeleteModal }, t('action.cancel')),
+                h(
+                  'button',
+                  {
+                    className: 'avw-btn avw-btn-danger-solid',
+                    type: 'button',
+                    disabled: deleteSubmitting,
+                    onClick: () => void handleConfirmDelete(),
+                  },
+                  deleteSubmitting ? t('action.deleting') : t('delete.confirmBtn'),
+                ),
+              ),
+            ),
+          )
+        }
+
         const renderMainContent = () => {
           if (!outputRootConfigured) {
             return h('div', { className: 'avw-empty' }, t('empty.noRoot'))
@@ -5928,7 +6358,12 @@ window.__ModuleLoader__.load({
             return h('div', { className: 'avw-main-scroll' }, h('div', { className: 'avw-banner avw-banner-err' }, errorMsg))
           }
           if (!selectedId) {
-            return h('div', { className: 'avw-empty' }, tasks.length === 0 ? t('empty.noTasks') : t('empty.selectTask'))
+            return h(
+              'div',
+              { className: 'avw-main-scroll' },
+              notice ? h('div', { className: `avw-banner avw-banner-${notice.kind}` }, notice.text) : null,
+              h('div', { className: 'avw-empty' }, tasks.length === 0 ? t('empty.noTasks') : t('empty.selectTask')),
+            )
           }
           if (loadingDetail && !detail) {
             return h('div', { className: 'avw-empty' }, t('label.loading'))
@@ -5969,7 +6404,30 @@ window.__ModuleLoader__.load({
                         t('action.backToList'),
                       )
                     : null,
-                  h('h2', { className: 'avw-title' }, task.source_name || task.task_id),
+                  h(
+                    'h2',
+                    {
+                      className: 'avw-title',
+                      title: task.orig_filename && task.orig_filename !== task.source_name
+                        ? `${task.source_name}\n${t('rename.origFile')}${task.orig_filename}`
+                        : (task.source_name || task.task_id),
+                    },
+                    task.source_name || task.task_id,
+                  ),
+                  !isMobile
+                    ? h(
+                        'button',
+                        {
+                          className: 'avw-title-action-btn',
+                          type: 'button',
+                          title: t('action.rename'),
+                          'aria-label': t('action.rename'),
+                          disabled: Boolean(task.is_active),
+                          onClick: () => openRenameModal(task),
+                        },
+                        h(PencilIcon),
+                      )
+                    : null,
                   renderStatusBadge(task),
                   !isMobile && task.duration_seconds ? h('span', { className: 'avw-badge' }, formatDuration(task.duration_seconds)) : null,
                   !isMobile
@@ -6004,8 +6462,30 @@ window.__ModuleLoader__.load({
                       'div',
                       { style: { display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 } },
                       h('button', { className: 'avw-btn avw-btn-sm avw-btn-primary', type: 'button', onClick: () => void handleResume() }, t('action.resume')),
+                      h(
+                        'button',
+                        {
+                          className: 'avw-title-action-btn is-danger',
+                          type: 'button',
+                          title: t('action.deleteTask'),
+                          'aria-label': t('action.deleteTask'),
+                          onClick: () => openDeleteModal(task),
+                        },
+                        h(TrashIcon),
+                      ),
                     )
-                  : null,
+                  : h(
+                      'button',
+                      {
+                        className: 'avw-title-action-btn is-danger',
+                        type: 'button',
+                        title: task.is_active ? t('delete.activeBlocked') : t('action.deleteTask'),
+                        'aria-label': t('action.deleteTask'),
+                        disabled: Boolean(task.is_active),
+                        onClick: () => openDeleteModal(task),
+                      },
+                      h(TrashIcon),
+                    ),
               ),
               isMobile && mobileMoreOpen
                 ? h(
@@ -6090,6 +6570,32 @@ window.__ModuleLoader__.load({
                     !task.confirmed && (task.phase === 'failed' || task.phase === 'cancelled')
                       ? h('button', { className: 'avw-btn avw-btn-primary', type: 'button', onClick: () => { setMobileMoreOpen(false); void handleResume() } }, t('action.resume'))
                       : null,
+                    h(
+                      'div',
+                      { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', paddingTop: '4px', borderTop: '1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.16))' } },
+                      h(
+                        'button',
+                        {
+                          className: 'avw-btn avw-btn-sm',
+                          type: 'button',
+                          disabled: Boolean(task.is_active),
+                          onClick: () => { setMobileMoreOpen(false); openRenameModal(task) },
+                        },
+                        h(PencilIcon),
+                        t('action.rename'),
+                      ),
+                      h(
+                        'button',
+                        {
+                          className: 'avw-btn avw-btn-sm avw-btn-danger',
+                          type: 'button',
+                          disabled: Boolean(task.is_active),
+                          onClick: () => { setMobileMoreOpen(false); openDeleteModal(task) },
+                        },
+                        h(TrashIcon),
+                        t('action.deleteTask'),
+                      ),
+                    ),
                   )
                 : null,
               pendingSwitchId
@@ -6328,17 +6834,25 @@ window.__ModuleLoader__.load({
                     ? h('div', { className: 'avw-empty' }, t('empty.noTasks'))
                     : filteredTasks.map((item) =>
                         h(
-                          'button',
+                          'div',
                           {
                             key: item.task_id,
-                            type: 'button',
+                            role: 'button',
+                            tabIndex: 0,
                             className: `avw-task-item${selectedId === item.task_id ? ' is-selected' : ''}`,
                             onClick: () => handleSelectTask(item.task_id),
+                            onKeyDown: (e) => {
+                              if (e.target !== e.currentTarget) return
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault()
+                                handleSelectTask(item.task_id)
+                              }
+                            },
                           },
                           h(
                             'div',
                             { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' } },
-                            h('span', { className: 'avw-task-name' }, item.source_name || item.task_id),
+                            h('span', { className: 'avw-task-name', title: item.source_name || item.task_id }, item.source_name || item.task_id),
                             renderStatusBadge(item),
                           ),
                           h(
@@ -6347,7 +6861,45 @@ window.__ModuleLoader__.load({
                             h('span', null, formatShortTime(item.created_at)),
                             item.duration_seconds ? h('span', null, formatDuration(item.duration_seconds)) : null,
                           ),
-                          h('div', { className: 'avw-task-id' }, item.task_id),
+                          h(
+                            'div',
+                            { className: 'avw-task-foot' },
+                            h('div', { className: 'avw-task-id' }, item.task_id),
+                            h(
+                              'div',
+                              { className: 'avw-task-actions' },
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'avw-task-action-btn',
+                                  title: item.is_active ? t('delete.activeBlocked') : t('action.rename'),
+                                  'aria-label': `${t('action.rename')} ${item.source_name || item.task_id}`,
+                                  disabled: Boolean(item.is_active),
+                                  onClick: (e) => {
+                                    e.stopPropagation()
+                                    openRenameModal(item)
+                                  },
+                                },
+                                h(PencilIcon),
+                              ),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'avw-task-action-btn is-danger',
+                                  title: item.is_active ? t('delete.activeBlocked') : t('action.deleteTask'),
+                                  'aria-label': `${t('action.deleteTask')} ${item.source_name || item.task_id}`,
+                                  disabled: Boolean(item.is_active),
+                                  onClick: (e) => {
+                                    e.stopPropagation()
+                                    openDeleteModal(item)
+                                  },
+                                },
+                                h(TrashIcon),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
               ),
@@ -6357,6 +6909,8 @@ window.__ModuleLoader__.load({
           renderSettingsModal(),
           renderLexiconModal(),
           renderNewTaskModal(),
+          renderRenameModal(),
+          renderDeleteModal(),
         )
       }
     }

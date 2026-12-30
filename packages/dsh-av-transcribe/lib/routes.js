@@ -23,6 +23,8 @@
  * - POST /api/dsh-av-transcribe/reopen                (re-open confirmed task for editing)
  * - POST /api/dsh-av-transcribe/retry-format          (retry/rerun format on confirmed task)
  * - POST /api/dsh-av-transcribe/resume                (resume failed/cancelled task)
+ * - POST /api/dsh-av-transcribe/rename                (update task displayTitle without moving source file)
+ * - POST /api/dsh-av-transcribe/delete                (safely delete task directory, preserving original source)
  * - GET  /api/dsh-av-transcribe/lexicon               (list calibration lexicon & terminology)
  * - POST /api/dsh-av-transcribe/lexicon/upsert        (create or edit a lexicon entry)
  * - POST /api/dsh-av-transcribe/lexicon/status        (approve/reject/clear candidate entries)
@@ -76,6 +78,8 @@ function errorStatusFromCode(code) {
     case 'AV_ALREADY_CONFIRMED':
     case 'AV_ASR_NOT_READY':
     case 'AV_NOT_CONFIRMED':
+    case 'AV_TASK_BUSY':
+    case 'AV_LOCK_BUSY':
       return 409
     default:
       return 500
@@ -527,6 +531,40 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
           return jsonResponse({ ok: true, ...res }, 200)
         } catch (err) {
           return errorResponse(err, logger, 'POST /resume')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/rename`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const body = await readJsonBody(request)
+          const taskId = typeof body.taskId === 'string' ? body.taskId.trim() : ''
+          const res = await orchestrator.renameTask({
+            taskId,
+            displayTitle: typeof body.displayTitle === 'string' ? body.displayTitle : '',
+            reset: Boolean(body.reset),
+          })
+          return jsonResponse(res, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /rename')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/delete`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const body = await readJsonBody(request)
+          const taskId = typeof body.taskId === 'string' ? body.taskId.trim() : ''
+          const res = await orchestrator.deleteTask({ taskId })
+          return jsonResponse(res, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /delete')
         }
       },
     },
