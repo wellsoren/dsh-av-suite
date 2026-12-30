@@ -150,6 +150,7 @@ window.__ModuleLoader__.load({
       'label.guardOk': '实词守卫通过',
       'label.guardFail': '实词守卫未通过',
       'label.noAudio': '未找到归档音频 audio.wav',
+      'label.noAudioDraft': '未关联音频（纯文本校对模式）',
       'label.taskId': '任务 ID',
       'label.outputDir': '目录',
       'label.confirmedAt': '定稿时间',
@@ -174,6 +175,7 @@ window.__ModuleLoader__.load({
       'mode.diffShort': '差异',
       'tab.follow': '逐句跟随',
       'timing.asr_primary': '真实时间轴 · ASR',
+      'timing.imported_subtitle': '真实时间轴 · 字幕',
       'timing.estimated': '估算时间轴 · 静音对齐',
       'timing.estimatedHint': '当前任务无 ASR 句级时间戳，已自动按音频静音停顿与语速比例对齐；使用支持 verbose_json 的模型后自动升级为真实时间轴。',
       'follow.autoOn': '自动跟随：开',
@@ -270,6 +272,34 @@ window.__ModuleLoader__.load({
       'newTask.noKey': '缺密钥',
       'newTask.noAsr': '未检测到已配置的 ASR 模型，请先到“模型设置 → 语音识别模型”中添加。',
       'newTask.configureAsr': '配置语音识别模型',
+      'newTask.tabTranscribe': '音视频转写',
+      'newTask.tabImport': '导入已有草稿',
+      'importDraft.title': '标题（可选）',
+      'importDraft.titlePlaceholder': '留空时自动使用文件名或默认标题',
+      'importDraft.pickFile': '选择字幕 / 草稿文件',
+      'importDraft.pickHint': '支持 .srt / .vtt / .lrc / .txt / .md（可直接粘贴到下方）',
+      'importDraft.text': '草稿或字幕内容',
+      'importDraft.textPlaceholder': '粘贴纯文本草稿，或带时间戳的 SRT / VTT / LRC / [00:01:23] 字幕文本…',
+      'importDraft.format.srt': 'SRT 字幕',
+      'importDraft.format.vtt': 'VTT 字幕',
+      'importDraft.format.lrc': 'LRC 歌词',
+      'importDraft.format.timestamped_text': '时间戳文本',
+      'importDraft.format.plain': '纯文本',
+      'importDraft.detectedPrefix': '已识别：',
+      'importDraft.cueUnit': '条时间戳',
+      'importDraft.audioSection': '关联音频（可选，用于回听与时间轴同步）',
+      'importDraft.uploadAudio': '上传音频 / 视频文件',
+      'importDraft.clearAudio': '移除',
+      'importDraft.audioPathPlaceholder': '或填写服务器本地音频绝对路径：/abs/path/audio.mp3',
+      'importDraft.runProofread': '导入后立即执行 AI 校对（零 ASR 费用）',
+      'importDraft.submit': '导入草稿',
+      'importDraft.submitAndProofread': '导入并 AI 校对',
+      'importDraft.uploadingAudio': '正在上传并转码音频…',
+      'importDraft.startingProofread': '正在启动 AI 校对…',
+      'importDraft.done': '草稿已导入。',
+      'importDraft.doneProofreading': '草稿已导入，正在后台 AI 校对。',
+      'importDraft.audioFailed': '草稿已导入，但音频处理失败：',
+      'importDraft.textRequired': '请先选择字幕/草稿文件或粘贴内容。',
     }
 
     const en = {
@@ -415,6 +445,7 @@ window.__ModuleLoader__.load({
       'label.guardOk': 'Content guard passed',
       'label.guardFail': 'Content guard failed',
       'label.noAudio': 'Archived audio.wav not found',
+      'label.noAudioDraft': 'No audio attached (text-only proofreading)',
       'label.taskId': 'Task ID',
       'label.outputDir': 'Dir',
       'label.confirmedAt': 'Confirmed',
@@ -435,6 +466,7 @@ window.__ModuleLoader__.load({
       'mode.follow': 'Lyric Sync',
       'tab.follow': 'Lyric Sync',
       'timing.asr_primary': 'Exact Timeline · ASR',
+      'timing.imported_subtitle': 'Exact Timeline · Subtitle',
       'timing.estimated': 'Estimated · Silence Snap',
       'timing.estimatedHint': 'No ASR segment timestamps were stored for this task; aligned locally using detected audio pauses. Tasks using verbose_json-capable ASR models automatically upgrade to exact timestamps.',
       'follow.autoOn': 'Auto-Follow: On',
@@ -531,6 +563,34 @@ window.__ModuleLoader__.load({
       'newTask.noKey': 'no key',
       'newTask.noAsr': 'No ASR profiles configured yet. Add one under "Model Settings → Speech Recognition".',
       'newTask.configureAsr': 'Configure Speech Recognition',
+      'newTask.tabTranscribe': 'Transcribe Media',
+      'newTask.tabImport': 'Import Draft',
+      'importDraft.title': 'Title (optional)',
+      'importDraft.titlePlaceholder': 'Defaults to filename if blank',
+      'importDraft.pickFile': 'Choose subtitle / draft file',
+      'importDraft.pickHint': 'Supports .srt / .vtt / .lrc / .txt / .md (or paste below)',
+      'importDraft.text': 'Draft or subtitle text',
+      'importDraft.textPlaceholder': 'Paste plain text or timestamped SRT / VTT / LRC / [00:01:23] lines…',
+      'importDraft.format.srt': 'SRT Subtitles',
+      'importDraft.format.vtt': 'VTT Subtitles',
+      'importDraft.format.lrc': 'LRC Lyrics',
+      'importDraft.format.timestamped_text': 'Timestamped Text',
+      'importDraft.format.plain': 'Plain Text',
+      'importDraft.detectedPrefix': 'Detected: ',
+      'importDraft.cueUnit': 'cues',
+      'importDraft.audioSection': 'Attach audio (optional, for playback & sync)',
+      'importDraft.uploadAudio': 'Upload audio / video file',
+      'importDraft.clearAudio': 'Remove',
+      'importDraft.audioPathPlaceholder': 'Or enter host absolute audio path: /abs/path/audio.mp3',
+      'importDraft.runProofread': 'Run AI proofreading right after import (zero ASR cost)',
+      'importDraft.submit': 'Import Draft',
+      'importDraft.submitAndProofread': 'Import & Proofread',
+      'importDraft.uploadingAudio': 'Uploading and converting audio…',
+      'importDraft.startingProofread': 'Starting AI proofreading…',
+      'importDraft.done': 'Draft imported.',
+      'importDraft.doneProofreading': 'Draft imported; AI proofreading running in background.',
+      'importDraft.audioFailed': 'Draft imported, but audio upload failed: ',
+      'importDraft.textRequired': 'Please choose a file or paste draft/subtitle text first.',
     }
 
     const CSS = `
@@ -2564,6 +2624,7 @@ window.__ModuleLoader__.load({
         const [verDiffLoading, setVerDiffLoading] = useState(false)
         const [verDiffError, setVerDiffError] = useState(null)
         const [newTaskOpen, setNewTaskOpen] = useState(false)
+        const [newTaskTab, setNewTaskTab] = useState('transcribe') // 'transcribe' | 'import'
         const [asrOptions, setAsrOptions] = useState(null)
         const [newTaskForm, setNewTaskForm] = useState({
           source: '',
@@ -2574,8 +2635,21 @@ window.__ModuleLoader__.load({
           proofreadChoice: '',
           forceNew: false,
         })
+        const [importForm, setImportForm] = useState({
+          title: '',
+          filename: '',
+          text: '',
+          audioSource: '',
+          termsPath: '',
+          runProofread: true,
+          proofreadChoice: '',
+          audioFile: null,
+        })
+        const [importProgress, setImportProgress] = useState(null)
         const [newTaskSubmitting, setNewTaskSubmitting] = useState(false)
         const [newTaskError, setNewTaskError] = useState(null)
+        const importDraftFileRef = useRef(null)
+        const importAudioFileRef = useRef(null)
 
         // Calibration lexicon modal state
         const [lexiconOpen, setLexiconOpen] = useState(false)
@@ -2723,6 +2797,7 @@ window.__ModuleLoader__.load({
 
         const openNewTaskModal = async () => {
           setNewTaskError(null)
+          setImportProgress(null)
           setNewTaskOpen(true)
           const [asrRes] = await Promise.all([
             apiJson(`${API}/asr-options`).catch((err) => ({ ok: false, error: String(err?.message ?? err), profiles: [] })),
@@ -2775,6 +2850,164 @@ window.__ModuleLoader__.load({
           } catch (err) {
             setNewTaskError(String(err?.message ?? err))
           } finally {
+            setNewTaskSubmitting(false)
+          }
+        }
+
+        const detectImportPreview = (text, filename) => {
+          const raw = String(text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+          if (!raw.trim()) return null
+          const ext = String(filename ?? '').trim().toLowerCase().match(/\.[a-z0-9]+$/)?.[0] ?? ''
+          if (ext === '.vtt' || /^WEBVTT(?:\s|$)/i.test(raw.trim())) {
+            const count = (raw.match(/-->/g) || []).length
+            return { format: 'vtt', count }
+          }
+          if (ext === '.srt' || /^\s*(?:\d+\s*\n)?\d{1,2}:\d{2}:\d{2}[.,]\d{1,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[.,]\d{1,3}/m.test(raw)) {
+            const count = (raw.match(/-->/g) || []).length
+            return { format: 'srt', count }
+          }
+          if (ext === '.lrc' || /^\s*\[\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?\]\S/m.test(raw)) {
+            const count = (raw.match(/^\s*\[\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?\]/gm) || []).length
+            if (count >= 2 || ext === '.lrc') return { format: 'lrc', count }
+          }
+          const tsMatches = raw.match(/^\s*[\[(]?(?:\d{1,2}:)?\d{2}:\d{2}(?:[.,]\d{1,3})?[\])]?(?:\s*(?:-->|->|–|—|-|~|至)\s*[\[(]?(?:\d{1,2}:)?\d{2}:\d{2}(?:[.,]\d{1,3})?[\])]?)?\s+.+/gm) || []
+          if (tsMatches.length >= 2) {
+            return { format: 'timestamped_text', count: tsMatches.length }
+          }
+          return { format: 'plain', count: 0 }
+        }
+
+        const formatBytesCompact = (bytes) => {
+          const n = Number(bytes || 0)
+          if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`
+          if (n >= 1024) return `${Math.round(n / 1024)} KB`
+          return `${n} B`
+        }
+
+        const handlePickImportFile = async (ev) => {
+          const file = ev.target.files?.[0]
+          ev.target.value = ''
+          if (!file) return
+          try {
+            const content = await file.text()
+            const stem = String(file.name || '').replace(/\.[^.]+$/, '').trim()
+            setImportForm((prev) => ({
+              ...prev,
+              filename: file.name || '',
+              title: prev.title.trim() ? prev.title : stem,
+              text: content,
+            }))
+            setNewTaskError(null)
+          } catch (err) {
+            setNewTaskError(String(err?.message ?? err))
+          }
+        }
+
+        const handlePickImportAudio = (ev) => {
+          const file = ev.target.files?.[0]
+          ev.target.value = ''
+          if (!file) return
+          setImportForm((prev) => ({
+            ...prev,
+            audioFile: file,
+            audioSource: '',
+          }))
+          setNewTaskError(null)
+        }
+
+        const handleImportDraft = async () => {
+          const text = importForm.text
+          if (!String(text ?? '').trim()) {
+            setNewTaskError(t('importDraft.textRequired'))
+            return
+          }
+          setNewTaskSubmitting(true)
+          setNewTaskError(null)
+          setImportProgress(null)
+          try {
+            const proofreadOverride = importForm.runProofread ? decodeLlmChoice(importForm.proofreadChoice) : null
+            const hasUploadFile = Boolean(importForm.audioFile)
+            const res = await apiJson(`${API}/import-draft`, {
+              method: 'POST',
+              body: JSON.stringify({
+                title: importForm.title.trim(),
+                filename: importForm.filename.trim(),
+                text,
+                format: 'auto',
+                audioSource: hasUploadFile ? '' : importForm.audioSource.trim(),
+                termsPath: importForm.termsPath.trim(),
+                runProofread: hasUploadFile ? false : Boolean(importForm.runProofread),
+                ...(!hasUploadFile && proofreadOverride ? { proofreadOverride } : {}),
+              }),
+            })
+            const taskId = res.task_id
+            let audioWarn = null
+            let startedProofread = Boolean(res.status === 'running' && importForm.runProofread)
+
+            if (taskId && hasUploadFile && importForm.audioFile) {
+              try {
+                setImportProgress(t('importDraft.uploadingAudio'))
+                const upUrl = `${API}/upload-audio?taskId=${encodeURIComponent(taskId)}&filename=${encodeURIComponent(importForm.audioFile.name || 'audio.bin')}`
+                const upResp = await fetch(upUrl, {
+                  method: 'POST',
+                  credentials: 'same-origin',
+                  headers: { 'Content-Type': importForm.audioFile.type || 'application/octet-stream' },
+                  body: importForm.audioFile,
+                })
+                const upData = await upResp.json().catch(() => ({}))
+                if (!upResp.ok || upData?.ok === false) {
+                  throw new Error(upData?.message || `HTTP ${upResp.status}`)
+                }
+              } catch (upErr) {
+                audioWarn = String(upErr?.message ?? upErr)
+              }
+              if (importForm.runProofread) {
+                try {
+                  setImportProgress(t('importDraft.startingProofread'))
+                  await apiJson(`${API}/reproofread`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                      taskId,
+                      ...(proofreadOverride ? { llmOverride: proofreadOverride } : {}),
+                    }),
+                  })
+                  startedProofread = true
+                } catch (prErr) {
+                  audioWarn = audioWarn ? `${audioWarn}; ${String(prErr?.message ?? prErr)}` : String(prErr?.message ?? prErr)
+                }
+              }
+            }
+
+            setNewTaskOpen(false)
+            setImportProgress(null)
+            setImportForm((prev) => ({
+              ...prev,
+              title: '',
+              filename: '',
+              text: '',
+              audioSource: '',
+              termsPath: '',
+              audioFile: null,
+            }))
+            await loadList({ silent: true })
+            if (taskId) {
+              setSelectedId(taskId)
+              setMobileMoreOpen(false)
+              setMobileShowDetail(true)
+              await loadDetail(taskId, { silent: false, preserveEditor: false })
+            }
+            if (audioWarn) {
+              setNotice({ kind: 'warn', text: `${t('importDraft.audioFailed')}${audioWarn}` })
+            } else {
+              setNotice({
+                kind: 'ok',
+                text: startedProofread ? t('importDraft.doneProofreading') : t('importDraft.done'),
+              })
+            }
+          } catch (err) {
+            setNewTaskError(String(err?.message ?? err))
+          } finally {
+            setImportProgress(null)
             setNewTaskSubmitting(false)
           }
         }
@@ -4152,6 +4385,9 @@ window.__ModuleLoader__.load({
         const renderAudioBar = () => {
           if (!detail) return null
           if (!detail.audio?.available) {
+            if (detail.task?.imported?.kind === 'draft') {
+              return h('div', { className: 'avw-banner', style: { background: 'var(--dsw-alias-bg-layer-2, rgba(128,128,128,0.06))', borderColor: 'var(--dsw-alias-border-l3, rgba(128,128,128,0.2))', color: 'var(--dsw-alias-label-secondary, #666)' } }, t('label.noAudioDraft'))
+            }
             return h('div', { className: 'avw-banner avw-banner-warn' }, t('label.noAudio'))
           }
           const cycleSpeed = () => {
@@ -4951,9 +5187,10 @@ window.__ModuleLoader__.load({
         const renderNewTaskModal = () => {
           if (!newTaskOpen) return null
           const profiles = Array.isArray(asrOptions?.profiles) ? asrOptions.profiles : []
+          const importPreview = detectImportPreview(importForm.text, importForm.filename)
           return h(
             'div',
-            { className: 'avw-modal-backdrop', onClick: (ev) => { if (ev.target === ev.currentTarget) setNewTaskOpen(false) } },
+            { className: 'avw-modal-backdrop', onClick: (ev) => { if (ev.target === ev.currentTarget && !newTaskSubmitting) setNewTaskOpen(false) } },
             h(
               'div',
               { className: 'avw-modal is-compact' },
@@ -4964,15 +5201,210 @@ window.__ModuleLoader__.load({
                   'div',
                   { className: 'avw-modal-head-top' },
                   h('h3', { className: 'avw-modal-title' }, t('newTask.title')),
-                  h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => setNewTaskOpen(false) }, t('action.close')),
+                  h('button', { className: 'avw-btn avw-btn-sm', type: 'button', disabled: newTaskSubmitting, onClick: () => setNewTaskOpen(false) }, t('action.close')),
                 ),
                 h('div', { className: 'avw-hint avw-modal-sub' }, t('newTask.subtitle')),
               ),
               h(
                 'div',
+                { className: 'avw-modal-tabs', role: 'tablist' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    className: `avw-tab${newTaskTab === 'transcribe' ? ' is-active' : ''}`,
+                    'aria-selected': newTaskTab === 'transcribe',
+                    disabled: newTaskSubmitting,
+                    onClick: () => {
+                      setNewTaskTab('transcribe')
+                      setNewTaskError(null)
+                    },
+                  },
+                  t('newTask.tabTranscribe'),
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    className: `avw-tab${newTaskTab === 'import' ? ' is-active' : ''}`,
+                    'aria-selected': newTaskTab === 'import',
+                    disabled: newTaskSubmitting,
+                    onClick: () => {
+                      setNewTaskTab('import')
+                      setNewTaskError(null)
+                    },
+                  },
+                  t('newTask.tabImport'),
+                ),
+              ),
+              h(
+                'div',
                 { className: 'avw-modal-body' },
                 newTaskError ? h('div', { className: 'avw-banner avw-banner-err' }, newTaskError) : null,
-                asrOptions && profiles.length === 0
+                importProgress ? h('div', { className: 'avw-banner' }, importProgress) : null,
+                newTaskTab === 'import'
+                  ? h(
+                      React.Fragment,
+                      null,
+                      h(
+                        'div',
+                        { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                        h('input', {
+                          ref: importDraftFileRef,
+                          type: 'file',
+                          accept: '.txt,.md,.srt,.vtt,.lrc,text/plain,text/markdown',
+                          style: { display: 'none' },
+                          onChange: (ev) => void handlePickImportFile(ev),
+                        }),
+                        h(
+                          'button',
+                          {
+                            className: 'avw-btn avw-btn-sm',
+                            type: 'button',
+                            disabled: newTaskSubmitting,
+                            onClick: () => importDraftFileRef.current?.click(),
+                          },
+                          t('importDraft.pickFile'),
+                        ),
+                        importForm.filename
+                          ? h('span', { className: 'avw-badge avw-mono' }, importForm.filename)
+                          : h('span', { className: 'avw-hint' }, t('importDraft.pickHint')),
+                      ),
+                      h(
+                        'label',
+                        { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                        h('span', { className: 'avw-hint' }, t('importDraft.title')),
+                        h('input', {
+                          className: 'avw-input',
+                          style: { width: '100%' },
+                          placeholder: t('importDraft.titlePlaceholder'),
+                          value: importForm.title,
+                          disabled: newTaskSubmitting,
+                          onChange: (ev) => setImportForm((prev) => ({ ...prev, title: ev.target.value })),
+                        }),
+                      ),
+                      h(
+                        'div',
+                        { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                        h(
+                          'div',
+                          { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+                          h('span', { className: 'avw-hint' }, t('importDraft.text')),
+                          importPreview
+                            ? h(
+                                'span',
+                                { className: `avw-badge${importPreview.format !== 'plain' ? ' avw-badge-ok' : ''}` },
+                                `${t('importDraft.detectedPrefix')}${t(`importDraft.format.${importPreview.format}`)}${importPreview.count > 0 ? ` (${importPreview.count} ${t('importDraft.cueUnit')})` : ''}`,
+                              )
+                            : null,
+                        ),
+                        h('textarea', {
+                          className: 'avw-textarea',
+                          style: { minHeight: '140px', maxHeight: '260px', border: '1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.28))', borderRadius: '8px', padding: '8px 10px', resize: 'vertical' },
+                          placeholder: t('importDraft.textPlaceholder'),
+                          value: importForm.text,
+                          disabled: newTaskSubmitting,
+                          spellCheck: false,
+                          onChange: (ev) => setImportForm((prev) => ({ ...prev, text: ev.target.value })),
+                        }),
+                      ),
+                      h(
+                        'div',
+                        { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+                        h('span', { className: 'avw-hint' }, t('importDraft.audioSection')),
+                        h(
+                          'div',
+                          { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                          h('input', {
+                            ref: importAudioFileRef,
+                            type: 'file',
+                            accept: 'audio/*,video/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.webm,.mp4,.mov,.mkv',
+                            style: { display: 'none' },
+                            onChange: handlePickImportAudio,
+                          }),
+                          h(
+                            'button',
+                            {
+                              className: 'avw-btn avw-btn-sm',
+                              type: 'button',
+                              disabled: newTaskSubmitting,
+                              onClick: () => importAudioFileRef.current?.click(),
+                            },
+                            t('importDraft.uploadAudio'),
+                          ),
+                          importForm.audioFile
+                            ? h(
+                                React.Fragment,
+                                null,
+                                h('span', { className: 'avw-badge avw-mono' }, `${importForm.audioFile.name} (${formatBytesCompact(importForm.audioFile.size)})`),
+                                h(
+                                  'button',
+                                  {
+                                    className: 'avw-btn avw-btn-sm',
+                                    type: 'button',
+                                    disabled: newTaskSubmitting,
+                                    onClick: () => setImportForm((prev) => ({ ...prev, audioFile: null })),
+                                  },
+                                  t('importDraft.clearAudio'),
+                                ),
+                              )
+                            : null,
+                        ),
+                        !importForm.audioFile
+                          ? h('input', {
+                              className: 'avw-input',
+                              style: { width: '100%' },
+                              placeholder: t('importDraft.audioPathPlaceholder'),
+                              value: importForm.audioSource,
+                              disabled: newTaskSubmitting,
+                              onChange: (ev) => setImportForm((prev) => ({ ...prev, audioSource: ev.target.value })),
+                            })
+                          : null,
+                      ),
+                      h(
+                        'label',
+                        { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                        h('span', { className: 'avw-hint' }, t('newTask.termsPath')),
+                        h('input', {
+                          className: 'avw-input',
+                          style: { width: '100%' },
+                          placeholder: t('newTask.termsPlaceholder'),
+                          value: importForm.termsPath,
+                          disabled: newTaskSubmitting,
+                          onChange: (ev) => setImportForm((prev) => ({ ...prev, termsPath: ev.target.value })),
+                        }),
+                      ),
+                      h(
+                        'label',
+                        { style: { display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '12px' } },
+                        h('input', {
+                          type: 'checkbox',
+                          checked: importForm.runProofread,
+                          disabled: newTaskSubmitting,
+                          onChange: (ev) => setImportForm((prev) => ({ ...prev, runProofread: ev.target.checked })),
+                        }),
+                        t('importDraft.runProofread'),
+                      ),
+                      importForm.runProofread
+                        ? h(
+                            'label',
+                            { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                            h('span', { className: 'avw-hint' }, t('llm.proofreadLabel')),
+                            renderLlmSelect({
+                              value: importForm.proofreadChoice,
+                              onChange: (v) => setImportForm((prev) => ({ ...prev, proofreadChoice: v })),
+                              ariaLabel: t('llm.proofreadLabel'),
+                              disabled: newTaskSubmitting,
+                            }),
+                          )
+                        : null,
+                    )
+                  : h(
+                      React.Fragment,
+                      null,
+                      asrOptions && profiles.length === 0
                   ? h(
                       'div',
                       { className: 'avw-banner avw-banner-warn', style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
@@ -5090,6 +5522,7 @@ window.__ModuleLoader__.load({
                   }),
                   t('newTask.forceNew'),
                 ),
+                    ),
               ),
               h(
                 'div',
@@ -5098,17 +5531,28 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { style: { display: 'flex', gap: '8px' } },
-                  h('button', { className: 'avw-btn', type: 'button', onClick: () => setNewTaskOpen(false) }, t('action.cancel')),
-                  h(
-                    'button',
-                    {
-                      className: 'avw-btn avw-btn-primary',
-                      type: 'button',
-                      disabled: newTaskSubmitting || !newTaskForm.source.trim(),
-                      onClick: () => void handleStartNewTask(),
-                    },
-                    newTaskSubmitting ? t('action.startingTask') : t('action.startTask'),
-                  ),
+                  h('button', { className: 'avw-btn', type: 'button', disabled: newTaskSubmitting, onClick: () => setNewTaskOpen(false) }, t('action.cancel')),
+                  newTaskTab === 'import'
+                    ? h(
+                        'button',
+                        {
+                          className: 'avw-btn avw-btn-primary',
+                          type: 'button',
+                          disabled: newTaskSubmitting || !importForm.text.trim(),
+                          onClick: () => void handleImportDraft(),
+                        },
+                        importProgress || (newTaskSubmitting ? t('action.startingTask') : importForm.runProofread ? t('importDraft.submitAndProofread') : t('importDraft.submit')),
+                      )
+                    : h(
+                        'button',
+                        {
+                          className: 'avw-btn avw-btn-primary',
+                          type: 'button',
+                          disabled: newTaskSubmitting || !newTaskForm.source.trim(),
+                          onClick: () => void handleStartNewTask(),
+                        },
+                        newTaskSubmitting ? t('action.startingTask') : t('action.startTask'),
+                      ),
                 ),
               ),
             ),

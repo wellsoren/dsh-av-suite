@@ -365,7 +365,7 @@ export function buildTaskTimeline({
     const projected = projectSegmentsToText(targetText, primarySegs, duration)
     if (projected.sentences.length > 0) {
       return {
-        timingSource: 'asr_primary',
+        timingSource: manifest?.timingSource === 'imported_subtitle' ? 'imported_subtitle' : 'asr_primary',
         matchRatio: projected.matchRatio,
         segmentCount: primarySegs.length,
         sentences: projected.sentences,

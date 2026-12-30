@@ -13,6 +13,8 @@
  * - GET  /api/dsh-av-transcribe/proofread-diff?taskId=...&base=...&target=...
  * - GET|HEAD /api/dsh-av-transcribe/audio?taskId=...  (HTTP Range 206 streaming)
  * - POST /api/dsh-av-transcribe/start                 (create a new transcription task)
+ * - POST /api/dsh-av-transcribe/import-draft          (import existing transcript/subtitle draft)
+ * - POST /api/dsh-av-transcribe/upload-audio          (stream audio/video upload for an imported task)
  * - POST /api/dsh-av-transcribe/draft                 (save human edited draft)
  * - POST /api/dsh-av-transcribe/reproofread           (re-run AI proofreading from cached ASR)
  * - POST /api/dsh-av-transcribe/confirm               (human confirmation + async format)
@@ -25,10 +27,12 @@
  * - POST /api/dsh-av-transcribe/lexicon/delete        (delete a lexicon entry)
  * - POST /api/dsh-av-transcribe/lexicon/import        (import plain-text glossary)
  */
-import { createReadStream } from 'node:fs'
+import { createReadStream, createWriteStream } from 'node:fs'
+import { mkdir, rm } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 
 export const ROUTE_PREFIX = '/api/dsh-av-transcribe'
+const MAX_UPLOAD_AUDIO_BYTES = 512 * 1024 * 1024
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -234,6 +238,98 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
           return jsonResponse({ ok: true, ...res }, 200)
         } catch (err) {
           return errorResponse(err, logger, 'POST /start')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/import-draft`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: async (request) => {
+        try {
+          const body = await readJsonBody(request)
+          const res = await orchestrator.importDraft({
+            title: typeof body.title === 'string' ? body.title : '',
+            filename: typeof body.filename === 'string' ? body.filename : '',
+            text: typeof body.text === 'string' ? body.text : '',
+            format: typeof body.format === 'string' && body.format.trim() ? body.format.trim() : 'auto',
+            audioSource: typeof body.audioSource === 'string' ? body.audioSource.trim() : '',
+            termsPath: typeof body.termsPath === 'string' ? body.termsPath.trim() : '',
+            runProofread: body.runProofread !== false,
+            proofreadOverride: body.proofreadOverride && typeof body.proofreadOverride === 'object' ? body.proofreadOverride : null,
+          })
+          return jsonResponse({ ok: true, ...res }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /import-draft')
+        }
+      },
+    },
+    {
+      path: `${ROUTE_PREFIX}/upload-audio`,
+      methods: ['POST'],
+      requestBody: 'streaming',
+      fetch: async (request) => {
+        let tempFilePath = null
+        try {
+          const url = new URL(request.url)
+          const taskId = String(url.searchParams.get('taskId') ?? '').trim()
+          const filename = String(url.searchParams.get('filename') ?? '').trim()
+          const target = await orchestrator.prepareAudioUploadTarget(taskId, filename)
+          await mkdir(target.taskDir, { recursive: true })
+          tempFilePath = target.tempFilePath
+
+          const contentLen = Number(request.headers.get('content-length') ?? 0)
+          if (Number.isFinite(contentLen) && contentLen > MAX_UPLOAD_AUDIO_BYTES) {
+            throw Object.assign(new Error('Uploaded audio exceeds 512 MB limit'), { status: 413, code: 'AV_AUDIO_TOO_LARGE' })
+          }
+
+          if (!request.body) {
+            throw Object.assign(new Error('Empty audio upload body'), { status: 400, code: 'AV_AUDIO_EMPTY' })
+          }
+
+          const ws = createWriteStream(tempFilePath)
+          let total = 0
+          const reader = request.body.getReader()
+          try {
+            while (true) {
+              const { done, value } = await reader.read()
+              if (done) break
+              total += value.byteLength
+              if (total > MAX_UPLOAD_AUDIO_BYTES) {
+                ws.destroy()
+                throw Object.assign(new Error('Uploaded audio exceeds 512 MB limit'), { status: 413, code: 'AV_AUDIO_TOO_LARGE' })
+              }
+              if (!ws.write(value)) {
+                await new Promise((resolve, reject) => {
+                  ws.once('drain', resolve)
+                  ws.once('error', reject)
+                })
+              }
+            }
+            await new Promise((resolve, reject) => {
+              ws.end((err) => (err ? reject(err) : resolve()))
+            })
+          } catch (err) {
+            ws.destroy()
+            throw err
+          }
+
+          if (total === 0) {
+            throw Object.assign(new Error('Empty audio upload body'), { status: 400, code: 'AV_AUDIO_EMPTY' })
+          }
+
+          const res = await orchestrator.attachUploadedAudio({
+            taskId,
+            tempFilePath,
+            originalFilename: filename,
+          })
+          return jsonResponse({ ok: true, ...res }, 200)
+        } catch (err) {
+          return errorResponse(err, logger, 'POST /upload-audio')
+        } finally {
+          if (tempFilePath) {
+            await rm(tempFilePath, { force: true }).catch(() => {})
+          }
         }
       },
     },

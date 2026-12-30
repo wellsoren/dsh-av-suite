@@ -14,8 +14,9 @@
  */
 import { randomBytes } from 'node:crypto'
 import { copyFile, lstat, mkdir, readdir, readFile, realpath, rm, stat } from 'node:fs/promises'
-import { basename, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { normalizeLlmOverride, resolveStageCandidates, snapshotAvConfig, validateStaticConfig } from './config.js'
+import { parseImportedTranscript } from './draft-import.js'
 import { checkFfmpegCapabilities, encodeUploadChunk, extractAudioToWav } from './ffmpeg.js'
 import {
   acquireTaskLocks,
@@ -1777,7 +1778,7 @@ export function createOrchestrator({
         const needsReview = !confirmed && task.asr?.status === 'ok' && !isActive && task.phase !== 'failed' && task.phase !== 'cancelled'
         return {
           ...summarizeTask(task),
-          source_name: task.source ? basename(task.source) : task.taskId,
+          source_name: task.displayTitle || (task.source ? basename(task.source) : task.taskId),
           duration_seconds: typeof manifest?.durationSeconds === 'number' ? manifest.durationSeconds : null,
           has_audio: hasAudio,
           has_draft: hasDraft,
@@ -1899,7 +1900,7 @@ export function createOrchestrator({
     return {
       task: {
         ...summarizeTask(task),
-        source_name: task.source ? basename(task.source) : task.taskId,
+        source_name: task.displayTitle || (task.source ? basename(task.source) : task.taskId),
         source_exists: sourceExists,
         duration_seconds: typeof manifest?.durationSeconds === 'number' ? manifest.durationSeconds : null,
         confirmed,
@@ -2498,6 +2499,388 @@ export function createOrchestrator({
     return importLexiconText(outputRoot, text, { defaultStatus })
   }
 
+  function deriveTitleFromFilename(filename) {
+    const clean = basename(String(filename ?? '').trim())
+    if (!clean) return ''
+    const stem = clean.replace(/\.[^.]+$/, '').trim()
+    return stem.slice(0, 120)
+  }
+
+  async function updateManifestWithAudio({ paths, wavHeader }) {
+    const existing = await readJsonIfExists(paths.manifestJson).catch(() => null)
+    const audioDur = Number(wavHeader.durationSeconds.toFixed(3))
+    if (existing && existing.timingSource === 'imported_subtitle') {
+      const chunks = Array.isArray(existing.chunks) ? existing.chunks.map((c) => ({ ...c })) : []
+      if (chunks.length > 0) {
+        chunks[0].endSec = Number(Math.max(Number(chunks[0].endSec || 0), audioDur).toFixed(3))
+      }
+      const merged = {
+        ...existing,
+        durationSeconds: audioDur,
+        sampleRate: wavHeader.sampleRate,
+        channels: wavHeader.channels,
+        bitsPerSample: wavHeader.bitsPerSample,
+        chunks,
+      }
+      await atomicWriteJson(paths.manifestJson, merged)
+      return merged
+    }
+    const fresh = {
+      durationSeconds: audioDur,
+      sampleRate: wavHeader.sampleRate,
+      channels: wavHeader.channels,
+      bitsPerSample: wavHeader.bitsPerSample,
+      chunks: [],
+      childrenByParent: {},
+    }
+    await atomicWriteJson(paths.manifestJson, fresh)
+    return fresh
+  }
+
+  /**
+   * Import an existing transcript draft or timestamped subtitle file (SRT/VTT/LRC/timestamped text)
+   * as a ready-to-proofread task, optionally attaching a local audio file and triggering AI proofreading.
+   */
+  async function importDraft({
+    title = '',
+    filename = '',
+    text = '',
+    format = 'auto',
+    audioSource = '',
+    termsPath = '',
+    runProofread = true,
+    proofreadOverride = null,
+  } = {}) {
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    await mkdir(cfg.outputRoot, { recursive: true })
+    if (!(await checkDirWritable(cfg.outputRoot))) {
+      throw makeError('AV_OUTPUT_UNWRITABLE', `outputRoot is not writable: ${cfg.outputRoot}`)
+    }
+
+    const parsed = parseImportedTranscript(String(text ?? ''), { filename, format })
+    if (!parsed.text || !parsed.text.trim()) {
+      throw makeError('AV_DRAFT_EMPTY', 'Imported draft text cannot be empty')
+    }
+
+    const cleanAudioSource = String(audioSource ?? '').trim()
+    if (cleanAudioSource) {
+      if (isUrlString(cleanAudioSource)) {
+        throw makeError('AV_INVALID_SOURCE', 'URLs are not supported; audioSource must be a local absolute file path')
+      }
+      if (!isAbsolute(cleanAudioSource)) {
+        throw makeError('AV_INVALID_SOURCE', 'audioSource must be an absolute local file path')
+      }
+      if (!(await isRegularFile(cleanAudioSource))) {
+        throw makeError('AV_INVALID_SOURCE', `audioSource file does not exist or is not a regular file: ${cleanAudioSource}`)
+      }
+      const ff = await checkFfmpegCapabilities(cfg.ffmpegPath, cfg.asr.uploadFormat)
+      if (!ff.ok) {
+        throw makeError('AV_FFMPEG_INVALID', ff.error)
+      }
+    }
+
+    let termsText = ''
+    const cleanTermsPath = String(termsPath ?? '').trim()
+    if (cleanTermsPath) {
+      if (!isAbsolute(cleanTermsPath) || !(await isRegularFile(cleanTermsPath))) {
+        throw makeError('AV_INVALID_TERMS', `termsPath does not exist or is not an absolute regular file: ${cleanTermsPath}`)
+      }
+      termsText = (await readFile(cleanTermsPath, 'utf8')).slice(0, 16000)
+    }
+
+    const ovCheck = normalizeLlmOverride(proofreadOverride)
+    if (!ovCheck.ok) {
+      throw makeError('AV_LLM_OVERRIDE_INVALID', ovCheck.error)
+    }
+    const effectiveOverride = ovCheck.value
+    const shouldRunProofread = Boolean(runProofread) && effectiveOverride?.mode !== 'skip'
+
+    if (shouldRunProofread) {
+      const resolvedProofread = resolveStageCandidates(cfg.proofread, {
+        defaultModel: readDefaultLlmSelection(),
+        override: effectiveOverride,
+      })
+      if (!llm || typeof llm.stream !== 'function') {
+        throw makeError('AV_LLM_UNAVAILABLE', 'ctx.llm service is unavailable for proofreading')
+      }
+      if (resolvedProofread.candidates.length === 0) {
+        throw makeError(
+          'AV_LLM_PROVIDER_MISSING',
+          'No proofreading LLM candidate is configured or available (enable followDefault or configure candidates).',
+        )
+      }
+    }
+
+    const now = new Date()
+    const nowIso = formatIsoInTimeZone(now, cfg.timeZone)
+    const newTaskId = generateTaskId(now, cfg.timeZone)
+    const paths = taskPaths(cfg.outputRoot, newTaskId)
+    await mkdir(paths.asrDir, { recursive: true })
+
+    const safeFilename = basename(String(filename ?? '').trim()).slice(0, 180)
+    const cleanTitle = String(title ?? '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 120)
+    const displayTitle =
+      cleanTitle ||
+      deriveTitleFromFilename(safeFilename) ||
+      (cleanAudioSource ? deriveTitleFromFilename(cleanAudioSource) : '') ||
+      `导入草稿 ${newTaskId}`
+
+    await atomicWriteFile(paths.asrPrimaryTxt, parsed.text)
+    await atomicWriteJson(paths.asrReportJson, {
+      imported: true,
+      format: parsed.format,
+      segmentCount: parsed.segments.length,
+      filename: safeFilename || null,
+      importedAt: nowIso,
+    })
+    if (parsed.segments.length > 0) {
+      await mkdir(paths.asrPrimaryDir, { recursive: true })
+      await atomicWriteJson(join(paths.asrPrimaryDir, 'chunk-0000.json'), {
+        chunkId: 'chunk-0000',
+        ok: true,
+        text: parsed.text,
+        segments: parsed.segments,
+      })
+      await atomicWriteJson(paths.manifestJson, {
+        timingSource: 'imported_subtitle',
+        durationSeconds: parsed.durationSeconds,
+        chunks: [{ id: 'chunk-0000', startSec: 0, endSec: parsed.durationSeconds }],
+        childrenByParent: {},
+      })
+    }
+
+    const task = {
+      taskId: newTaskId,
+      source: cleanAudioSource || '',
+      displayTitle,
+      imported: {
+        kind: 'draft',
+        format: parsed.format,
+        filename: safeFilename || null,
+        segmentCount: parsed.segments.length,
+        hasTimestamps: parsed.segments.length > 0,
+        importedAt: nowIso,
+      },
+      outputDir: paths.dir,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      timeZone: cfg.timeZone,
+      until: shouldRunProofread ? 'proofread' : 'asr',
+      language: null,
+      termsPath: cleanTermsPath || null,
+      termsText,
+      phase: cleanAudioSource ? 'extracting' : shouldRunProofread ? 'proofreading' : 'needs_review',
+      asr: {
+        status: 'ok',
+        imported: true,
+        format: parsed.format,
+        segmentCount: parsed.segments.length,
+        primaryProfile: null,
+      },
+      proofread: {
+        status: shouldRunProofread ? 'pending' : 'skipped',
+      },
+      format: {
+        status: 'pending',
+      },
+      configSnapshot: cfg,
+      ...(effectiveOverride ? { proofreadOverride: effectiveOverride } : {}),
+      confirmation: null,
+      warnings: [],
+    }
+    await saveTask(cfg.outputRoot, task)
+
+    let started = null
+    if (cleanAudioSource || shouldRunProofread) {
+      started = startUnownedJob({
+        kind: shouldRunProofread ? 'av_proofread' : 'av_import_audio',
+        label: `av import ${newTaskId}`,
+        runner: async ({ signal, job }) => {
+          const outputRoot = readConfig().outputRoot
+          const locks = await acquireTaskLocks(outputRoot, newTaskId, { ...lockOptions, jobId: job?.id })
+          try {
+            const cur = await loadTask(outputRoot, newTaskId)
+            if (!cur) throw makeError('AV_TASK_NOT_FOUND', `Task "${newTaskId}" not found`)
+            const liveCfg = readConfig()
+            const tPaths = taskPaths(outputRoot, newTaskId)
+
+            if (cleanAudioSource) {
+              cur.phase = 'extracting'
+              cur.lastJobId = job?.id ?? null
+              await saveTask(outputRoot, cur)
+              job?.updateProgress?.('extracting audio')
+              await extractAudioToWav({
+                ffmpegPath: liveCfg.ffmpegPath,
+                ffmpegThreads: liveCfg.ffmpegThreads,
+                sourcePath: cleanAudioSource,
+                outWavPath: tPaths.audioWav,
+                signal,
+              })
+              const wavHeader = await parseWavHeader(tPaths.audioWav)
+              await updateManifestWithAudio({ paths: tPaths, wavHeader })
+              await rm(tPaths.pausesJson, { force: true }).catch(() => {})
+            }
+
+            if (shouldRunProofread) {
+              cur.phase = 'proofreading'
+              cur.lastJobId = job?.id ?? null
+              await saveTask(outputRoot, cur)
+              const prReport = await runProofreadStage({
+                task: cur,
+                paths: tPaths,
+                cfg: { ...(cur.configSnapshot ?? liveCfg), proofread: liveCfg.proofread },
+                primaryText: parsed.text,
+                termsText: cur.termsText || '',
+                llmOverride: effectiveOverride,
+                signal,
+                job,
+              })
+              cur.proofread = {
+                ...(cur.proofread ?? {}),
+                status: prReport.status,
+                provider: prReport.provider,
+                stickyModel: prReport.stickyModel,
+                stickyKey: prReport.stickyKey,
+                suspectCount: prReport.suspectCount ?? 0,
+                lastError: prReport.lastError ?? null,
+                lastFailedTarget: prReport.lastFailedTarget ?? null,
+                warnings: prReport.warnings,
+              }
+              cur.phase = 'needs_review'
+              await saveTask(outputRoot, cur)
+              return {
+                status: prReport.status === 'failed' ? 'failed' : 'completed',
+                detail: `import+proofread=${prReport.status} model=${prReport.stickyKey ?? '-'}`,
+              }
+            }
+
+            cur.phase = 'needs_review'
+            await saveTask(outputRoot, cur)
+            return { status: 'completed', detail: 'imported audio ready' }
+          } catch (err) {
+            if (err?.name === 'AbortError' || signal?.aborted) {
+              return { status: 'killed', detail: 'import cancelled' }
+            }
+            try {
+              const cur = await loadTask(outputRoot, newTaskId)
+              if (cur && cur.proofread?.status !== 'confirmed') {
+                cur.phase = 'needs_review'
+                cur.lastError = { code: err?.code ?? 'AV_IMPORT_FAILED', message: String(err?.message ?? err) }
+                cur.warnings = [...(cur.warnings ?? []), `Import step warning: ${String(err?.message ?? err)}`]
+                await saveTask(outputRoot, cur)
+              }
+            } catch {}
+            throw err
+          } finally {
+            await locks.release()
+          }
+        },
+      })
+      task.lastJobId = started.id
+      await saveTask(cfg.outputRoot, task)
+    }
+
+    return {
+      task_id: newTaskId,
+      job_id: started?.id ?? null,
+      output_dir: paths.dir,
+      status: started ? 'running' : 'needs_review',
+      format: parsed.format,
+      segment_count: parsed.segments.length,
+      has_timestamps: parsed.segments.length > 0,
+      display_title: displayTitle,
+    }
+  }
+
+  async function prepareAudioUploadTarget(taskId, originalFilename = '') {
+    requireValidTaskId(taskId)
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    const safeDir = resolveSafeTaskDir(cfg.outputRoot, taskId)
+    if (!safeDir) {
+      throw makeError('AV_INVALID_TASK_ID', `Invalid task id "${taskId}"`)
+    }
+    const task = await loadTask(cfg.outputRoot, taskId)
+    if (!task) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+    if (task.proofread?.status === 'confirmed') {
+      throw makeError('AV_ALREADY_CONFIRMED', `Task "${taskId}" is already confirmed and locked`)
+    }
+    const rawExt = extname(String(originalFilename ?? '').trim()).toLowerCase()
+    const safeExt = new Set([
+      '.mp3', '.wav', '.m4a', '.aac', '.flac', '.ogg', '.opus', '.webm', '.mp4', '.mov', '.mkv', '.wma',
+    ]).has(rawExt)
+      ? rawExt
+      : '.bin'
+    return {
+      taskDir: safeDir,
+      tempFilePath: join(safeDir, `.upload-${Date.now()}-${randomBytes(4).toString('hex')}${safeExt}`),
+    }
+  }
+
+  /**
+   * Convert a temporary uploaded audio/video file inside the task directory into
+   * `audio.wav` (16kHz mono PCM16, metadata stripped) and update `chunks/manifest.json`.
+   */
+  async function attachUploadedAudio({ taskId, tempFilePath, originalFilename = '' }) {
+    requireValidTaskId(taskId)
+    const cfg = readConfig()
+    if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
+      throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
+    }
+    const safeDir = resolveSafeTaskDir(cfg.outputRoot, taskId)
+    if (!safeDir) {
+      throw makeError('AV_INVALID_TASK_ID', `Invalid task id "${taskId}"`)
+    }
+    const ff = await checkFfmpegCapabilities(cfg.ffmpegPath, cfg.asr.uploadFormat)
+    if (!ff.ok) {
+      throw makeError('AV_FFMPEG_INVALID', ff.error)
+    }
+
+    const locks = await acquireTaskLocks(cfg.outputRoot, taskId, lockOptions)
+    try {
+      const task = await loadTask(cfg.outputRoot, taskId)
+      if (!task) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+      if (task.proofread?.status === 'confirmed') {
+        throw makeError('AV_ALREADY_CONFIRMED', `Task "${taskId}" is already confirmed and locked`)
+      }
+      const paths = taskPaths(cfg.outputRoot, taskId)
+      await extractAudioToWav({
+        ffmpegPath: cfg.ffmpegPath,
+        ffmpegThreads: cfg.ffmpegThreads,
+        sourcePath: tempFilePath,
+        outWavPath: paths.audioWav,
+      })
+      const wavHeader = await parseWavHeader(paths.audioWav)
+      const manifest = await updateManifestWithAudio({ paths, wavHeader })
+      await rm(paths.pausesJson, { force: true }).catch(() => {})
+      const st = await stat(paths.audioWav)
+      const safeOrig = basename(String(originalFilename ?? '').trim()).slice(0, 180)
+      if (safeOrig) {
+        task.imported = {
+          ...(task.imported ?? { kind: 'draft' }),
+          audioFilename: safeOrig,
+        }
+        await saveTask(cfg.outputRoot, task)
+      }
+      return {
+        task_id: taskId,
+        audio: {
+          available: true,
+          sizeBytes: st.size,
+          durationSeconds: manifest.durationSeconds,
+          url: `/api/dsh-av-transcribe/audio?taskId=${encodeURIComponent(taskId)}`,
+        },
+      }
+    } finally {
+      await locks.release()
+    }
+  }
+
   return {
     preflight,
     executeTranscribePipeline,
@@ -2506,6 +2889,9 @@ export function createOrchestrator({
     listAsrOptions,
     getProofreadDiff,
     startOrResume,
+    importDraft,
+    prepareAudioUploadTarget,
+    attachUploadedAudio,
     getStatus,
     listTasksDetail,
     getTaskDetail,

@@ -151,6 +151,8 @@ export function summarizeTask(task) {
     task_id: task.taskId,
     phase: task.phase,
     source: task.source,
+    ...(task.displayTitle ? { display_title: task.displayTitle } : {}),
+    ...(task.imported ? { imported: task.imported } : {}),
     created_at: task.createdAt,
     updated_at: task.updatedAt,
     time_zone: task.timeZone,
