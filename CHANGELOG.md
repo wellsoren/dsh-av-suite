@@ -6,6 +6,12 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.8.6 / `dsh-av-transcribe` 0.7.6 / `dsh-media-models` 0.4.3 (2026-12-31)
+- **Fixed Per-Request LLM Timeout Being Misclassified as Task Cancellation (`lib/llm-runner.js`)**:
+  - During a real 2-hour (`02:00:54`) live transcription test, a 180s per-request `AbortSignal.timeout()` caused `ctx.llm.stream()` to report `finish { reason: 'aborted' }`. Because `finishReason === 'aborted'` was checked *before* `timeoutSignal?.aborted` (and `for await` had no `try/catch`), `callStreamOnce` threw `AbortError` instead of retryable `TIMEOUT`, causing the orchestrator to cancel the entire task (`phase: 'cancelled'`, `lastError: null`).
+  - Checked `timeoutSignal?.aborted && !signal?.aborted` before `finishReason === 'aborted'`, wrapped `for await` in `try/catch` to map timeout-triggered aborts to `err.code = 'TIMEOUT'`, added optional `requestTimeoutMs` passthrough on `createStickyLlmRunner`, and fixed the redundant timer bug in `defaultSleep` (`onAbort` previously cleared the wrong timer handle).
+- **Tests**: Added regression test verifying both `finish { reason: 'aborted' }` and thrown `AbortError` timeout paths retry as `TIMEOUT` (`56/56` passing).
+
 ## `dsh-av-suite` 0.8.5 / `dsh-av-transcribe` 0.7.5 / `dsh-media-models` 0.4.3 (2026-12-31)
 - **`dsh-media-models` 0.4.3 (Batch 2 & 3)**:
   - `validateBaseURL` now rejects query strings (`?api_key=...`) and embedded control characters (`\r\n\t`) and stops echoing raw invalid input.

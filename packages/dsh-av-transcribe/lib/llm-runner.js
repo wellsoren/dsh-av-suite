@@ -38,9 +38,9 @@ function defaultSleep(ms, signal) {
       err.name = 'AbortError'
       return reject(err)
     }
-    const t = setTimeout(resolve, Math.max(0, ms))
-    t.unref?.()
+    const delay = Math.max(0, ms)
     if (signal) {
+      let t
       const onAbort = () => {
         clearTimeout(t)
         const err = new Error('aborted')
@@ -48,16 +48,15 @@ function defaultSleep(ms, signal) {
         reject(err)
       }
       signal.addEventListener('abort', onAbort, { once: true })
-      // Remove abort listener when the timer fires normally to prevent listener accumulation.
-      const prevResolve = resolve
-      clearTimeout(t)
-      const t2 = setTimeout(() => {
+      t = setTimeout(() => {
         signal.removeEventListener('abort', onAbort)
-        prevResolve()
-      }, Math.max(0, ms))
-      t2.unref?.()
+        resolve()
+      }, delay)
+      t.unref?.()
       return
     }
+    const t = setTimeout(resolve, delay)
+    t.unref?.()
   })
 }
 
@@ -95,41 +94,53 @@ async function callStreamOnce(llm, { provider, model, system, prompt, signal, ti
     signal: reqSignal,
   })
 
-  for await (const chunk of stream) {
-    if (!chunk || typeof chunk !== 'object') continue
-    if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
-      sawTextDelta = true
-      text += chunk.text
-    } else if (chunk.type === 'block-end' && chunk.block?.type === 'text' && typeof chunk.block.text === 'string') {
-      blockEndText += chunk.block.text
-    } else if (chunk.type === 'usage') {
-      usage = chunk.usage
-    } else if (chunk.type === 'finish') {
-      // DSH 0.3+ sends `chunk.reason` as `{ kind, failure? }`; keep string fallback for older test doubles.
-      if (typeof chunk.reason === 'string') {
-        finishReason = chunk.reason
-        if (chunk.failure) finishFailure = chunk.failure
-      } else if (chunk.reason && typeof chunk.reason === 'object') {
-        finishReason = chunk.reason.kind ?? 'unknown'
-        if (chunk.reason.failure || chunk.failure) {
-          finishFailure = chunk.reason.failure ?? chunk.failure
+  try {
+    for await (const chunk of stream) {
+      if (!chunk || typeof chunk !== 'object') continue
+      if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
+        sawTextDelta = true
+        text += chunk.text
+      } else if (chunk.type === 'block-end' && chunk.block?.type === 'text' && typeof chunk.block.text === 'string') {
+        blockEndText += chunk.block.text
+      } else if (chunk.type === 'usage') {
+        usage = chunk.usage
+      } else if (chunk.type === 'finish') {
+        // DSH 0.3+ sends `chunk.reason` as `{ kind, failure? }`; keep string fallback for older test doubles.
+        if (typeof chunk.reason === 'string') {
+          finishReason = chunk.reason
+          if (chunk.failure) finishFailure = chunk.failure
+        } else if (chunk.reason && typeof chunk.reason === 'object') {
+          finishReason = chunk.reason.kind ?? 'unknown'
+          if (chunk.reason.failure || chunk.failure) {
+            finishFailure = chunk.reason.failure ?? chunk.failure
+          }
         }
       }
     }
+  } catch (err) {
+    if (timeoutSignal?.aborted && !signal?.aborted) {
+      const timeoutErr = new Error(`LLM stream timed out after ${timeoutMs}ms`)
+      timeoutErr.code = 'TIMEOUT'
+      throw timeoutErr
+    }
+    throw err
   }
 
   if (!sawTextDelta && blockEndText) {
     text = blockEndText
   }
 
+  // Check per-request timeout BEFORE finishReason === 'aborted': DSH llm.stream reports
+  // AbortSignal.timeout() as finish { reason: 'aborted' }, which must retry/fallback as TIMEOUT
+  // instead of masquerading as a caller AbortError that cancels the whole task.
+  if (timeoutSignal?.aborted && !signal?.aborted) {
+    const err = new Error(`LLM stream timed out after ${timeoutMs}ms`)
+    err.code = 'TIMEOUT'
+    throw err
+  }
   if (finishReason === 'aborted' || signal?.aborted) {
     const err = new Error(finishFailure?.message || 'LLM stream aborted')
     err.name = 'AbortError'
-    throw err
-  }
-  if (timeoutSignal?.aborted) {
-    const err = new Error(`LLM stream timed out after ${timeoutMs}ms`)
-    err.code = 'TIMEOUT'
     throw err
   }
   if (finishReason === 'error') {
@@ -163,6 +174,7 @@ export function createStickyLlmRunner({
   initialStickyModel,
   initialStickyKey,
   sleepFn = defaultSleep,
+  requestTimeoutMs = DEFAULT_LLM_REQUEST_TIMEOUT_MS,
 }) {
   const candidateList = []
   const seenKeys = new Set()
@@ -220,7 +232,14 @@ export function createStickyLlmRunner({
       for (let attempt = 1; attempt <= maxAttemptsPerModel; attempt += 1) {
         const startedAt = Date.now()
         try {
-          const res = await callStreamOnce(llm, { provider: cand.provider, model: cand.model, system, prompt, signal })
+          const res = await callStreamOnce(llm, {
+            provider: cand.provider,
+            model: cand.model,
+            system,
+            prompt,
+            signal,
+            timeoutMs: requestTimeoutMs,
+          })
           const check = typeof validate === 'function' ? validate(res.text) : { ok: Boolean(res.text.trim()) }
           attempts.push({
             unitId,
