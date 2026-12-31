@@ -5,8 +5,8 @@
 import { randomBytes } from 'node:crypto'
 import {
   access,
+  link,
   mkdir,
-  open,
   readFile,
   rename,
   stat,
@@ -143,6 +143,22 @@ export function isStaleLock(lockData, opts = {}) {
 }
 
 /**
+ * Check whether an on-disk lock file is currently held by a live, non-stale process.
+ * @param {string} lockPath
+ * @param {{ staleMs?: number, pidAliveFn?: (pid: number) => boolean }} [opts]
+ */
+export async function isLockFileLive(lockPath, opts = {}) {
+  let existing
+  try {
+    existing = await readJsonIfExists(lockPath)
+  } catch {
+    return false
+  }
+  if (!existing) return false
+  return !isStaleLock(existing, opts)
+}
+
+/**
  * Acquire an exclusive lock file with heartbeat renewal and safe stale-lock recovery.
  * @param {string} lockPath
  * @param {{
@@ -151,12 +167,23 @@ export function isStaleLock(lockData, opts = {}) {
  *   pid?: number,
  *   staleMs?: number,
  *   heartbeatMs?: number,
+ *   createDir?: boolean,
  *   pidAliveFn?: (pid: number) => boolean,
  *   onStaleRecovered?: (previous: any) => void,
  * }} [meta]
  */
 export async function acquireExclusiveLock(lockPath, meta = {}) {
-  await mkdir(dirname(lockPath), { recursive: true })
+  const lockDir = dirname(lockPath)
+  if (meta.createDir === false) {
+    const dirInfo = await stat(lockDir)
+    if (!dirInfo.isDirectory()) {
+      const err = new Error(`Lock directory is not a directory: ${lockDir}`)
+      err.code = 'ENOTDIR'
+      throw err
+    }
+  } else {
+    await mkdir(lockDir, { recursive: true })
+  }
   const pid = meta.pid ?? process.pid
   const staleMs = meta.staleMs ?? DEFAULT_STALE_MS
   const heartbeatMs = meta.heartbeatMs ?? DEFAULT_HEARTBEAT_MS
@@ -173,25 +200,45 @@ export async function acquireExclusiveLock(lockPath, meta = {}) {
   })
 
   let recovered = false
+  let acquired = false
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    let fh
+    // Write full JSON payload to a sibling temp file, then atomically publish via hard link
+    // so concurrent readers never observe a 0-byte lock file and mistakenly treat a live lock as stale.
+    const tmpPath = `${lockPath}.${pid}.${randomBytes(4).toString('hex')}.tmp`
     try {
-      fh = await open(lockPath, 'wx')
-      await fh.writeFile(`${JSON.stringify(buildPayload(), null, 2)}\n`, 'utf8')
-      await fh.close()
-      fh = undefined
+      await writeFile(tmpPath, `${JSON.stringify(buildPayload(), null, 2)}\n`, { encoding: 'utf8', flag: 'wx' })
+      await link(tmpPath, lockPath)
+      acquired = true
       break
     } catch (err) {
-      if (fh) {
-        try { await fh.close() } catch {}
-      }
       if (err?.code !== 'EEXIST') throw err
 
       let existing
+      let isEmptyCorrupt = false
       try {
-        existing = JSON.parse(await readFile(lockPath, 'utf8'))
+        existing = await readJsonIfExists(lockPath)
+        if (existing === undefined) {
+          // Vanished between link EEXIST and read: retry immediately.
+          continue
+        }
       } catch {
         existing = null
+        isEmptyCorrupt = true
+      }
+
+      if (isEmptyCorrupt) {
+        // Give a freshly created/corrupted lock file a short grace period before reclaiming.
+        try {
+          const st = await stat(lockPath)
+          if (Date.now() - st.mtimeMs < 2000) {
+            const holder = new Error(`Lock busy: ${lockPath} (initializing)`)
+            holder.code = 'AV_LOCK_BUSY'
+            throw holder
+          }
+        } catch (stErr) {
+          if (stErr?.code === 'AV_LOCK_BUSY') throw stErr
+          if (stErr?.code === 'ENOENT') continue
+        }
       }
 
       if (!isStaleLock(existing, { staleMs, pidAliveFn: meta.pidAliveFn })) {
@@ -203,23 +250,59 @@ export async function acquireExclusiveLock(lockPath, meta = {}) {
         throw holder
       }
 
-      // Recover stale lock safely
+      // Recover stale lock safely: re-read token check isn't atomic on POSIX, so check mtime/token
+      // right before unlink to minimize TOCTOU against a newly acquired lock.
       try {
-        await unlink(lockPath)
-        recovered = true
-        meta.onStaleRecovered?.(existing)
+        const recheck = await readJsonIfExists(lockPath).catch(() => null)
+        const sameHolder =
+          (recheck === null && existing === null) ||
+          (recheck && existing && recheck.token === existing.token && recheck.pid === existing.pid)
+        if (recheck === undefined) continue
+        if (sameHolder || isStaleLock(recheck, { staleMs, pidAliveFn: meta.pidAliveFn })) {
+          await unlink(lockPath)
+          recovered = true
+          meta.onStaleRecovered?.(existing)
+        } else {
+          const holder = new Error(
+            `Lock busy: ${lockPath} held by pid=${recheck?.pid ?? '?'} taskId=${recheck?.taskId ?? '?'} jobId=${recheck?.jobId ?? '?'}`,
+          )
+          holder.code = 'AV_LOCK_BUSY'
+          holder.holder = recheck
+          throw holder
+        }
       } catch (unlinkErr) {
         if (unlinkErr?.code !== 'ENOENT') throw unlinkErr
       }
+    } finally {
+      await unlink(tmpPath).catch(() => {})
     }
   }
 
+  if (!acquired) {
+    const err = new Error(`Lock busy: failed to acquire ${lockPath} after 3 attempts`)
+    err.code = 'AV_LOCK_BUSY'
+    throw err
+  }
+
   let released = false
+  let heartbeatInFlight = null
+  const runHeartbeat = () => {
+    if (released || heartbeatInFlight) return heartbeatInFlight
+    heartbeatInFlight = (async () => {
+      try {
+        const current = await readJsonIfExists(lockPath)
+        if (released || !current || current.token !== token) return
+        await atomicWriteJson(lockPath, buildPayload())
+      } catch {}
+    })().finally(() => {
+      heartbeatInFlight = null
+    })
+    return heartbeatInFlight
+  }
   const timer =
     heartbeatMs > 0
       ? setInterval(() => {
-          if (released) return
-          void atomicWriteJson(lockPath, buildPayload()).catch(() => {})
+          void runHeartbeat()
         }, heartbeatMs)
       : null
   timer?.unref?.()
@@ -229,13 +312,19 @@ export async function acquireExclusiveLock(lockPath, meta = {}) {
     recoveredStale: recovered,
     async updateMeta(patch) {
       if (released) return
+      if (heartbeatInFlight) await heartbeatInFlight.catch(() => {})
+      if (released) return
       Object.assign(meta, patch)
-      await atomicWriteJson(lockPath, buildPayload())
+      const current = await readJsonIfExists(lockPath).catch(() => null)
+      if (!released && current && current.token === token) {
+        await atomicWriteJson(lockPath, buildPayload())
+      }
     },
     async release() {
       if (released) return
       released = true
       if (timer) clearInterval(timer)
+      if (heartbeatInFlight) await heartbeatInFlight.catch(() => {})
       try {
         const current = await readJsonIfExists(lockPath)
         if (!current || current.token === token) {
@@ -244,6 +333,15 @@ export async function acquireExclusiveLock(lockPath, meta = {}) {
       } catch {}
     },
   }
+}
+
+/**
+ * Acquire ONLY the task directory lock (`<outputRoot>/<taskId>/.task.lock`) without blocking
+ * unrelated tasks on the global `.runner.lock`. Never creates a missing/deleted task directory.
+ */
+export async function acquireTaskLockOnly(outputRoot, taskId, opts = {}) {
+  const taskLockPath = join(outputRoot, taskId, '.task.lock')
+  return acquireExclusiveLock(taskLockPath, { ...opts, taskId, createDir: false })
 }
 
 /**

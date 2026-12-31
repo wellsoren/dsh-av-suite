@@ -235,6 +235,46 @@ export function createMediaModelsCore({ getConfig, credentials, fetchImpl, toCre
     if (!profileId && draftApiKey) {
       apiKey = draftApiKey
       usedDraftKey = true
+    } else if (!profileId && credentialRef) {
+      // Security guard: in draft mode without a one-shot apiKey, only reuse a saved credential
+      // if it is already bound to a saved profile sharing the exact same origin.
+      const targetOrigin = (() => {
+        try { return new URL(urlCheck.normalized).origin } catch { return null }
+      })()
+      const snap = readValidatedSnapshot()
+      const matchedSaved = Boolean(
+        targetOrigin &&
+          snap.profiles.some((p) => {
+            if (p.credentialRef !== credentialRef) return false
+            const pUrl = validateBaseURL(p.baseURL)
+            if (!pUrl.ok) return false
+            try { return new URL(pUrl.normalized).origin === targetOrigin } catch { return false }
+          }),
+      )
+      if (!matchedSaved) {
+        return {
+          ok: false,
+          mode,
+          category: 'config',
+          latencyMs: 0,
+          message: `Cannot reuse saved credential "${credentialRef}" for an unsaved or different-origin Base URL. Paste an API key in the form above to test before saving, or save the provider first.`,
+        }
+      }
+      try {
+        apiKey = await resolveCredentialForCall(credentials, credentialRef, '(draft)', toCredentialRef)
+      } catch (err) {
+        const baseMsg = err?.message ?? 'Credential missing'
+        const message = err?.code === 'media/credential-missing'
+          ? `${baseMsg}. Paste an API key in the form above to test before saving, or save the credential first.`
+          : baseMsg
+        return {
+          ok: false,
+          mode,
+          category: err?.category ?? 'config',
+          latencyMs: 0,
+          message,
+        }
+      }
     } else {
       try {
         apiKey = await resolveCredentialForCall(credentials, credentialRef, profileId ?? '(draft)', toCredentialRef)

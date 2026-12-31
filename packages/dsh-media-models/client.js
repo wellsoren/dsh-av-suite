@@ -990,7 +990,9 @@ window.__ModuleLoader__.load({
             originalIds: group.profiles.map((p) => p.id),
             providerName: group.providerName || providerLabelFromURL(group.baseURL),
             baseURL: group.baseURL || '',
+            origBaseURL: group.baseURL || '',
             credentialRef: group.credentialRef || '',
+            origCredentialRef: group.credentialRef || '',
             apiKeyWrite: '',
             models: (group.profiles.length > 0 ? group.profiles : [null]).map((p, index) => ({
               key: `edit-${p?.id ?? index}`,
@@ -1170,14 +1172,25 @@ window.__ModuleLoader__.load({
               setProviderError(t('err.model'))
               return
             }
-            const result = await callTestConnection({
-              baseURL: providerDraft.baseURL.trim(),
-              model: primaryModel,
-              adapter: 'openai-compatible-asr',
-              credentialRef: ref || undefined,
-              ...(draftKey ? { apiKey: draftKey } : {}),
-              mode,
-            })
+            const canTestSavedProfile =
+              providerDraft.mode === 'edit' &&
+              !draftKey &&
+              Array.isArray(providerDraft.originalIds) &&
+              providerDraft.originalIds.length > 0 &&
+              providerDraft.baseURL.trim().replace(/\/+$/, '') === (providerDraft.origBaseURL || '').replace(/\/+$/, '') &&
+              ref === (providerDraft.origCredentialRef || '')
+            const result = await callTestConnection(
+              canTestSavedProfile
+                ? { profileId: providerDraft.originalIds[0], mode }
+                : {
+                    baseURL: providerDraft.baseURL.trim(),
+                    model: primaryModel,
+                    adapter: 'openai-compatible-asr',
+                    credentialRef: ref || undefined,
+                    ...(draftKey ? { apiKey: draftKey } : {}),
+                    mode,
+                  },
+            )
             if (mountedRef.current) setDraftTestResult(result)
           } catch (err) {
             if (mountedRef.current) {

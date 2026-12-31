@@ -33,7 +33,7 @@ function stripInlineTags(line, { isVtt = false } = {}) {
   out = out.replace(/<\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?>/g, '')
   if (isVtt) {
     // Convert `<v Speaker>hello` into `Speaker: hello` before stripping remaining tags
-    out = out.replace(/<v(?:\.[^>\s]+)*\s+([^>]+)>([^<]*)/gi, (_, speaker, text) => {
+    out = out.replace(/<v(?:\.[^.>\s]+)*\s+([^>]+)>([^<]*)/gi, (_, speaker, text) => {
       const sp = String(speaker ?? '').trim()
       const tx = String(text ?? '').trim()
       if (!sp) return tx

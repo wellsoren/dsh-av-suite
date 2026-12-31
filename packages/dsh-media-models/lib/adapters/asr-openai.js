@@ -7,7 +7,7 @@
  * - Makes exactly one HTTP request per call (no retries, no model switching).
  * - Never includes Authorization header or secret value in logs or errors.
  */
-import { readFile, stat } from 'node:fs/promises'
+import { open } from 'node:fs/promises'
 import { basename, extname, isAbsolute } from 'node:path'
 import {
   MediaModelsError,
@@ -17,7 +17,7 @@ import {
 } from '../errors.js'
 import { validateBaseURL } from '../config.js'
 
-const MIME_BY_EXT = Object.freeze({
+export const MIME_BY_EXT = Object.freeze({
   '.wav': 'audio/wav',
   '.flac': 'audio/flac',
   '.mp3': 'audio/mpeg',
@@ -28,6 +28,10 @@ const MIME_BY_EXT = Object.freeze({
   '.webm': 'audio/webm',
   '.aac': 'audio/aac',
 })
+
+export function isAllowedAudioExtension(filePath) {
+  return Object.hasOwn(MIME_BY_EXT, extname(String(filePath ?? '')).toLowerCase())
+}
 
 const PAYLOAD_TOO_LARGE_RE = /too large|file size|max(?:imum)?\s*(?:size|duration|length)|exceeds?\s*(?:limit|max)|duration\s*limit/i
 
@@ -68,10 +72,66 @@ export async function readAudioBytes(audioPath, maxBytes) {
     })
   }
 
+  let fh
   let st
+  let bytes
   try {
-    st = await stat(trimmed)
+    fh = await open(trimmed, 'r')
+    st = await fh.stat()
+    if (!st.isFile()) {
+      throw new MediaModelsError({
+        code: 'media/invalid-input',
+        category: 'invalid_request',
+        retryable: false,
+        message: 'audioPath must point to a regular file',
+      })
+    }
+    if (typeof maxBytes === 'number' && maxBytes > 0 && st.size > maxBytes) {
+      throw new MediaModelsError({
+        code: 'media/request-failed',
+        category: 'payload_too_large',
+        retryable: false,
+        message: `Audio file size (${st.size} bytes) exceeds profile limits.maxBytes (${maxBytes} bytes)`,
+      })
+    }
+    if (st.size === 0) {
+      throw new MediaModelsError({
+        code: 'media/invalid-input',
+        category: 'invalid_request',
+        retryable: false,
+        message: 'Audio file is empty (0 bytes)',
+      })
+    }
+    const readLimit = typeof maxBytes === 'number' && maxBytes > 0 ? maxBytes : Number.MAX_SAFE_INTEGER
+    const chunks = []
+    let total = 0
+    const chunkSize = 64 * 1024
+    while (true) {
+      const buf = Buffer.allocUnsafe(chunkSize)
+      const { bytesRead } = await fh.read(buf, 0, chunkSize, null)
+      if (bytesRead === 0) break
+      total += bytesRead
+      if (total > readLimit) {
+        throw new MediaModelsError({
+          code: 'media/request-failed',
+          category: 'payload_too_large',
+          retryable: false,
+          message: `Audio file size exceeds profile limits.maxBytes (${maxBytes} bytes)`,
+        })
+      }
+      chunks.push(bytesRead === chunkSize ? buf : buf.subarray(0, bytesRead))
+    }
+    if (total === 0) {
+      throw new MediaModelsError({
+        code: 'media/invalid-input',
+        category: 'invalid_request',
+        retryable: false,
+        message: 'Audio file is empty (0 bytes)',
+      })
+    }
+    bytes = Buffer.concat(chunks, total)
   } catch (err) {
+    if (err instanceof MediaModelsError) throw err
     throw new MediaModelsError({
       code: 'media/invalid-input',
       category: 'invalid_request',
@@ -79,50 +139,15 @@ export async function readAudioBytes(audioPath, maxBytes) {
       message: `Cannot access audio file: ${err?.code ?? 'ENOENT'}`,
       cause: err,
     })
-  }
-  if (!st.isFile()) {
-    throw new MediaModelsError({
-      code: 'media/invalid-input',
-      category: 'invalid_request',
-      retryable: false,
-      message: 'audioPath must point to a regular file',
-    })
-  }
-  if (typeof maxBytes === 'number' && maxBytes > 0 && st.size > maxBytes) {
-    throw new MediaModelsError({
-      code: 'media/request-failed',
-      category: 'payload_too_large',
-      retryable: false,
-      message: `Audio file size (${st.size} bytes) exceeds profile limits.maxBytes (${maxBytes} bytes)`,
-    })
-  }
-  if (st.size === 0) {
-    throw new MediaModelsError({
-      code: 'media/invalid-input',
-      category: 'invalid_request',
-      retryable: false,
-      message: 'Audio file is empty (0 bytes)',
-    })
-  }
-
-  let bytes
-  try {
-    bytes = await readFile(trimmed)
-  } catch (err) {
-    throw new MediaModelsError({
-      code: 'media/invalid-input',
-      category: 'invalid_request',
-      retryable: false,
-      message: `Failed to read audio file: ${err?.code ?? err?.message ?? 'IO error'}`,
-      cause: err,
-    })
+  } finally {
+    if (fh) await fh.close().catch(() => {})
   }
 
   return {
     bytes,
     filename: basename(trimmed) || 'audio.wav',
     mimeType: inferMimeType(trimmed),
-    size: st.size,
+    size: bytes.length,
   }
 }
 
@@ -143,8 +168,8 @@ function extractSafeErrorMessage(rawText, secret) {
   } catch {
     candidate = rawText
   }
-  const clipped = candidate.replace(/\s+/g, ' ').trim().slice(0, 300)
-  return redactSecret(clipped, secret)
+  // Redact BEFORE clipping so a secret crossing the 300-char boundary never leaks its prefix.
+  return redactSecret(candidate, secret).replace(/\s+/g, ' ').trim().slice(0, 300)
 }
 
 /**

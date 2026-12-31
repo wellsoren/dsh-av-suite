@@ -32,7 +32,7 @@
  * - POST /api/dsh-av-transcribe/lexicon/import        (import plain-text glossary)
  */
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
+import { rm } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 
 export const ROUTE_PREFIX = '/api/dsh-av-transcribe'
@@ -81,6 +81,10 @@ function errorStatusFromCode(code) {
     case 'AV_TASK_BUSY':
     case 'AV_LOCK_BUSY':
       return 409
+    case 'AV_AUDIO_INVALID':
+      return 400
+    case 'AV_MEDIA_SERVICE_INCOMPATIBLE':
+      return 503
     default:
       return 500
   }
@@ -97,9 +101,31 @@ function errorResponse(err, logger, label) {
 }
 
 async function readJsonBody(request, maxBytes = 10 * 1024 * 1024) {
-  const text = await request.text()
-  if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+  const contentLen = Number(request.headers.get('content-length') ?? 0)
+  if (Number.isFinite(contentLen) && contentLen > maxBytes) {
     throw Object.assign(new Error('Request body exceeds maximum allowed size'), { status: 413 })
+  }
+  let text = ''
+  if (request.body && typeof request.body.getReader === 'function') {
+    const reader = request.body.getReader()
+    const chunks = []
+    let total = 0
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {})
+        throw Object.assign(new Error('Request body exceeds maximum allowed size'), { status: 413 })
+      }
+      chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength))
+    }
+    text = Buffer.concat(chunks, total).toString('utf8')
+  } else {
+    text = await request.text()
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+      throw Object.assign(new Error('Request body exceeds maximum allowed size'), { status: 413 })
+    }
   }
   if (!text.trim()) return {}
   let parsed
@@ -279,12 +305,13 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
       requestBody: 'streaming',
       fetch: async (request) => {
         let tempFilePath = null
+        let ws = null
+        let wsClosed = null
         try {
           const url = new URL(request.url)
           const taskId = String(url.searchParams.get('taskId') ?? '').trim()
           const filename = String(url.searchParams.get('filename') ?? '').trim()
           const target = await orchestrator.prepareAudioUploadTarget(taskId, filename)
-          await mkdir(target.taskDir, { recursive: true })
           tempFilePath = target.tempFilePath
 
           const contentLen = Number(request.headers.get('content-length') ?? 0)
@@ -296,29 +323,49 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
             throw Object.assign(new Error('Empty audio upload body'), { status: 400, code: 'AV_AUDIO_EMPTY' })
           }
 
-          const ws = createWriteStream(tempFilePath)
+          ws = createWriteStream(tempFilePath)
+          let streamError = null
+          ws.on('error', (err) => {
+            streamError = err
+          })
+          wsClosed = new Promise((resolve) => {
+            ws.once('close', resolve)
+          })
           let total = 0
           const reader = request.body.getReader()
           try {
             while (true) {
               const { done, value } = await reader.read()
               if (done) break
+              if (streamError) throw streamError
               total += value.byteLength
               if (total > MAX_UPLOAD_AUDIO_BYTES) {
-                ws.destroy()
+                await reader.cancel().catch(() => {})
                 throw Object.assign(new Error('Uploaded audio exceeds 512 MB limit'), { status: 413, code: 'AV_AUDIO_TOO_LARGE' })
               }
               if (!ws.write(value)) {
                 await new Promise((resolve, reject) => {
-                  ws.once('drain', resolve)
-                  ws.once('error', reject)
+                  if (streamError) return reject(streamError)
+                  const onDrain = () => {
+                    ws.off('error', onErr)
+                    resolve()
+                  }
+                  const onErr = (err) => {
+                    ws.off('drain', onDrain)
+                    reject(err)
+                  }
+                  ws.once('drain', onDrain)
+                  ws.once('error', onErr)
                 })
               }
             }
+            if (streamError) throw streamError
             await new Promise((resolve, reject) => {
               ws.end((err) => (err ? reject(err) : resolve()))
             })
+            if (streamError) throw streamError
           } catch (err) {
+            await reader.cancel().catch(() => {})
             ws.destroy()
             throw err
           }
@@ -336,6 +383,12 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
         } catch (err) {
           return errorResponse(err, logger, 'POST /upload-audio')
         } finally {
+          if (ws && !ws.destroyed) {
+            ws.destroy()
+          }
+          if (wsClosed) {
+            await wsClosed.catch(() => {})
+          }
           if (tempFilePath) {
             await rm(tempFilePath, { force: true }).catch(() => {})
           }

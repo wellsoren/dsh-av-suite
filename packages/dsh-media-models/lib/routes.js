@@ -13,6 +13,7 @@
 import { redactSecret } from './errors.js'
 
 export const ROUTE_PREFIX = '/api/dsh-media-models'
+const MAX_JSON_BODY_BYTES = 64 * 1024
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -26,7 +27,32 @@ function jsonResponse(payload, status = 200) {
 }
 
 async function readJsonBody(request) {
-  const text = await request.text()
+  const contentLen = Number(request.headers.get('content-length') ?? 0)
+  if (Number.isFinite(contentLen) && contentLen > MAX_JSON_BODY_BYTES) {
+    throw Object.assign(new Error('Request body exceeds 64 KiB limit'), { status: 413 })
+  }
+  let text = ''
+  if (request.body && typeof request.body.getReader === 'function') {
+    const reader = request.body.getReader()
+    const chunks = []
+    let total = 0
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > MAX_JSON_BODY_BYTES) {
+        await reader.cancel().catch(() => {})
+        throw Object.assign(new Error('Request body exceeds 64 KiB limit'), { status: 413 })
+      }
+      chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength))
+    }
+    text = Buffer.concat(chunks, total).toString('utf8')
+  } else {
+    text = await request.text()
+    if (Buffer.byteLength(text, 'utf8') > MAX_JSON_BODY_BYTES) {
+      throw Object.assign(new Error('Request body exceeds 64 KiB limit'), { status: 413 })
+    }
+  }
   if (!text.trim()) return {}
   let parsed
   try {

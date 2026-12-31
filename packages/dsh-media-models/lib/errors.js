@@ -38,8 +38,8 @@ export function redactSecret(input, secret) {
     text = text.split(secret).join('[REDACTED]')
   }
   text = text
+    .replace(/Authorization\s*:\s*(?:(?:Bearer|Basic|Token|ApiKey|Digest)\s+)?[^\s,;]+/gi, 'Authorization: [REDACTED]')
     .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
-    .replace(/Authorization\s*:\s*[^\s,;]+/gi, 'Authorization: [REDACTED]')
     .replace(/\b(sk-[A-Za-z0-9_-]{8,})\b/g, '[REDACTED]')
   return text
 }

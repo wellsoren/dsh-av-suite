@@ -3,8 +3,18 @@
  * dynamic resplit planner, and WAV slicer.
  * Strictly zero `ffprobe` dependency — reads header & raw PCM samples directly.
  */
-import { open, writeFile, mkdir } from 'node:fs/promises'
+import { open, mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
+
+async function readExact(fh, buf, offset, length, position) {
+  let total = 0
+  while (total < length) {
+    const { bytesRead } = await fh.read(buf, offset + total, length - total, position + total)
+    if (bytesRead <= 0) break
+    total += bytesRead
+  }
+  return total
+}
 
 /**
  * Parse a standard WAV file header and locate the `data` chunk.
@@ -26,8 +36,8 @@ export async function parseWavHeader(wavPath) {
   try {
     const info = await fh.stat()
     const head = Buffer.alloc(Math.min(12, info.size))
-    await fh.read(head, 0, head.length, 0)
-    if (head.length < 12 || head.toString('ascii', 0, 4) !== 'RIFF' || head.toString('ascii', 8, 12) !== 'WAVE') {
+    const headRead = await readExact(fh, head, 0, head.length, 0)
+    if (headRead < 12 || head.toString('ascii', 0, 4) !== 'RIFF' || head.toString('ascii', 8, 12) !== 'WAVE') {
       throw new Error(`Invalid WAV file header: ${wavPath}`)
     }
 
@@ -38,14 +48,18 @@ export async function parseWavHeader(wavPath) {
     const chunkHdr = Buffer.alloc(8)
 
     while (offset + 8 <= info.size) {
-      await fh.read(chunkHdr, 0, 8, offset)
+      const hdrRead = await readExact(fh, chunkHdr, 0, 8, offset)
+      if (hdrRead < 8) break
       const id = chunkHdr.toString('ascii', 0, 4)
       const size = chunkHdr.readUInt32LE(4)
       const payloadStart = offset + 8
 
       if (id === 'fmt ' && size >= 16) {
         const fmtBuf = Buffer.alloc(16)
-        await fh.read(fmtBuf, 0, 16, payloadStart)
+        const fmtRead = await readExact(fh, fmtBuf, 0, 16, payloadStart)
+        if (fmtRead < 16) {
+          throw new Error(`Truncated WAV fmt chunk: ${wavPath}`)
+        }
         fmt = {
           audioFormat: fmtBuf.readUInt16LE(0),
           channels: fmtBuf.readUInt16LE(2),
@@ -72,6 +86,16 @@ export async function parseWavHeader(wavPath) {
     }
     if (fmt.audioFormat !== 1 || fmt.bitsPerSample !== 16 || fmt.byteRate <= 0) {
       throw new Error(`Unsupported WAV format (expected PCM16): format=${fmt.audioFormat} bits=${fmt.bitsPerSample}`)
+    }
+    if (
+      fmt.channels <= 0 ||
+      fmt.sampleRate <= 0 ||
+      fmt.blockAlign <= 0 ||
+      fmt.blockAlign !== fmt.channels * (fmt.bitsPerSample / 8)
+    ) {
+      throw new Error(
+        `Invalid WAV fmt parameters: channels=${fmt.channels} sampleRate=${fmt.sampleRate} blockAlign=${fmt.blockAlign}`,
+      )
     }
 
     return {
@@ -296,18 +320,39 @@ export async function sliceWavChunk(srcWavPath, outWavPath, startSec, endSec) {
   wavHeader.write('data', 36, 'ascii')
   wavHeader.writeUInt32LE(dataBytes, 40)
 
-  const fh = await open(srcWavPath, 'r')
+  await mkdir(dirname(outWavPath), { recursive: true })
+  const srcFh = await open(srcWavPath, 'r')
+  let dstFh
   try {
-    const pcm = Buffer.alloc(dataBytes)
-    if (dataBytes > 0) {
-      await fh.read(pcm, 0, dataBytes, header.dataOffset + startByte)
+    dstFh = await open(outWavPath, 'w')
+    await dstFh.write(wavHeader, 0, 44, 0)
+    const chunkSize = 1024 * 1024 // 1 MiB streaming copy to avoid 2x memory peak
+    const buf = Buffer.allocUnsafe(Math.min(chunkSize, Math.max(1, dataBytes)))
+    let remaining = dataBytes
+    let srcPos = header.dataOffset + startByte
+    let dstPos = 44
+    let actualDataBytes = 0
+    while (remaining > 0) {
+      const toRead = Math.min(buf.length, remaining)
+      const { bytesRead } = await srcFh.read(buf, 0, toRead, srcPos)
+      if (bytesRead <= 0) break
+      await dstFh.write(buf, 0, bytesRead, dstPos)
+      srcPos += bytesRead
+      dstPos += bytesRead
+      actualDataBytes += bytesRead
+      remaining -= bytesRead
     }
-    await mkdir(dirname(outWavPath), { recursive: true })
-    await writeFile(outWavPath, Buffer.concat([wavHeader, pcm]))
+    if (actualDataBytes !== dataBytes) {
+      // Patch header with actual copied bytes if source was shorter than expected.
+      wavHeader.writeUInt32LE(36 + actualDataBytes, 4)
+      wavHeader.writeUInt32LE(actualDataBytes, 40)
+      await dstFh.write(wavHeader, 0, 44, 0)
+    }
+    return { sizeBytes: 44 + actualDataBytes, durationSec: actualDataBytes / header.byteRate }
   } finally {
-    await fh.close()
+    if (dstFh) await dstFh.close().catch(() => {})
+    await srcFh.close().catch(() => {})
   }
-  return { sizeBytes: 44 + dataBytes, durationSec: dataBytes / header.byteRate }
 }
 
 /**
@@ -339,13 +384,18 @@ export async function detectSpeechPauses(wavPath, opts = {}) {
   const fh = await open(wavPath, 'r')
   try {
     const buf = Buffer.alloc(batchBytes)
+    let leftover = 0
     let pos = 0
     while (pos < header.dataSize) {
-      const toRead = Math.min(batchBytes, header.dataSize - pos)
-      const { bytesRead } = await fh.read(buf, 0, toRead, header.dataOffset + pos)
+      const toRead = Math.min(batchBytes - leftover, header.dataSize - pos)
+      const { bytesRead } = await fh.read(buf, leftover, toRead, header.dataOffset + pos)
       if (bytesRead <= 0) break
-      for (let off = 0; off + header.blockAlign <= bytesRead; off += frameBytes) {
-        const end = Math.min(bytesRead, off + frameBytes)
+      pos += bytesRead
+      const avail = leftover + bytesRead
+      const isEof = pos >= header.dataSize
+      const alignedEnd = isEof ? avail : Math.floor(avail / frameBytes) * frameBytes
+      for (let off = 0; off + header.blockAlign <= alignedEnd; off += frameBytes) {
+        const end = Math.min(alignedEnd, off + frameBytes)
         let sumSq = 0
         let count = 0
         for (let i = off; i + 1 < end; i += 2) {
@@ -355,7 +405,10 @@ export async function detectSpeechPauses(wavPath, opts = {}) {
         }
         rmsValues.push(count > 0 ? Math.sqrt(sumSq / count) : 0)
       }
-      pos += bytesRead
+      leftover = avail - alignedEnd
+      if (leftover > 0) {
+        buf.copy(buf, 0, alignedEnd, avail)
+      }
     }
   } finally {
     await fh.close()

@@ -134,7 +134,15 @@ export async function loadLexicon(outputRoot) {
   if (!outputRoot) {
     return { version: LEXICON_VERSION, updatedAt: null, entries: [], stats: summarizeLexicon([]) }
   }
-  const raw = await readJsonIfExists(lexiconPath(outputRoot)).catch(() => null)
+  // Only treat ENOENT (undefined) as an empty lexicon; surface parse/permission errors so
+  // subsequent write operations never silently wipe existing entries.
+  const raw = await readJsonIfExists(lexiconPath(outputRoot))
+  if (raw === undefined) {
+    return { version: LEXICON_VERSION, updatedAt: null, entries: [], stats: summarizeLexicon([]) }
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error(`Lexicon file is corrupted (expected JSON object): ${lexiconPath(outputRoot)}`)
+  }
   const entries = Array.isArray(raw?.entries)
     ? raw.entries.map(normalizeEntry).filter(Boolean)
     : []

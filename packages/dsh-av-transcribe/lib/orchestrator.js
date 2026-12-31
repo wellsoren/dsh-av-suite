@@ -26,6 +26,7 @@ import {
 } from './ffmpeg.js'
 import {
   acquireExclusiveLock,
+  acquireTaskLockOnly,
   acquireTaskLocks,
   atomicWriteFile,
   atomicWriteJson,
@@ -176,6 +177,19 @@ export function createOrchestrator({
 }) {
   function readConfig() {
     return snapshotAvConfig(getConfig())
+  }
+
+  const pauseInFlight = new Map()
+
+  async function acquireSingleTaskLockOrThrow(outputRoot, taskId, opts = lockOptions) {
+    try {
+      return await acquireTaskLockOnly(outputRoot, taskId, opts)
+    } catch (err) {
+      if (err?.code === 'ENOENT' || err?.code === 'ENOTDIR') {
+        throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+      }
+      throw err
+    }
   }
 
   function readDefaultLlmSelection() {
@@ -1266,9 +1280,13 @@ export function createOrchestrator({
       if (err?.name === 'AbortError' || signal?.aborted) {
         return { status: 'killed', detail: 'format cancelled' }
       }
+      // Do not clobber task.phase/task.format when a concurrent reopenForEdit unlocked the task.
+      if (err?.code === 'AV_NOT_CONFIRMED') {
+        return { status: 'failed', detail: String(err?.message ?? err).slice(0, 300) }
+      }
       try {
         const task = await loadTask(outputRoot, taskId)
-        if (task) {
+        if (task && task.proofread?.status === 'confirmed') {
           task.format = { status: 'failed', reason: String(err?.message ?? err).slice(0, 300) }
           task.phase = 'done'
           await saveTask(outputRoot, task)
@@ -1439,7 +1457,13 @@ export function createOrchestrator({
 
       if (primaryOk) {
         // Initial transcript.txt is the unedited ASR output; machine proofreading never overwrites it.
-        await atomicWriteFile(paths.transcriptTxt, primaryMerged.text)
+        // Never clobber a previously confirmed transcript on reopened tasks.
+        const hasPriorConfirm =
+          Boolean(task.reopenedAt) ||
+          (Array.isArray(task.previousConfirmations) && task.previousConfirmations.length > 0)
+        if (!hasPriorConfirm) {
+          await atomicWriteFile(paths.transcriptTxt, primaryMerged.text)
+        }
       }
 
       if (!primaryOk) {
@@ -1645,6 +1669,12 @@ export function createOrchestrator({
       const existing = await loadTask(cfg.outputRoot, taskId)
       if (!existing) {
         throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found under ${cfg.outputRoot}`)
+      }
+      if (existing.asr?.imported && existing.proofread?.status !== 'confirmed') {
+        throw makeError(
+          'AV_INVALID_ARGS',
+          `Task "${taskId}" was created from an imported draft without source media ASR. Use reproofread instead of resume.`,
+        )
       }
       // Exception for already-confirmed tasks: allow retrying pending/failed/skipped format stage only.
       if (existing.proofread?.status === 'confirmed') {
@@ -1942,8 +1972,19 @@ export function createOrchestrator({
     let pauseInfo = cachedPauses
     if (!hasRealSegs && !pauseInfo && audioStat?.isFile() && timelineText.trim()) {
       try {
-        pauseInfo = await detectSpeechPauses(paths.audioWav)
-        await atomicWriteJson(paths.pausesJson, pauseInfo).catch(() => {})
+        const dedupeKey = paths.audioWav
+        let pending = pauseInFlight.get(dedupeKey)
+        if (!pending) {
+          pending = detectSpeechPauses(paths.audioWav).finally(() => {
+            pauseInFlight.delete(dedupeKey)
+          })
+          pauseInFlight.set(dedupeKey, pending)
+        }
+        pauseInfo = await pending
+        // Only cache pauses.json if the task still exists (avoid resurrecting a deleted directory).
+        if (await fileExists(paths.taskJson)) {
+          await atomicWriteJson(paths.pausesJson, pauseInfo).catch(() => {})
+        }
       } catch (err) {
         logger?.warn?.(`dsh-av-transcribe pause detection skipped for ${taskId}: ${err?.message ?? err}`)
       }
@@ -2048,7 +2089,7 @@ export function createOrchestrator({
     if (typeof text !== 'string' || !text.trim()) {
       throw makeError('AV_DRAFT_EMPTY', 'Draft text cannot be empty')
     }
-    const locks = await acquireTaskLocks(cfg.outputRoot, taskId, lockOptions)
+    const locks = await acquireSingleTaskLockOrThrow(cfg.outputRoot, taskId)
     try {
       const task = await loadTask(cfg.outputRoot, taskId)
       if (!task) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
@@ -2126,9 +2167,13 @@ export function createOrchestrator({
       return { task_id: taskId, status: 'already_formatted' }
     }
     if (override?.mode === 'skip') {
-      const locks = await acquireTaskLocks(cfg.outputRoot, taskId, lockOptions)
+      const locks = await acquireSingleTaskLockOrThrow(cfg.outputRoot, taskId)
       try {
         const task = await loadTask(cfg.outputRoot, taskId)
+        if (!task) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+        if (task.proofread?.status !== 'confirmed') {
+          throw makeError('AV_NOT_CONFIRMED', `Task "${taskId}" is not confirmed yet`)
+        }
         task.format = { ...(task.format ?? {}), status: 'skipped', reason: 'skipped by user override' }
         if (task.phase === 'formatting') task.phase = 'done'
         await saveTask(cfg.outputRoot, task)
@@ -2178,9 +2223,13 @@ export function createOrchestrator({
       throw makeError('AV_ARTIFACT_MISSING', 'asr/primary.txt does not exist; run transcription first.')
     }
     if (override?.mode === 'skip') {
-      const locks = await acquireTaskLocks(cfg.outputRoot, taskId, lockOptions)
+      const locks = await acquireSingleTaskLockOrThrow(cfg.outputRoot, taskId)
       try {
         const task = await loadTask(cfg.outputRoot, taskId)
+        if (!task) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+        if (task.proofread?.status === 'confirmed') {
+          throw makeError('AV_ALREADY_CONFIRMED', `Task "${taskId}" is already confirmed and locked`)
+        }
         task.proofread = { ...(task.proofread ?? {}), status: 'skipped' }
         task.phase = 'needs_review'
         await saveTask(cfg.outputRoot, task)
@@ -2299,7 +2348,7 @@ export function createOrchestrator({
       throw makeError('AV_DRAFT_EMPTY', 'Edited transcript text cannot be empty')
     }
 
-    const locks = await acquireTaskLocks(cfg.outputRoot, taskId, lockOptions)
+    const locks = await acquireSingleTaskLockOrThrow(cfg.outputRoot, taskId)
     let task
     let sourceKind
     let warnings = []
@@ -2456,7 +2505,7 @@ export function createOrchestrator({
     if (!cfg.outputRoot || !isAbsolute(cfg.outputRoot)) {
       throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
     }
-    const locks = await acquireTaskLocks(cfg.outputRoot, taskId, lockOptions)
+    const locks = await acquireSingleTaskLockOrThrow(cfg.outputRoot, taskId)
     try {
       const task = await loadTask(cfg.outputRoot, taskId)
       if (!task) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
@@ -2832,7 +2881,7 @@ export function createOrchestrator({
               const cur = await loadTask(outputRoot, newTaskId)
               if (cur && cur.proofread?.status !== 'confirmed') {
                 cur.phase = 'needs_review'
-                cur.lastError = { code: err?.code ?? 'AV_IMPORT_FAILED', message: String(err?.message ?? err) }
+                cur.lastError = String(err?.message ?? err).slice(0, 400)
                 cur.warnings = [...(cur.warnings ?? []), `Import step warning: ${String(err?.message ?? err)}`]
                 await saveTask(outputRoot, cur)
               }
@@ -2986,7 +3035,7 @@ export function createOrchestrator({
       throw makeError('AV_FFMPEG_INVALID', ff.error)
     }
 
-    const locks = await acquireTaskLocks(cfg.outputRoot, taskId, lockOptions)
+    const locks = await acquireSingleTaskLockOrThrow(cfg.outputRoot, taskId)
     try {
       const task = await loadTask(cfg.outputRoot, taskId)
       if (!task) throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
@@ -3060,8 +3109,11 @@ export function createOrchestrator({
     const taskLockPath = join(safeDir, '.task.lock')
     let taskLock
     try {
-      taskLock = await acquireExclusiveLock(taskLockPath, { ...lockOptions, taskId })
+      taskLock = await acquireExclusiveLock(taskLockPath, { ...lockOptions, taskId, createDir: false })
     } catch (err) {
+      if (err?.code === 'ENOENT' || err?.code === 'ENOTDIR') {
+        throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+      }
       if (err?.code === 'AV_LOCK_BUSY') {
         throw makeError('AV_TASK_BUSY', `Task "${taskId}" is currently running and cannot be renamed`)
       }
@@ -3131,8 +3183,11 @@ export function createOrchestrator({
     const taskLockPath = join(realDir, '.task.lock')
     let taskLock
     try {
-      taskLock = await acquireExclusiveLock(taskLockPath, { ...lockOptions, taskId })
+      taskLock = await acquireExclusiveLock(taskLockPath, { ...lockOptions, taskId, createDir: false, heartbeatMs: 0 })
     } catch (err) {
+      if (err?.code === 'ENOENT' || err?.code === 'ENOTDIR') {
+        throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found`)
+      }
       if (err?.code === 'AV_LOCK_BUSY') {
         throw makeError('AV_TASK_BUSY', `Task "${taskId}" is currently running and cannot be deleted`)
       }

@@ -27,6 +27,8 @@ window.__ModuleLoader__.load({
       'action.confirmRaw': '直接用原始主稿定稿',
       'action.confirming': '定稿中…',
       'action.cancel': '取消',
+      'action.edit': '编辑',
+      'action.delete': '删除',
       'action.loadDraft': '载入AI校对稿',
       'action.loadPrimary': '载入ASR原稿',
       'action.loadHuman': '载入已存人工稿',
@@ -348,6 +350,8 @@ window.__ModuleLoader__.load({
       'action.confirmRaw': 'Confirm Raw ASR',
       'action.confirming': 'Confirming…',
       'action.cancel': 'Cancel',
+      'action.edit': 'Edit',
+      'action.delete': 'Delete',
       'action.loadDraft': 'Load AI Draft',
       'action.loadPrimary': 'Load Raw ASR',
       'action.loadHuman': 'Load Saved Edit',
@@ -1237,7 +1241,7 @@ window.__ModuleLoader__.load({
   align-items: center;
   gap: 2px;
   flex-wrap: nowrap;
-  flex-shrink: 0;
+  flex: 1 1 auto;
   overflow-x: auto;
   max-width: 100%;
   scrollbar-width: none;
@@ -1665,6 +1669,7 @@ window.__ModuleLoader__.load({
   line-height: 1.45;
 }
 .avw-modal-tabs {
+  flex: 0 0 auto;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -2865,8 +2870,20 @@ window.__ModuleLoader__.load({
         const [deleteTarget, setDeleteTarget] = useState(null)
         const [deleteSubmitting, setDeleteSubmitting] = useState(false)
         const [deleteError, setDeleteError] = useState(null)
+        const [resuming, setResuming] = useState(false)
 
         const dirty = editorText !== savedText
+        const detailReqIdRef = useRef(0)
+        const selectedIdRef = useRef(selectedId)
+        selectedIdRef.current = selectedId
+        const dirtyRef = useRef(dirty)
+        dirtyRef.current = dirty
+        const detailRef = useRef(detail)
+        detailRef.current = detail
+        const editingSentIdxRef = useRef(editingSentIdx)
+        editingSentIdxRef.current = editingSentIdx
+        const editedSentCountRef = useRef(0)
+        editedSentCountRef.current = editedSentIndices.size
 
         const loadLlmOptions = useCallback(async ({ refresh = false } = {}) => {
           setLoadingLlmOptions(true)
@@ -3402,14 +3419,17 @@ window.__ModuleLoader__.load({
         }, [])
 
         const loadDetail = useCallback(
-          async (taskId, { silent = false, preserveEditor = false } = {}) => {
+          async (taskId, { silent = false, preserveEditor = false, isPoll = false } = {}) => {
             if (!taskId) return
+            const reqId = ++detailReqIdRef.current
             if (!silent) setLoadingDetail(true)
             try {
               const res = await apiJson(`${API}/task?taskId=${encodeURIComponent(taskId)}`)
+              // Drop stale responses if user switched/deleted tasks or issued a newer request.
+              if (reqId !== detailReqIdRef.current || taskId !== selectedIdRef.current) return
               setDetail(res)
               setErrorMsg(null)
-              if (!preserveEditor) {
+              if (!preserveEditor && !isPoll) {
                 hydrateEditorFromDetail(res)
                 setPendingConfirm(null)
                 setPendingReplaceSource(null)
@@ -3427,13 +3447,21 @@ window.__ModuleLoader__.load({
                 setTimeOffset(0)
                 setFollowPausedByScroll(false)
                 setFollowOverlay(res.diffs?.proofread ? 'ai' : 'clean')
-              } else if (Array.isArray(res.timeline?.sentences)) {
-                setFollowRows(res.timeline.sentences.map((s) => ({ ...s })))
+              } else {
+                if (!preserveEditor && !dirtyRef.current && res.task?.needs_review) {
+                  hydrateEditorFromDetail(res)
+                }
+                const hasLocalFollowEdit =
+                  dirtyRef.current || editingSentIdxRef.current !== null || editedSentCountRef.current > 0
+                if (!hasLocalFollowEdit && Array.isArray(res.timeline?.sentences)) {
+                  setFollowRows(res.timeline.sentences.map((s) => ({ ...s })))
+                }
               }
             } catch (err) {
+              if (reqId !== detailReqIdRef.current || taskId !== selectedIdRef.current) return
               setErrorMsg(String(err?.message ?? err))
             } finally {
-              if (!silent) setLoadingDetail(false)
+              if (!silent && reqId === detailReqIdRef.current) setLoadingDetail(false)
             }
           },
           [hydrateEditorFromDetail],
@@ -3444,9 +3472,10 @@ window.__ModuleLoader__.load({
           let cancelled = false
           ;(async () => {
             const list = await loadList()
-            if (cancelled || !list || list.length === 0) return
+            if (cancelled || !list || list.length === 0 || selectedIdRef.current) return
             const firstPending = list.find((item) => item.needs_review)
             const pick = (firstPending ?? list[0]).task_id
+            selectedIdRef.current = pick
             setSelectedId(pick)
             await loadDetail(pick)
           })()
@@ -3466,13 +3495,14 @@ window.__ModuleLoader__.load({
           if (!hasActiveTask) return undefined
           const timer = setInterval(() => {
             void loadList({ silent: true })
-            if (selectedId) {
-              const keepEd = dirty || detail?.task?.needs_review
-              void loadDetail(selectedId, { silent: true, preserveEditor: Boolean(keepEd) })
+            const curId = selectedIdRef.current
+            if (curId) {
+              const keepEd = dirtyRef.current || Boolean(detailRef.current?.task?.needs_review)
+              void loadDetail(curId, { silent: true, preserveEditor: keepEd, isPoll: true })
             }
           }, 2500)
           return () => clearInterval(timer)
-        }, [hasActiveTask, loadList, loadDetail, selectedId, dirty, detail])
+        }, [hasActiveTask, loadList, loadDetail])
 
         // Keep audio playbackRate synced
         useEffect(() => {
@@ -3695,7 +3725,8 @@ window.__ModuleLoader__.load({
         }
 
         const handleResume = async () => {
-          if (!selectedId) return
+          if (!selectedId || resuming) return
+          setResuming(true)
           setNotice(null)
           try {
             await apiJson(`${API}/resume`, {
@@ -3707,6 +3738,8 @@ window.__ModuleLoader__.load({
             await loadDetail(selectedId, { silent: true, preserveEditor: false })
           } catch (err) {
             setNotice({ kind: 'err', text: String(err?.message ?? err) })
+          } finally {
+            setResuming(false)
           }
         }
 
@@ -4167,7 +4200,7 @@ window.__ModuleLoader__.load({
         }
 
         const renderDiffContent = (diffObj) => {
-          if (!diffObj) return h('div', { className: 'avw-empty' }, t('label.noDiff'))
+          if (!diffObj) return h('div', { className: 'avw-empty' }, t('empty.noDiff'))
           if (diffObj.diffCount === 0) {
             return h(
               'div',
@@ -6377,22 +6410,56 @@ window.__ModuleLoader__.load({
         }
 
         const renderMainContent = () => {
+          const renderMobileBack = () =>
+            isMobile
+              ? h(
+                  'button',
+                  {
+                    className: 'avw-btn avw-btn-sm avw-mobile-back',
+                    type: 'button',
+                    onClick: () => {
+                      setMobileMoreOpen(false)
+                      setMobileShowDetail(false)
+                    },
+                  },
+                  `← ${t('action.backToList')}`,
+                )
+              : null
+
           if (!outputRootConfigured) {
-            return h('div', { className: 'avw-empty' }, t('empty.noRoot'))
+            return h('div', { className: 'avw-main-scroll' }, renderMobileBack(), h('div', { className: 'avw-empty' }, t('empty.noRoot')))
           }
-          if (errorMsg) {
-            return h('div', { className: 'avw-main-scroll' }, h('div', { className: 'avw-banner avw-banner-err' }, errorMsg))
+          if (errorMsg && !detail) {
+            return h(
+              'div',
+              { className: 'avw-main-scroll' },
+              h(
+                'div',
+                { className: 'avw-banner avw-banner-err', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+                h('span', null, errorMsg),
+                h(
+                  'div',
+                  { style: { display: 'flex', gap: '6px' } },
+                  renderMobileBack(),
+                  selectedId
+                    ? h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void loadDetail(selectedId) }, t('action.refresh'))
+                    : null,
+                  h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => setErrorMsg(null) }, t('action.close')),
+                ),
+              ),
+            )
           }
           if (!selectedId) {
             return h(
               'div',
               { className: 'avw-main-scroll' },
+              renderMobileBack(),
               notice ? h('div', { className: `avw-banner avw-banner-${notice.kind}` }, notice.text) : null,
               h('div', { className: 'avw-empty' }, tasks.length === 0 ? t('empty.noTasks') : t('empty.selectTask')),
             )
           }
           if (loadingDetail && !detail) {
-            return h('div', { className: 'avw-empty' }, t('label.loading'))
+            return h('div', { className: 'avw-main-scroll' }, renderMobileBack(), h('div', { className: 'avw-empty' }, t('label.loading')))
           }
           if (!detail) return null
 
@@ -6487,7 +6554,7 @@ window.__ModuleLoader__.load({
                   ? h(
                       'div',
                       { style: { display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 } },
-                      h('button', { className: 'avw-btn avw-btn-sm avw-btn-primary', type: 'button', onClick: () => void handleResume() }, t('action.resume')),
+                      h('button', { className: 'avw-btn avw-btn-sm avw-btn-primary', type: 'button', disabled: resuming, onClick: () => void handleResume() }, resuming ? t('label.loading') : t('action.resume')),
                       h(
                         'button',
                         {
@@ -6594,7 +6661,7 @@ window.__ModuleLoader__.load({
                         )
                       : null,
                     !task.confirmed && (task.phase === 'failed' || task.phase === 'cancelled')
-                      ? h('button', { className: 'avw-btn avw-btn-primary', type: 'button', onClick: () => { setMobileMoreOpen(false); void handleResume() } }, t('action.resume'))
+                      ? h('button', { className: 'avw-btn avw-btn-primary', type: 'button', disabled: resuming, onClick: () => { setMobileMoreOpen(false); void handleResume() } }, resuming ? t('label.loading') : t('action.resume'))
                       : null,
                     h(
                       'div',
@@ -6637,17 +6704,36 @@ window.__ModuleLoader__.load({
                     ),
                   )
                 : null,
+              errorMsg
+                ? h(
+                    'div',
+                    { className: 'avw-banner avw-banner-err', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' } },
+                    h('span', null, errorMsg),
+                    h(
+                      'div',
+                      { style: { display: 'flex', gap: '6px' } },
+                      h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => void loadDetail(selectedId, { silent: true, preserveEditor: dirty, isPoll: true }) }, t('action.refresh')),
+                      h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => setErrorMsg(null) }, t('action.close')),
+                    ),
+                  )
+                : null,
               notice
                 ? h('div', { className: `avw-banner avw-banner-${notice.kind}` }, notice.text)
                 : null,
-              !task.source_exists
+              task.source && !task.source_exists
                 ? h('div', { className: 'avw-banner avw-banner-warn' }, t('notice.sourceMissing'))
                 : null,
               task.is_active && !task.confirmed
                 ? h('div', { className: 'avw-card' }, h('strong', null, t(`phase.${task.phase}`) || task.phase), h('div', { className: 'avw-hint' }, task.last_job_id || ''))
                 : null,
               (task.phase === 'failed' || task.phase === 'cancelled') && task.last_error
-                ? h('div', { className: 'avw-banner avw-banner-err' }, task.last_error)
+                ? h(
+                    'div',
+                    { className: 'avw-banner avw-banner-err' },
+                    typeof task.last_error === 'string'
+                      ? task.last_error
+                      : task.last_error?.message || JSON.stringify(task.last_error),
+                  )
                 : null,
               renderAudioBar(),
               task.confirmed ? renderConfirmedBody() : task.needs_review ? renderReviewBody() : null,

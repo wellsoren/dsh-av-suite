@@ -1,6 +1,6 @@
 {
   "name": "dsh-media-models",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Configurable ASR capability layer for DeepSeek Harness: profiles, write-only credential references, OpenAI-compatible transcription adapter, connection testing, Host service ctx.mediaModels, tools, and an embeddable speech-recognition settings panel for the transcription workbench.",
   "type": "module",
   "main": "./index.js",

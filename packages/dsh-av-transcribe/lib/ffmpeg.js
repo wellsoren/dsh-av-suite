@@ -5,7 +5,12 @@
 import { spawn } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
 import { ENCODER_BY_FORMAT } from './config.js'
+
+const DEFAULT_MAX_OUTPUT_BYTES = 2 * 1024 * 1024 // 2 MiB per stream
+const DEFAULT_FFMPEG_TIMEOUT_MS = 30 * 60 * 1000 // 30 minutes
+const SIGKILL_GRACE_MS = 5_000
 
 const TEXT_SUBTITLE_CODECS = new Set([
   'subrip',
@@ -40,39 +45,98 @@ const BITMAP_SUBTITLE_CODECS = new Set([
   'vobsub',
 ])
 
-function runProcess(bin, args, { signal } = {}) {
+function runProcess(bin, args, { signal, timeoutMs = DEFAULT_FFMPEG_TIMEOUT_MS, maxOutputBytes = DEFAULT_MAX_OUTPUT_BYTES } = {}) {
+  if (signal?.aborted) {
+    const err = new Error('ffmpeg cancelled before start')
+    err.name = 'AbortError'
+    return Promise.reject(err)
+  }
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    const stdoutDec = new StringDecoder('utf8')
+    const stderrDec = new StringDecoder('utf8')
     let stdout = ''
     let stderr = ''
+    let stdoutBytes = 0
+    let stderrBytes = 0
     let aborted = false
+    let timedOut = false
+    let settled = false
+    let killTimer = null
+    let timeoutTimer = null
+
+    const appendBounded = (current, currentBytes, chunk, decoder) => {
+      const nextBytes = currentBytes + chunk.byteLength
+      const piece = decoder.write(chunk)
+      let combined = current + piece
+      if (nextBytes > maxOutputBytes && combined.length > maxOutputBytes) {
+        combined = combined.slice(-maxOutputBytes)
+      }
+      return { text: combined, bytes: Math.min(nextBytes, maxOutputBytes * 2) }
+    }
+
+    const scheduleKill = () => {
+      try { child.kill('SIGTERM') } catch {}
+      if (!killTimer) {
+        killTimer = setTimeout(() => {
+          try { child.kill('SIGKILL') } catch {}
+        }, SIGKILL_GRACE_MS)
+        killTimer.unref?.()
+      }
+    }
+
+    const cleanup = () => {
+      if (signal) signal.removeEventListener('abort', onAbort)
+      if (timeoutTimer) { clearTimeout(timeoutTimer); timeoutTimer = null }
+      if (killTimer) { clearTimeout(killTimer); killTimer = null }
+    }
 
     const onAbort = () => {
       aborted = true
-      try { child.kill('SIGTERM') } catch {}
+      scheduleKill()
     }
     if (signal) {
-      if (signal.aborted) {
-        onAbort()
-        const err = new Error('ffmpeg cancelled before start')
-        err.name = 'AbortError'
-        return reject(err)
-      }
       signal.addEventListener('abort', onAbort, { once: true })
     }
+    if (typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) && timeoutMs > 0) {
+      timeoutTimer = setTimeout(() => {
+        timedOut = true
+        scheduleKill()
+      }, timeoutMs)
+      timeoutTimer.unref?.()
+    }
 
-    child.stdout.on('data', (d) => { stdout += d.toString('utf8') })
-    child.stderr.on('data', (d) => { stderr += d.toString('utf8') })
+    child.stdout.on('data', (d) => {
+      const next = appendBounded(stdout, stdoutBytes, d, stdoutDec)
+      stdout = next.text
+      stdoutBytes = next.bytes
+    })
+    child.stderr.on('data', (d) => {
+      const next = appendBounded(stderr, stderrBytes, d, stderrDec)
+      stderr = next.text
+      stderrBytes = next.bytes
+    })
 
     child.on('error', (err) => {
-      if (signal) signal.removeEventListener('abort', onAbort)
+      if (settled) return
+      settled = true
+      cleanup()
       reject(err)
     })
     child.on('close', (code) => {
-      if (signal) signal.removeEventListener('abort', onAbort)
+      if (settled) return
+      settled = true
+      cleanup()
+      stdout += stdoutDec.end()
+      stderr += stderrDec.end()
       if (aborted) {
         const err = new Error('ffmpeg cancelled')
         err.name = 'AbortError'
+        return reject(err)
+      }
+      if (timedOut) {
+        const err = new Error(`ffmpeg timed out after ${timeoutMs}ms`)
+        err.code = 'AV_FFMPEG_TIMEOUT'
         return reject(err)
       }
       if (code === 0) return resolve({ stdout, stderr, code })
@@ -124,6 +188,8 @@ export async function extractAudioToWav({ ffmpegPath, ffmpegThreads = 2, sourceP
     '-y',
     '-threads',
     String(ffmpegThreads),
+    '-protocol_whitelist',
+    'file,pipe',
     '-i',
     sourcePath,
     '-vn',
