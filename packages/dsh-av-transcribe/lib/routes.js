@@ -260,6 +260,9 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
           if (!source) {
             throw Object.assign(new Error('source path is required'), { status: 400, code: 'AV_INVALID_SOURCE' })
           }
+          if (body.until !== undefined && body.until !== '' && body.until !== 'asr' && body.until !== 'proofread') {
+            throw Object.assign(new Error('until must be "asr" or "proofread"'), { status: 400, code: 'AV_INVALID_ARGS' })
+          }
           const until = body.until === 'asr' ? 'asr' : 'proofread'
           const res = await orchestrator.startOrResume({
             source,
@@ -419,6 +422,9 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
           const body = await readJsonBody(request)
           const source = typeof body.source === 'string' ? body.source.trim() : ''
           const rawIdx = body.streamIndex
+          if (rawIdx !== undefined && rawIdx !== null && (!Number.isInteger(rawIdx) || rawIdx < 0)) {
+            throw Object.assign(new Error('streamIndex must be a non-negative integer'), { status: 400, code: 'AV_INVALID_ARGS' })
+          }
           const streamIndex = Number.isInteger(rawIdx) && rawIdx >= 0 ? rawIdx : undefined
           const res = await orchestrator.extractSubtitle({ source, streamIndex })
           return jsonResponse({ ok: true, ...res }, 200)
@@ -688,6 +694,14 @@ export function createAvTranscribeRoutes({ orchestrator, logger }) {
       fetch: async (request) => {
         try {
           const body = await readJsonBody(request)
+          if (
+            body.defaultStatus !== undefined &&
+            body.defaultStatus !== '' &&
+            body.defaultStatus !== 'active' &&
+            body.defaultStatus !== 'candidate'
+          ) {
+            throw Object.assign(new Error('defaultStatus must be "active" or "candidate"'), { status: 400, code: 'AV_INVALID_ARGS' })
+          }
           const data = await orchestrator.importLexicon({
             text: typeof body.text === 'string' ? body.text : '',
             defaultStatus: body.defaultStatus === 'candidate' ? 'candidate' : 'active',

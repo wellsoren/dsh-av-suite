@@ -21,17 +21,23 @@ export function validateBaseURL(raw) {
   if (typeof raw !== 'string' || !raw.trim()) {
     return { ok: false, error: 'baseURL must be a non-empty string' }
   }
+  if (/[\r\n\t]/.test(raw)) {
+    return { ok: false, error: 'baseURL must not contain control characters' }
+  }
   let parsed
   try {
     parsed = new URL(raw.trim())
   } catch {
-    return { ok: false, error: `Invalid baseURL: ${raw}` }
+    return { ok: false, error: 'Invalid baseURL format' }
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return { ok: false, error: `baseURL scheme must be http: or https:, got ${parsed.protocol}` }
   }
   if (parsed.username || parsed.password) {
     return { ok: false, error: 'baseURL must not embed username or password; use credentialRef instead' }
+  }
+  if (parsed.search) {
+    return { ok: false, error: 'baseURL must not contain a query string (?...); use credentialRef for auth' }
   }
   if (parsed.hash) {
     return { ok: false, error: 'baseURL must not contain a URL fragment (#...)' }
@@ -110,7 +116,7 @@ export function validateProfile(raw, index = 0) {
     errors.push(`${prefix}.credentialRef: ${refCheck.error}`)
   }
 
-  const enabled = raw.enabled === undefined ? true : Boolean(raw.enabled)
+  const enabled = raw.enabled === undefined ? true : raw.enabled === true || raw.enabled === 'true'
 
   let limits
   if (raw.limits !== undefined && raw.limits !== null) {
@@ -119,7 +125,7 @@ export function validateProfile(raw, index = 0) {
     } else {
       limits = {}
       if (raw.limits.maxSeconds !== undefined && raw.limits.maxSeconds !== null && raw.limits.maxSeconds !== '') {
-        const ms = Number(raw.limits.maxSeconds)
+        const ms = typeof raw.limits.maxSeconds === 'boolean' ? NaN : Number(raw.limits.maxSeconds)
         if (!Number.isInteger(ms) || ms <= 0) {
           errors.push(`${prefix}.limits.maxSeconds: must be a positive integer`)
         } else {
@@ -127,7 +133,7 @@ export function validateProfile(raw, index = 0) {
         }
       }
       if (raw.limits.maxBytes !== undefined && raw.limits.maxBytes !== null && raw.limits.maxBytes !== '') {
-        const mb = Number(raw.limits.maxBytes)
+        const mb = typeof raw.limits.maxBytes === 'boolean' ? NaN : Number(raw.limits.maxBytes)
         if (!Number.isInteger(mb) || mb <= 0) {
           errors.push(`${prefix}.limits.maxBytes: must be a positive integer`)
         } else {

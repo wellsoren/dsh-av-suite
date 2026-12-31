@@ -143,10 +143,18 @@ export function createMediaModelsCore({ getConfig, credentials, fetchImpl, toCre
     }
     if (!SUPPORTED_ASR_ADAPTERS.includes(profile.adapter)) {
       throw new MediaModelsError({
-        code: 'media/profile-not-found',
+        code: 'media/invalid-input',
         category: 'config',
         retryable: false,
         message: `Profile "${profileId}" uses unsupported adapter "${profile.adapter}"`,
+      })
+    }
+    if (typeof profile.model !== 'string' || !profile.model.trim()) {
+      throw new MediaModelsError({
+        code: 'media/invalid-input',
+        category: 'config',
+        retryable: false,
+        message: `Profile "${profileId}" is missing a valid model name`,
       })
     }
 

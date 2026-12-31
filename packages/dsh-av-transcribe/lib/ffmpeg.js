@@ -3,7 +3,8 @@
  * Strictly NEVER invokes `ffprobe` and strips metadata tags from extracted audio.
  */
 import { spawn } from 'node:child_process'
-import { mkdir } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
+import { mkdir, rename, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { ENCODER_BY_FORMAT } from './config.js'
@@ -166,7 +167,7 @@ export async function checkFfmpegCapabilities(ffmpegPath, uploadFormat, opts = {
   } catch (err) {
     return { ok: false, error: `ffmpeg executable check failed ("${ffmpegPath}"): ${err.message}` }
   }
-  const hasEncoder = new RegExp(`\\s${encoder}\\s`).test(encodersOut)
+  const hasEncoder = new RegExp(`^\\s*A[.\\w]{5}\\s+${encoder}\\s`, 'm').test(encodersOut)
   if (!hasEncoder) {
     return {
       ok: false,
@@ -181,7 +182,11 @@ export async function checkFfmpegCapabilities(ffmpegPath, uploadFormat, opts = {
  * Strips all metadata (`-map_metadata -1`) and limits threads.
  */
 export async function extractAudioToWav({ ffmpegPath, ffmpegThreads = 2, sourcePath, outWavPath, signal }) {
+  if (typeof sourcePath === 'string' && sourcePath.startsWith('-')) {
+    throw new Error(`Refusing sourcePath starting with "-": ${sourcePath}`)
+  }
   await mkdir(dirname(outWavPath), { recursive: true })
+  const tmpWavPath = `${outWavPath}.${randomBytes(4).toString('hex')}.tmp.wav`
   const args = [
     '-hide_banner',
     '-nostdin',
@@ -203,10 +208,15 @@ export async function extractAudioToWav({ ffmpegPath, ffmpegThreads = 2, sourceP
     '16000',
     '-c:a',
     'pcm_s16le',
-    outWavPath,
+    tmpWavPath,
   ]
-  await runProcess(ffmpegPath, args, { signal })
-  return outWavPath
+  try {
+    await runProcess(ffmpegPath, args, { signal })
+    await rename(tmpWavPath, outWavPath)
+    return outWavPath
+  } finally {
+    await rm(tmpWavPath, { force: true }).catch(() => {})
+  }
 }
 
 /**
@@ -242,8 +252,10 @@ export async function encodeUploadChunk({
     args.push('-c:a', 'libmp3lame', '-b:a', '48k')
   } else if (format === 'opus') {
     args.push('-c:a', 'libopus', '-b:a', '24k', '-application', 'voip')
-  } else {
+  } else if (format === 'wav') {
     args.push('-c:a', 'pcm_s16le')
+  } else {
+    throw new Error(`Unsupported uploadFormat "${format}"`)
   }
   args.push(outPath)
   await runProcess(ffmpegPath, args, { signal })

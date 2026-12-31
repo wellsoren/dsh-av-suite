@@ -17,7 +17,7 @@ export const SUSPECTS_MARKER = '<<<AV_SUSPECTS_JSON>>>'
  */
 export function parseProofreadOutput(rawOutput) {
   const raw = String(rawOutput ?? '')
-  const idx = raw.indexOf(SUSPECTS_MARKER)
+  const idx = raw.lastIndexOf(SUSPECTS_MARKER)
   if (idx === -1) {
     return { text: raw.trim(), suspects: [] }
   }
@@ -101,6 +101,13 @@ function countNegations(text) {
   const lower = String(text ?? '').toLowerCase()
   const counts = {}
   for (const tok of NEGATION_TOKENS) {
+    // Use word boundaries for ASCII English negation words so "know"/"now"/"note" never false-positive.
+    if (/^[a-z']+$/i.test(tok)) {
+      const re = tok === "n't" ? /n't\b/gi : new RegExp(`\\b${tok}\\b`, 'gi')
+      const matches = lower.match(re)
+      if (matches && matches.length > 0) counts[tok] = matches.length
+      continue
+    }
     let idx = 0
     let n = 0
     while ((idx = lower.indexOf(tok, idx)) !== -1) {
@@ -203,7 +210,18 @@ export function guardFormatOutput(confirmedText, formattedMd) {
   if (!String(formattedMd ?? '').trim()) {
     return { ok: false, reason: 'empty_output', srcLen: normSrc.length, outLen: normOut.length }
   }
+  const extractCriticalSymbols = (s) => (String(s ?? '').match(/[%$¥€£₹₩]/g) ?? []).join('')
+  const symSrc = extractCriticalSymbols(confirmedText)
+  const symOut = extractCriticalSymbols(formattedMd)
   if (normSrc === normOut) {
+    if (symSrc !== symOut) {
+      return {
+        ok: false,
+        reason: `critical_symbol_mismatch expected="${symSrc}" actual="${symOut}"`,
+        srcLen: normSrc.length,
+        outLen: normOut.length,
+      }
+    }
     return { ok: true, srcLen: normSrc.length, outLen: normOut.length }
   }
   // Locate first mismatch offset for clear diagnostics
@@ -230,22 +248,23 @@ export function guardFormatOutput(confirmedText, formattedMd) {
 export function splitTextUnits(text, maxChars = 4000) {
   const src = String(text ?? '').trim()
   if (!src) return []
-  if (src.length <= maxChars) return [src]
+  const safeMax = Math.max(1, Math.floor(Number(maxChars) || 4000))
+  if (src.length <= safeMax) return [src]
 
   const segments = src.split(/(?<=[。！？.!?\n])/)
   const units = []
   let buf = ''
   for (const seg of segments) {
     if (!seg) continue
-    if (buf.length + seg.length <= maxChars) {
+    if (buf.length + seg.length <= safeMax) {
       buf += seg
     } else {
       if (buf.trim()) units.push(buf.trim())
-      if (seg.length <= maxChars) {
+      if (seg.length <= safeMax) {
         buf = seg
       } else {
-        for (let i = 0; i < seg.length; i += maxChars) {
-          units.push(seg.slice(i, i + maxChars).trim())
+        for (let i = 0; i < seg.length; i += safeMax) {
+          units.push(seg.slice(i, i + safeMax).trim())
         }
         buf = ''
       }

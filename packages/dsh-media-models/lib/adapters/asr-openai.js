@@ -352,13 +352,41 @@ function normalizeSegments(rawSegments) {
   const out = []
   for (const seg of rawSegments) {
     if (!seg || typeof seg !== 'object') continue
-    const start = Number(seg.start)
-    const end = Number(seg.end)
+    const start = typeof seg.start === 'number' ? seg.start : (typeof seg.start === 'string' && seg.start.trim() ? Number(seg.start) : NaN)
+    const end = typeof seg.end === 'number' ? seg.end : (typeof seg.end === 'string' && seg.end.trim() ? Number(seg.end) : NaN)
     const text = typeof seg.text === 'string' ? seg.text.trim() : ''
-    if (!Number.isFinite(start) || !Number.isFinite(end) || end < start || !text) continue
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start || !text) continue
     out.push({ start, end, text })
   }
   return out.length > 0 ? out : undefined
+}
+
+async function readResponseTextBounded(response, maxBytes) {
+  if (!response?.body || typeof response.body.getReader !== 'function') {
+    const text = await response.text()
+    return Buffer.byteLength(text, 'utf8') > maxBytes ? text.slice(0, maxBytes) : text
+  }
+  const reader = response.body.getReader()
+  const chunks = []
+  let total = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    const remain = maxBytes - total
+    if (remain <= 0) {
+      await reader.cancel().catch(() => {})
+      break
+    }
+    if (value.byteLength > remain) {
+      chunks.push(Buffer.from(value.buffer, value.byteOffset, remain))
+      total += remain
+      await reader.cancel().catch(() => {})
+      break
+    }
+    chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength))
+    total += value.byteLength
+  }
+  return Buffer.concat(chunks, total).toString('utf8')
 }
 
 export async function transcribeOpenAiCompatible(opts) {
@@ -425,7 +453,7 @@ export async function transcribeOpenAiCompatible(opts) {
   const requestId = extractRequestId(response.headers)
   let rawBody = ''
   try {
-    rawBody = await response.text()
+    rawBody = await readResponseTextBounded(response, 8 * 1024 * 1024)
   } catch (err) {
     throw classifyFetchException(err, signal, apiKey, `ASR "${profile.id}" response read`)
   }
@@ -542,7 +570,8 @@ export async function testOpenAiAsrConnection(opts) {
   const headers = {}
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`
 
-  const timeoutSignal = AbortSignal.timeout(timeoutMs)
+  const safeTimeoutMs = typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 15_000
+  const timeoutSignal = AbortSignal.timeout(safeTimeoutMs)
   const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal
   const startedAt = Date.now()
 
@@ -558,10 +587,11 @@ export async function testOpenAiAsrConnection(opts) {
         headers,
         body: form,
         signal: combinedSignal,
+        redirect: 'manual',
       })
       const latencyMs = Date.now() - startedAt
       const requestId = extractRequestId(response.headers)
-      const rawBody = await response.text()
+      const rawBody = await readResponseTextBounded(response, 256 * 1024)
       if (!response.ok) {
         const err = classifyHttpError(response, rawBody, apiKey, 'Connection probe')
         return {
@@ -616,12 +646,13 @@ export async function testOpenAiAsrConnection(opts) {
       method: 'GET',
       headers,
       signal: combinedSignal,
+      redirect: 'manual',
     })
     const latencyMs = Date.now() - startedAt
     const requestId = extractRequestId(response.headers)
-    const rawBody = await response.text()
 
     if (response.status === 404 || response.status === 405 || response.status === 501) {
+      await response.body?.cancel?.().catch(() => {})
       return {
         ok: true,
         mode,
@@ -633,6 +664,7 @@ export async function testOpenAiAsrConnection(opts) {
       }
     }
 
+    const rawBody = await readResponseTextBounded(response, 5 * 1024 * 1024)
     if (!response.ok) {
       const err = classifyHttpError(response, rawBody, apiKey, 'Models probe')
       return {

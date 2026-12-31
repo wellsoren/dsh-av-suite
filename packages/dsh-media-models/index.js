@@ -4,7 +4,7 @@
  * Exposes:
  * - Host service: `ctx.mediaModels` (apiVersion: 1)
  * - Model tools: `media_model_list`, `media_asr_transcribe`
- * - Sidebar Client UI: `./client` (registered under `sidebar.panellist` + `main`)
+ * - Embedded Client UI: `./client` (injected into `av-transcribe.settings.asr` slot)
  * - Authenticated same-origin route: `POST /api/dsh-media-models/test-connection`
  */
 import { Service } from '@deepseek-ai/cordis'
@@ -74,7 +74,7 @@ export function apply(ctx, config) {
     ctx.tools.register(tool)
   }
 
-  // Hide the auto-generated settings form when our custom sidebar panel is mounted
+  // Hide the auto-generated settings form because configuration lives in the embedded workbench settings tab
   ctx.inject(['settings'], (settingsCtx) => {
     if (typeof settingsCtx.settings?.configure === 'function') {
       const disposePolicy = settingsCtx.settings.configure({ auto: false }, ctx.fiber)

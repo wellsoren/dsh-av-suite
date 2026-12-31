@@ -31,8 +31,10 @@ dsh-av-suite/
         fs-utils.js               # 原子写、磁盘检测、双层独占锁与 stale lock 回收
         wav.js                    # 纯 PCM16 WAV 解析、静音切块、动态重切（零 ffprobe）
         ffmpeg.js                 # ffmpeg 编码器检测、抽音与压缩块编码
-        merge.js                  # 清洗、字/词锚点去重合并、确定性 compare-diff.md
-        timeline.js               # 句级音文时间轴（主稿真实时间戳 → 对照稿 LCS 映射 → WAV 静音停顿估算）
+        draft-import.js           # SRT/WebVTT/LRC/带时间戳文本与纯文本导入解析
+        lexicon.js                # 校准词库与术语表（active / candidate 分离持久化）
+        merge.js                  # 清洗、字/词锚点去重合并与 token diff
+        timeline.js               # 句级音文时间轴（主稿/字幕真实时间戳 → WAV 静音停顿估算）
         text-guard.js             # 校对风险守卫、规整严格等价守卫、diff 生成
         llm-runner.js             # ctx.llm.stream（无 tools）与任务级粘性模型回退
         state.js                  # 任务目录布局、taskId 安全校验、历史记录与 task.json 状态汇总
@@ -100,7 +102,6 @@ dsh-av-suite/
 | `asr.overlapSeconds` | `10` | 相邻块重叠窗口（秒） |
 | `asr.uploadFormat` | `"flac"` | 临时上传格式（`flac`/`mp3`/`opus`/`wav`），与本地 WAV 母带解耦 |
 | `asr.keepUploadChunks` | `false` | 完成后是否保留临时上传块 |
-| `asr.compareRequired` | `false` | 对照稿失败是否阻断主任务 |
 | `proofread.enabled` | `false` | 是否启用机器校对（需填 `provider` 与 `models[]`） |
 | `format.enabled` | `false` | 是否启用确认后异步规整（需填 `provider` 与 `models[]`） |
 | `proofread.followDefault` / `format.followDefault` | `false` | 为 `true` 时优先使用 DSH `agentDefaultModel.currentSelection()` 作为首个候选 |
@@ -122,12 +123,19 @@ dsh-av-suite/
   - `GET /api/dsh-av-transcribe/proofread-diff?taskId=...&base=...&target=...`：任意两版校对/ASR 稿件词级 A/B 对比（`primary` / `current` / `human` / `archiveId`，严格符号链接与路径穿越校验）
   - `GET|HEAD /api/dsh-av-transcribe/audio?taskId=...`：归档 `audio.wav` 流式输出（支持 RFC 7233 `Range` / `206` / `416`）
   - `POST /api/dsh-av-transcribe/start`：在工作台直接启动新转写任务（支持单任务 `proofreadOverride`）
+  - `POST /api/dsh-av-transcribe/import-draft`：导入已有文稿/时间戳字幕（免 ASR，可选关联本地音频或触发校对）
+  - `POST /api/dsh-av-transcribe/upload-audio`：为已导入任务流式上传音视频（上限 512 MB，转码为 `audio.wav` 后清理临时文件）
+  - `POST /api/dsh-av-transcribe/probe-subtitles`：零 `ffprobe` 检测本地媒体内嵌字幕轨（区分文本/图形字幕）
+  - `POST /api/dsh-av-transcribe/extract-subtitle`：将指定文本字幕轨提取为 SRT 供校对
   - `POST /api/dsh-av-transcribe/draft`：保存人工编辑草稿 `proofread/human.txt`（已定稿返回 `409`）
   - `POST /api/dsh-av-transcribe/reproofread`：复用缓存 `asr/primary.txt` 重跑 AI 校对（零 ASR 费用；重跑前自动归档旧稿至 `history/*-proofread-draft.txt` + `*-proofread.json`；不覆盖 `human.txt`）
   - `POST /api/dsh-av-transcribe/confirm`：人工确认定稿（支持 `human` / `draft` / `raw`、`editedText` 与可选 `formatOverride` 含 `{ mode: 'skip' }`）
   - `POST /api/dsh-av-transcribe/reopen`：已定稿任务重新解锁校对（自动备份当前 `transcript.txt` / `transcript.md` 与确认记录到 `history/`，写入 `proofread/human.txt` 并切回 `needs_review`）
   - `POST /api/dsh-av-transcribe/retry-format`：已定稿任务重试/换模型重跑异步排版规整（支持 `llmOverride` 与 `force: true`）
   - `POST /api/dsh-av-transcribe/resume`：失败/取消任务断点续跑
+  - `POST /api/dsh-av-transcribe/rename`：仅更新 `displayTitle`（不移动/修改原音视频文件；单任务锁）
+  - `POST /api/dsh-av-transcribe/delete`：安全删除任务输出目录（`lstat` + `realpath` 校验，保留原音视频与共享词库）
+  - `GET /api/dsh-av-transcribe/lexicon` & `POST /lexicon/{upsert,status,delete,import}`：校准词库与术语表管理
 
 ## 5. 发布与独立分发提示
 

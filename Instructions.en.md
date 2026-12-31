@@ -31,8 +31,10 @@ dsh-av-suite/
         fs-utils.js               # Atomic writes, disk checks, dual locks & stale-lock recovery
         wav.js                    # Pure PCM16 WAV parser, silence chunker, resplitter (zero ffprobe)
         ffmpeg.js                 # ffmpeg encoder checks, extraction, chunk encoding
-        merge.js                  # Tag/control cleaning, anchor overlap merge, compare-diff.md
-        timeline.js               # Sentence timeline (primary real segments → compare LCS projection → WAV silence fallback)
+        draft-import.js           # SRT/WebVTT/LRC/timestamped-text & plain draft parser
+        lexicon.js                # Persistent calibration lexicon & glossary (active / candidate)
+        merge.js                  # Tag/control cleaning, anchor overlap merge, token diff
+        timeline.js               # Sentence timeline (ASR/subtitle timestamps → WAV silence fallback)
         text-guard.js             # Proofread risk guards, strict format equality guard, diff builder
         llm-runner.js             # Tool-free ctx.llm.stream runner with task-level sticky model
         state.js                  # Task layout, safe taskId validation, history listing & task.json summarization
@@ -100,7 +102,6 @@ dsh-av-suite/
 | `asr.overlapSeconds` | `10` | Overlap between adjacent chunks in seconds |
 | `asr.uploadFormat` | `"flac"` | Upload encoding (`flac`/`mp3`/`opus`/`wav`), decoupled from WAV master |
 | `asr.keepUploadChunks` | `false` | Whether to retain temporary upload chunks after completion |
-| `asr.compareRequired` | `false` | Whether compare-track failure fails the task |
 | `proofread.enabled` | `false` | Enable machine proofreading (`provider` + `models[]`) |
 | `format.enabled` | `false` | Enable post-confirmation formatting (`provider` + `models[]`) |
 | `proofread.followDefault` / `format.followDefault` | `false` | When `true`, prepends DSH `agentDefaultModel.currentSelection()` as the first candidate |
@@ -122,12 +123,19 @@ dsh-av-suite/
   - `GET /api/dsh-av-transcribe/proofread-diff?taskId=...&base=...&target=...` — token-level A/B diff between any two versions (`primary` / `current` / `human` / `archiveId`) with symlink/traversal guards
   - `GET|HEAD /api/dsh-av-transcribe/audio?taskId=...` — archived `audio.wav` streaming (RFC 7233 `Range` / `206` / `416`)
   - `POST /api/dsh-av-transcribe/start` — launch a new transcription task from the workbench (supports per-task `proofreadOverride`)
+  - `POST /api/dsh-av-transcribe/import-draft` — import an existing transcript or timestamped subtitle (zero ASR cost, optional local audio & proofreading)
+  - `POST /api/dsh-av-transcribe/upload-audio` — stream-upload audio/video (up to 512 MB) for an imported draft task
+  - `POST /api/dsh-av-transcribe/probe-subtitles` — zero-`ffprobe` detection of embedded subtitle tracks (text vs bitmap)
+  - `POST /api/dsh-av-transcribe/extract-subtitle` — extract a selected text subtitle track to SRT
   - `POST /api/dsh-av-transcribe/draft` — save human-edited draft `proofread/human.txt` (`409` if already confirmed)
   - `POST /api/dsh-av-transcribe/reproofread` — re-run AI proofreading from cached `asr/primary.txt` (zero ASR cost; archives previous draft into `history/`; never overwrites `human.txt`)
   - `POST /api/dsh-av-transcribe/confirm` — confirm finalization (`human` / `draft` / `raw`, inline `editedText`, and optional `formatOverride` incl. `{ mode: 'skip' }`)
   - `POST /api/dsh-av-transcribe/reopen` — unlock a confirmed task for further editing (backs up `transcript.txt` / `transcript.md` + metadata to `history/`, seeds `proofread/human.txt`, and returns to `needs_review`)
   - `POST /api/dsh-av-transcribe/retry-format` — retry or force re-run async Markdown formatting on a confirmed task (`llmOverride`, `force: true`)
   - `POST /api/dsh-av-transcribe/resume` — resume a failed/cancelled task
+  - `POST /api/dsh-av-transcribe/rename` — update `displayTitle` only without touching source media (per-task lock)
+  - `POST /api/dsh-av-transcribe/delete` — safely delete a task directory (`lstat` + `realpath` containment; preserves source media & shared lexicon)
+  - `GET /api/dsh-av-transcribe/lexicon` & `POST /lexicon/{upsert,status,delete,import}` — calibration lexicon & glossary endpoints
 
 ## 5. Publishing Notes
 

@@ -82,7 +82,7 @@ export async function listRecentTasks(outputRoot, limit = 20) {
     } catch {}
   }
   tasks.sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
-  return tasks.slice(0, limit)
+  return limit > 0 ? tasks.slice(0, limit) : []
 }
 
 export async function listHistoryEntries(outputRoot, taskId) {
@@ -140,11 +140,6 @@ export async function listHistoryEntries(outputRoot, taskId) {
   }
   entries.sort((a, b) => String(b.file).localeCompare(String(a.file)))
   return entries
-}
-
-export async function listProofreadVersions(outputRoot, taskId) {
-  const entries = await listHistoryEntries(outputRoot, taskId)
-  return entries.filter((e) => e.kind === 'proofread' && e.hasText)
 }
 
 export function summarizeTask(task) {

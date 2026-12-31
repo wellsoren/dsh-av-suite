@@ -55,18 +55,24 @@ export function normalizeForMatch(text) {
 function buildNormalizedIndex(str) {
   let norm = ''
   const rawIndices = []
-  for (let i = 0; i < str.length; i += 1) {
-    const ch = str[i]
-    if (/[\s\p{P}\p{S}]/u.test(ch)) continue
-    const lower = ch.toLowerCase()
-    for (let k = 0; k < lower.length; k += 1) {
-      norm += lower[k]
-      rawIndices.push(i)
+  let i = 0
+  for (const ch of str) {
+    if (!/[\s\p{P}\p{S}]/u.test(ch)) {
+      const lower = ch.toLowerCase()
+      for (let k = 0; k < lower.length; k += 1) {
+        norm += lower[k]
+        rawIndices.push(i)
+      }
     }
+    i += ch.length
   }
   return { norm, rawIndices }
 }
 
+function joinWithAsciiSpaceGuard(prev, rest) {
+  if (!rest) return prev
+  return `${prev}${/\s$/.test(prev) || !/^[A-Za-z0-9]/.test(rest) ? '' : ' '}${rest}`
+}
 /**
  * Deduplicate the overlap between `prevText` tail and `nextText` head using
  * normalized anchor matching. When confidence is low, keeps both sides and
@@ -109,7 +115,7 @@ export function mergePairWithOverlap(prevText, nextText, opts = {}) {
       const cutRawIdx = normHead.rawIndices[len - 1] + 1
       const rest = next.slice(cutRawIdx).replace(/^[，。、；：！？,.;:!?\s]+/, '')
       return {
-        text: rest ? `${prev}${/\s$/.test(prev) || !/^[A-Za-z0-9]/.test(rest) ? '' : ' '}${rest}` : prev,
+        text: joinWithAsciiSpaceGuard(prev, rest),
         status: 'exact_overlap',
         overlapChars: len,
       }
@@ -146,7 +152,7 @@ export function mergePairWithOverlap(prevText, nextText, opts = {}) {
     const cutRawIdx = normHead.rawIndices[best.headEnd - 1] + 1
     const rest = next.slice(cutRawIdx).replace(/^[，。、；：！？,.;:!?\s]+/, '')
     return {
-      text: rest ? `${prev}${rest}` : prev,
+      text: joinWithAsciiSpaceGuard(prev, rest),
       status: 'anchor_overlap',
       overlapChars: best.matchLen,
     }

@@ -187,18 +187,20 @@ function parseLrc(normalized) {
     if (LRC_META_RE.test(line)) continue
 
     const times = []
-    LRC_TIME_TAG_RE.lastIndex = 0
-    let m
-    let lastTagEnd = 0
-    while ((m = LRC_TIME_TAG_RE.exec(line)) !== null) {
+    let rest = line
+    // Only consume consecutive leading `[mm:ss]` / `[hh:mm:ss]` tags so mid-line timestamps stay intact.
+    while (true) {
+      const m = /^\[(\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?)\]/.exec(rest)
+      if (!m) break
       const t = parseClockToSeconds(m[1])
       if (t !== null) {
         times.push(Math.max(0, t + offsetSec))
-        lastTagEnd = LRC_TIME_TAG_RE.lastIndex
       }
+      rest = rest.slice(m[0].length)
     }
     if (times.length === 0) continue
-    const text = line.slice(lastTagEnd).trim()
+    // Strip enhanced LRC inline word-level timestamps like `<00:12.34>`
+    const text = rest.replace(/<\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?>/g, '').trim()
     if (!text) continue
     for (const start of times) {
       rawCues.push({ start, end: null, text })

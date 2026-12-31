@@ -10,7 +10,7 @@
  *   the active lexicon.
  */
 import { randomBytes } from 'node:crypto'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { atomicWriteJson, readJsonIfExists } from './fs-utils.js'
 import { computeTokenDiff, normalizeForMatch } from './merge.js'
 
@@ -30,13 +30,14 @@ const VALID_STATUSES = new Set(['active', 'candidate'])
 const writeQueues = new Map()
 
 function withLexiconWriteLock(outputRoot, fn) {
-  const key = String(outputRoot ?? '')
+  const key = resolve(String(outputRoot ?? ''))
   const prev = writeQueues.get(key) ?? Promise.resolve()
   const next = prev.then(fn, fn)
-  writeQueues.set(
-    key,
-    next.catch(() => {}),
-  )
+  const tail = next.catch(() => {})
+  writeQueues.set(key, tail)
+  tail.finally(() => {
+    if (writeQueues.get(key) === tail) writeQueues.delete(key)
+  })
   return next
 }
 
@@ -325,7 +326,13 @@ export async function upsertLexiconEntry(outputRoot, input = {}) {
 
     if (target) {
       target.correct = correct
-      target.wrong = normalizeWrongList([...(input.id ? [] : (target.wrong ?? [])), ...wrong], correct)
+      if (input.id) {
+        if (input.wrong !== undefined) {
+          target.wrong = normalizeWrongList(wrong, correct)
+        }
+      } else {
+        target.wrong = normalizeWrongList([...(target.wrong ?? []), ...wrong], correct)
+      }
       if (input.note !== undefined) {
         if (note) target.note = note
         else delete target.note

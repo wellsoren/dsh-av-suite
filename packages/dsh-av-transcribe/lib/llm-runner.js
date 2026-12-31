@@ -12,7 +12,11 @@ function isSharedAuthFailure(err) {
   const code = String(err?.code ?? err?.failure?.code ?? '').toLowerCase()
   const msg = String(err?.message ?? err?.failure?.message ?? '').toLowerCase()
   if (status === 401) return true
-  if (status === 403 && !/model.*(permission|access|forbidden|not allowed|unavailable)/i.test(msg)) {
+  if (
+    status === 403 &&
+    !/model.*(permission|access|forbidden|not allowed|unavailable|quota|region)/i.test(msg) &&
+    !/(permission|access|forbidden|not allowed|unavailable|quota|region).*model/i.test(msg)
+  ) {
     return true
   }
   return code === 'auth' || code === 'unauthorized' || code === 'invalid_api_key'
@@ -44,6 +48,15 @@ function defaultSleep(ms, signal) {
         reject(err)
       }
       signal.addEventListener('abort', onAbort, { once: true })
+      // Remove abort listener when the timer fires normally to prevent listener accumulation.
+      const prevResolve = resolve
+      clearTimeout(t)
+      const t2 = setTimeout(() => {
+        signal.removeEventListener('abort', onAbort)
+        prevResolve()
+      }, Math.max(0, ms))
+      t2.unref?.()
+      return
     }
   })
 }
@@ -51,13 +64,22 @@ function defaultSleep(ms, signal) {
 /**
  * Call `ctx.llm.stream()` once without `tools`, collecting text, usage, and finish reason.
  */
-async function callStreamOnce(llm, { provider, model, system, prompt, signal }) {
+const DEFAULT_LLM_REQUEST_TIMEOUT_MS = 180_000
+
+async function callStreamOnce(llm, { provider, model, system, prompt, signal, timeoutMs = DEFAULT_LLM_REQUEST_TIMEOUT_MS }) {
   let text = ''
   let sawTextDelta = false
   let blockEndText = ''
   let usage
   let finishReason = 'unknown'
   let finishFailure
+  const timeoutSignal =
+    typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? AbortSignal.timeout(timeoutMs)
+      : null
+  const reqSignal = timeoutSignal
+    ? (signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal)
+    : signal
 
   // Explicitly omit `tools` so untrusted transcripts can never invoke tool calls.
   const stream = llm.stream({
@@ -70,7 +92,7 @@ async function callStreamOnce(llm, { provider, model, system, prompt, signal }) 
         content: [{ type: 'text', text: prompt }],
       },
     ],
-    signal,
+    signal: reqSignal,
   })
 
   for await (const chunk of stream) {
@@ -103,6 +125,11 @@ async function callStreamOnce(llm, { provider, model, system, prompt, signal }) 
   if (finishReason === 'aborted' || signal?.aborted) {
     const err = new Error(finishFailure?.message || 'LLM stream aborted')
     err.name = 'AbortError'
+    throw err
+  }
+  if (timeoutSignal?.aborted) {
+    const err = new Error(`LLM stream timed out after ${timeoutMs}ms`)
+    err.code = 'TIMEOUT'
     throw err
   }
   if (finishReason === 'error') {
@@ -276,7 +303,6 @@ export function createStickyLlmRunner({
 
   return {
     runUnit,
-    getStickyCandidate: () => (sticky ? { provider: sticky.provider, model: sticky.model, key: sticky.key } : null),
     getStickyProvider: () => sticky?.provider ?? null,
     getStickyModel: () => sticky?.model ?? null,
     getStickyKey: () => sticky?.key ?? null,

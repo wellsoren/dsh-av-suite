@@ -179,6 +179,7 @@ window.__ModuleLoader__.load({
       'timing.asr_primary': '真实时间轴 · ASR',
       'timing.imported_subtitle': '真实时间轴 · 字幕',
       'timing.estimated': '估算时间轴 · 静音对齐',
+      'timing.none': '无时间轴',
       'timing.estimatedHint': '当前任务无 ASR 句级时间戳，已自动按音频静音停顿与语速比例对齐；使用支持 verbose_json 的模型后自动升级为真实时间轴。',
       'follow.autoOn': '自动跟随：开',
       'follow.autoOff': '自动跟随：关',
@@ -502,6 +503,7 @@ window.__ModuleLoader__.load({
       'timing.asr_primary': 'Exact Timeline · ASR',
       'timing.imported_subtitle': 'Exact Timeline · Subtitle',
       'timing.estimated': 'Estimated · Silence Snap',
+      'timing.none': 'No Timeline',
       'timing.estimatedHint': 'No ASR segment timestamps were stored for this task; aligned locally using detected audio pauses. Tasks using verbose_json-capable ASR models automatically upgrade to exact timestamps.',
       'follow.autoOn': 'Auto-Follow: On',
       'follow.autoOff': 'Auto-Follow: Off',
@@ -966,14 +968,6 @@ window.__ModuleLoader__.load({
   font-weight: 600;
   letter-spacing: -0.01em;
   word-break: break-word;
-}
-.avw-meta-line {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 11px;
-  color: var(--dsw-alias-label-tertiary, #6b7280);
 }
 .avw-id-chip {
   display: inline-flex;
@@ -1834,9 +1828,6 @@ window.__ModuleLoader__.load({
     grid-template-columns: 1fr;
   }
 }
-.avw-audio-mobile-controls {
-  display: none;
-}
 .avw-mplayer {
   display: none;
 }
@@ -2000,9 +1991,6 @@ window.__ModuleLoader__.load({
     display: none;
   }
   .avw-audio-desktop-ctrl {
-    display: none !important;
-  }
-  .avw-audio-mobile-controls {
     display: none !important;
   }
   .avw-mplayer {
@@ -2378,7 +2366,7 @@ window.__ModuleLoader__.load({
 }
 .avw-suspect-tag.is-guard {
   background: rgba(220, 38, 38, 0.12);
-  color: var(--dsw-alias-state-error-label, #dc2626);
+  color: var(--dsw-alias-state-error-primary, #dc2626);
 }
 .avw-suspect-snippet {
   font-weight: 600;
@@ -2884,6 +2872,8 @@ window.__ModuleLoader__.load({
         editingSentIdxRef.current = editingSentIdx
         const editedSentCountRef = useRef(0)
         editedSentCountRef.current = editedSentIndices.size
+        const sentEditCancelRef = useRef(false)
+        const lexiconReqIdRef = useRef(0)
 
         const loadLlmOptions = useCallback(async ({ refresh = false } = {}) => {
           setLoadingLlmOptions(true)
@@ -3507,7 +3497,7 @@ window.__ModuleLoader__.load({
         // Keep audio playbackRate synced
         useEffect(() => {
           if (audioRef.current) audioRef.current.playbackRate = playbackRate
-        }, [playbackRate, selectedId])
+        }, [playbackRate, selectedId, detail?.task?.task_id, detail?.audio?.available])
 
         // Keyboard shortcuts: Alt+Space play/pause, Alt+Left/Right seek ±5s
         useEffect(() => {
@@ -3579,7 +3569,7 @@ window.__ModuleLoader__.load({
           if (kind === 'human') {
             setSavedText(src)
             setEditorBase('human')
-          } else if (editorBase !== 'human') {
+          } else {
             setSavedText(src)
             setEditorBase(kind)
           }
@@ -3598,6 +3588,8 @@ window.__ModuleLoader__.load({
             setSavedText(editorText)
             setEditorBase('human')
             setEditedSentIndices(new Set())
+            setPendingSwitchId(null)
+            setPendingReplaceSource(null)
             setNotice({ kind: 'ok', text: t('notice.draftSaved') })
             await loadDetail(selectedId, { silent: true, preserveEditor: true })
             await loadList({ silent: true })
@@ -3832,8 +3824,12 @@ window.__ModuleLoader__.load({
               method: 'POST',
               body: JSON.stringify({ taskId: deletingId }),
             })
-            const remaining = tasks.filter((it) => it.task_id !== deletingId)
-            setTasks(remaining)
+            let remaining = []
+            setTasks((prev) => {
+              remaining = prev.filter((it) => it.task_id !== deletingId)
+              return remaining
+            })
+            setPendingSwitchId((cur) => (cur === deletingId ? null : cur))
             setDeleteTarget(null)
             setMobileMoreOpen(false)
             if (selectedId === deletingId) {
@@ -3880,13 +3876,6 @@ window.__ModuleLoader__.load({
           el.currentTime = Math.max(0, Math.min(dur, (el.currentTime || 0) + delta))
         }
 
-        const togglePlay = () => {
-          const el = audioRef.current
-          if (!el) return
-          if (el.paused) void el.play().catch(() => {})
-          else el.pause()
-        }
-
         const seekToAndPlay = (sec) => {
           const el = audioRef.current
           if (!el) return
@@ -3900,12 +3889,14 @@ window.__ModuleLoader__.load({
         const activeSentIdx = useMemo(() => {
           if (!followRows.length) return -1
           const adj = currentTime - timeOffset
+          let lastStarted = -1
           for (let i = 0; i < followRows.length; i += 1) {
             const row = followRows[i]
             if (adj >= row.startSec && adj < row.endSec) return i
+            if (row.startSec <= adj) lastStarted = i
           }
           if (adj < followRows[0].startSec) return 0
-          return followRows.length - 1
+          return lastStarted >= 0 ? lastStarted : followRows.length - 1
         }, [followRows, currentTime, timeOffset])
 
         const scrollToActiveSentence = useCallback((idx, behavior = 'smooth') => {
@@ -3923,19 +3914,25 @@ window.__ModuleLoader__.load({
         useEffect(() => {
           const inFollowView = detail?.task?.confirmed ? doneTab === 'follow' : viewMode === 'follow'
           if (!inFollowView || !autoFollow || followPausedByScroll || activeSentIdx < 0) return
-          if (!isPlaying && editingSentIdx !== null) return
+          if (editingSentIdx !== null) return
           scrollToActiveSentence(activeSentIdx, 'smooth')
         }, [activeSentIdx, autoFollow, followPausedByScroll, isPlaying, viewMode, doneTab, detail, editingSentIdx, scrollToActiveSentence])
 
         const commitSentenceEdit = (idx, nextText) => {
           setEditingSentIdx(null)
+          if (sentEditCancelRef.current) {
+            sentEditCancelRef.current = false
+            return
+          }
           if (idx < 0 || idx >= followRows.length) return
           const oldRaw = followRows[idx].raw
+          const leadingWs = /^(\s*)/.exec(oldRaw)?.[1] ?? ''
           const trailingWs = /(\s*)$/.exec(oldRaw)?.[1] ?? ''
-          const cleaned = String(nextText ?? '').trimEnd()
-          const nextRaw = `${cleaned}${trailingWs}`
+          const cleaned = String(nextText ?? '').trim()
+          if (!cleaned) return
+          const nextRaw = `${leadingWs}${cleaned}${trailingWs}`
           if (nextRaw === oldRaw) return
-          const nextRows = followRows.map((r, i) => (i === idx ? { ...r, raw: nextRaw, text: cleaned.trim() } : r))
+          const nextRows = followRows.map((r, i) => (i === idx ? { ...r, raw: nextRaw, text: cleaned } : r))
           setFollowRows(nextRows)
           setEditorText(nextRows.map((r) => r.raw).join(''))
           setEditedSentIndices((prev) => {
@@ -3958,7 +3955,12 @@ window.__ModuleLoader__.load({
 
         const renderFollowPane = ({ editable = true, embedded = false } = {}) => {
           const timingSource = detail?.timeline?.timingSource || 'estimated'
-          const timingBadgeClass = timingSource === 'estimated' ? 'avw-badge avw-badge-warn' : 'avw-badge avw-badge-ok'
+          const timingBadgeClass =
+            timingSource === 'estimated'
+              ? 'avw-badge avw-badge-warn'
+              : timingSource === 'none'
+                ? 'avw-badge'
+                : 'avw-badge avw-badge-ok'
           const timingLabel = t(`timing.${timingSource}`) || timingSource
           const showAiOverlay = followOverlay === 'ai' && !dirty && editorBase === 'draft' && detail?.diffs?.proofread
 
@@ -4109,9 +4111,11 @@ window.__ModuleLoader__.load({
                             onKeyDown: (ev) => {
                               if (ev.key === 'Escape') {
                                 ev.preventDefault()
+                                sentEditCancelRef.current = true
                                 setEditingSentIdx(null)
                               } else if (ev.key === 'Enter' && !ev.shiftKey) {
                                 ev.preventDefault()
+                                sentEditCancelRef.current = false
                                 commitSentenceEdit(idx, editingSentDraft)
                               }
                             },
@@ -4353,17 +4357,20 @@ window.__ModuleLoader__.load({
         }
 
         const loadLexiconData = useCallback(async ({ silent = false } = {}) => {
+          const reqId = ++lexiconReqIdRef.current
           if (!silent) {
             setLexiconLoading(true)
             setLexiconError(null)
           }
           try {
             const res = await apiJson(`${API}/lexicon`)
+            if (reqId !== lexiconReqIdRef.current) return
             setLexiconData(res)
           } catch (err) {
+            if (reqId !== lexiconReqIdRef.current) return
             if (!silent) setLexiconError(String(err?.message ?? err))
           } finally {
-            if (!silent) setLexiconLoading(false)
+            if (!silent && reqId === lexiconReqIdRef.current) setLexiconLoading(false)
           }
         }, [])
 
@@ -4644,31 +4651,46 @@ window.__ModuleLoader__.load({
                               h(
                                 'div',
                                 { className: 'avw-lx-grid' },
-                                h('input', {
-                                  className: 'avw-input',
-                                  style: { width: '100%' },
-                                  placeholder: t('lexicon.correctPlaceholder'),
-                                  value: lexiconForm.correct,
-                                  onChange: (ev) => setLexiconForm((prev) => ({ ...prev, correct: ev.target.value })),
-                                }),
-                                h('input', {
-                                  className: 'avw-input',
-                                  style: { width: '100%' },
-                                  placeholder: t('lexicon.wrongPlaceholder'),
-                                  value: lexiconForm.wrong,
-                                  onChange: (ev) => setLexiconForm((prev) => ({ ...prev, wrong: ev.target.value })),
-                                }),
+                                h(
+                                  'label',
+                                  { style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 } },
+                                  h('span', { className: 'avw-hint' }, t('lexicon.correct')),
+                                  h('input', {
+                                    className: 'avw-input',
+                                    style: { width: '100%' },
+                                    placeholder: t('lexicon.correctPlaceholder'),
+                                    value: lexiconForm.correct,
+                                    onChange: (ev) => setLexiconForm((prev) => ({ ...prev, correct: ev.target.value })),
+                                  }),
+                                ),
+                                h(
+                                  'label',
+                                  { style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 } },
+                                  h('span', { className: 'avw-hint' }, t('lexicon.wrong')),
+                                  h('input', {
+                                    className: 'avw-input',
+                                    style: { width: '100%' },
+                                    placeholder: t('lexicon.wrongPlaceholder'),
+                                    value: lexiconForm.wrong,
+                                    onChange: (ev) => setLexiconForm((prev) => ({ ...prev, wrong: ev.target.value })),
+                                  }),
+                                ),
                               ),
                               h(
                                 'div',
-                                { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
-                                h('input', {
-                                  className: 'avw-input',
-                                  style: { flex: '1 1 160px' },
-                                  placeholder: t('lexicon.notePlaceholder'),
-                                  value: lexiconForm.note,
-                                  onChange: (ev) => setLexiconForm((prev) => ({ ...prev, note: ev.target.value })),
-                                }),
+                                { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'flex-end' } },
+                                h(
+                                  'label',
+                                  { style: { display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 160px', minWidth: 0 } },
+                                  h('span', { className: 'avw-hint' }, t('lexicon.note')),
+                                  h('input', {
+                                    className: 'avw-input',
+                                    style: { width: '100%' },
+                                    placeholder: t('lexicon.notePlaceholder'),
+                                    value: lexiconForm.note,
+                                    onChange: (ev) => setLexiconForm((prev) => ({ ...prev, note: ev.target.value })),
+                                  }),
+                                ),
                                 lexiconForm.id
                                   ? h(
                                       'button',
@@ -4906,6 +4928,7 @@ window.__ModuleLoader__.load({
                   }
                 },
                 onDurationChange: (ev) => {
+                  ev.currentTarget.playbackRate = playbackRate
                   if (Number.isFinite(ev.currentTarget.duration) && ev.currentTarget.duration > 0) {
                     setAudioDuration(ev.currentTarget.duration)
                   }
@@ -5319,11 +5342,14 @@ window.__ModuleLoader__.load({
           const failedProviders = (llmOptions?.providers || []).filter((p) => p.ok === false)
           return h(
             'div',
-            { className: 'avw-modal-backdrop', onClick: (ev) => { if (ev.target === ev.currentTarget) setSettingsOpen(false) } },
+            { className: 'avw-modal-backdrop', onClick: (ev) => { if (ev.target === ev.currentTarget && !settingsSaving) setSettingsOpen(false) } },
             h(
               'div',
               {
                 className: `avw-modal${settingsTab === 'asr' ? ' is-wide' : ''}`,
+                role: 'dialog',
+                'aria-modal': true,
+                'aria-label': t('llm.settingsTitle'),
               },
               h(
                 'div',
@@ -5342,7 +5368,7 @@ window.__ModuleLoader__.load({
                           loadingLlmOptions ? t('label.loading') : t('action.refreshModels'),
                         )
                       : null,
-                    h('button', { className: 'avw-btn avw-btn-sm', type: 'button', onClick: () => setSettingsOpen(false) }, t('action.close')),
+                    h('button', { className: 'avw-btn avw-btn-sm', type: 'button', disabled: settingsSaving, onClick: () => setSettingsOpen(false) }, t('action.close')),
                   ),
                 ),
                 h('div', { className: 'avw-hint avw-modal-sub' }, t('llm.settingsSubtitle')),
@@ -5392,8 +5418,10 @@ window.__ModuleLoader__.load({
                         failedProviders.map((p) => `${p.id}: ${t('llm.catalogError')} (${p.error || 'error'})`).join(' · '),
                       )
                     : null,
-                  settingsLoading || !settingsDraft
+                  settingsLoading
                     ? h('div', { className: 'avw-empty' }, t('label.loading'))
+                    : !settingsDraft
+                      ? null
                     : h(
                         React.Fragment,
                         null,
@@ -5651,7 +5679,7 @@ window.__ModuleLoader__.load({
             { className: 'avw-modal-backdrop', onClick: (ev) => { if (ev.target === ev.currentTarget && !newTaskSubmitting) setNewTaskOpen(false) } },
             h(
               'div',
-              { className: 'avw-modal is-compact' },
+              { className: 'avw-modal is-compact', role: 'dialog', 'aria-modal': true, 'aria-label': t('newTask.title') },
               h(
                 'div',
                 { className: 'avw-modal-head' },
@@ -6272,11 +6300,15 @@ window.__ModuleLoader__.load({
                 { className: 'avw-modal-head' },
                 h(
                   'div',
-                  { style: { minWidth: 0, flex: '1 1 auto' } },
-                  h('h3', { className: 'avw-modal-title' }, t('rename.title')),
-                  h('div', { className: 'avw-hint avw-mono', style: { marginTop: '2px' } }, renameTarget.task_id),
+                  { className: 'avw-modal-head-top' },
+                  h(
+                    'div',
+                    { style: { minWidth: 0, flex: '1 1 auto' } },
+                    h('h3', { className: 'avw-modal-title' }, t('rename.title')),
+                    h('div', { className: 'avw-hint avw-mono', style: { marginTop: '2px' } }, renameTarget.task_id),
+                  ),
+                  h('button', { className: 'avw-btn avw-btn-sm', type: 'button', disabled: renameSubmitting, onClick: closeRenameModal }, t('action.close')),
                 ),
-                h('button', { className: 'avw-btn avw-btn-sm', type: 'button', disabled: renameSubmitting, onClick: closeRenameModal }, t('action.close')),
               ),
               h(
                 'div',
@@ -6372,11 +6404,15 @@ window.__ModuleLoader__.load({
                 { className: 'avw-modal-head' },
                 h(
                   'div',
-                  { style: { minWidth: 0, flex: '1 1 auto' } },
-                  h('h3', { className: 'avw-modal-title' }, t('delete.title')),
-                  h('div', { className: 'avw-hint avw-mono', style: { marginTop: '2px' } }, deleteTarget.task_id),
+                  { className: 'avw-modal-head-top' },
+                  h(
+                    'div',
+                    { style: { minWidth: 0, flex: '1 1 auto' } },
+                    h('h3', { className: 'avw-modal-title' }, t('delete.title')),
+                    h('div', { className: 'avw-hint avw-mono', style: { marginTop: '2px' } }, deleteTarget.task_id),
+                  ),
+                  h('button', { className: 'avw-btn avw-btn-sm', type: 'button', disabled: deleteSubmitting, onClick: closeDeleteModal }, t('action.close')),
                 ),
-                h('button', { className: 'avw-btn avw-btn-sm', type: 'button', disabled: deleteSubmitting, onClick: closeDeleteModal }, t('action.close')),
               ),
               h(
                 'div',
@@ -6774,7 +6810,7 @@ window.__ModuleLoader__.load({
                           ),
                           h(
                             'button',
-                            { className: 'avw-btn avw-btn-ok', type: 'button', disabled: confirming, onClick: () => void handleConfirm(pendingConfirm) },
+                            { className: 'avw-btn avw-btn-ok', type: 'button', disabled: confirming || (pendingConfirm === 'editor' && !editorText.trim()), onClick: () => void handleConfirm(pendingConfirm) },
                             confirming ? t('action.confirming') : t('action.confirmExecute'),
                           ),
                         ),

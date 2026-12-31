@@ -820,15 +820,23 @@ window.__ModuleLoader__.load({
         const [deleteConfirm, setDeleteConfirm] = useState(false)
 
         const mountedRef = useRef(true)
+        const loadSeqRef = useRef(0)
+        const testSeqRef = useRef(0)
+        const testAbortRef = useRef(null)
         useEffect(() => {
           mountedRef.current = true
-          return () => { mountedRef.current = false }
+          return () => {
+            mountedRef.current = false
+            testAbortRef.current?.abort()
+            testAbortRef.current = null
+          }
         }, [])
 
         const loadAll = useCallback(async () => {
+          const seq = ++loadSeqRef.current
           try {
             const descRes = unwrapRemote(await ctx.remote.settings.describe(), 'Failed to load settings')
-            if (!mountedRef.current) return
+            if (!mountedRef.current || seq !== loadSeqRef.current) return
             if (!descRes.ok) {
               setLoadError(descRes.message)
               return
@@ -873,7 +881,9 @@ window.__ModuleLoader__.load({
                     hadOk = true
                   }
                 }
-                if (mountedRef.current && hadOk) setCredMap(merged)
+                if (mountedRef.current && seq === loadSeqRef.current && hadOk) {
+                  setCredMap((prev) => ({ ...prev, ...merged }))
+                }
               } catch {
                 // Keep previous credMap on transient error
               }
@@ -881,11 +891,11 @@ window.__ModuleLoader__.load({
               setCredMap({})
             }
           } catch (err) {
-            if (mountedRef.current) {
+            if (mountedRef.current && seq === loadSeqRef.current) {
               setLoadError(String(err?.message || err))
             }
           } finally {
-            if (mountedRef.current) setLoading(false)
+            if (mountedRef.current && seq === loadSeqRef.current) setLoading(false)
           }
         }, [])
 
@@ -996,6 +1006,7 @@ window.__ModuleLoader__.load({
             apiKeyWrite: '',
             models: (group.profiles.length > 0 ? group.profiles : [null]).map((p, index) => ({
               key: `edit-${p?.id ?? index}`,
+              isExisting: Boolean(p?.id),
               id: p?.id || '',
               label: p?.label || p?.id || '',
               model: p?.model || '',
@@ -1161,6 +1172,10 @@ window.__ModuleLoader__.load({
 
         const handleTestDraft = async (mode) => {
           if (!providerDraft) return
+          testAbortRef.current?.abort()
+          const controller = typeof AbortController === 'function' ? new AbortController() : null
+          testAbortRef.current = controller
+          const seq = ++testSeqRef.current
           setProviderError(null)
           setTestingKey(`draft:${mode}`)
           setDraftTestResult(null)
@@ -1191,13 +1206,13 @@ window.__ModuleLoader__.load({
                     mode,
                   },
             )
-            if (mountedRef.current) setDraftTestResult(result)
+            if (mountedRef.current && seq === testSeqRef.current) setDraftTestResult(result)
           } catch (err) {
-            if (mountedRef.current) {
+            if (mountedRef.current && seq === testSeqRef.current) {
               setDraftTestResult({ ok: false, mode, message: String(err?.message || err) })
             }
           } finally {
-            if (mountedRef.current) setTestingKey(null)
+            if (mountedRef.current && seq === testSeqRef.current) setTestingKey(null)
           }
         }
 
@@ -1386,8 +1401,7 @@ window.__ModuleLoader__.load({
         }
 
         const renderDraftModelRow = (row) => {
-          const existingId =
-            providerDraft && providerDraft.mode === 'edit' && (providerDraft.originalIds || []).includes(row.id)
+          const existingId = Boolean(row.isExisting)
           return h(
             'div',
             { key: row.key, className: 'mm-model-draft-card' },

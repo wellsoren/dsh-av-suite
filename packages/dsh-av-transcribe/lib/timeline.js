@@ -177,7 +177,9 @@ export function collectGlobalSegments(chunkRecords, manifestChunks = []) {
         continue
       }
       // Adjust start monotonically if it's genuinely new speech
-      deduped.push({ ...seg, startSec: Number(Math.max(seg.startSec, prev.endSec).toFixed(3)) })
+      const newStart = Number(Math.max(seg.startSec, prev.endSec).toFixed(3))
+      const newEnd = Number(Math.max(newStart, seg.endSec).toFixed(3))
+      deduped.push({ ...seg, startSec: newStart, endSec: newEnd })
     } else {
       deduped.push(seg)
     }
@@ -265,9 +267,11 @@ export function projectSegmentsToText(targetText, timedSegments, totalDurationSe
   // Clamp and guarantee monotonic order
   let lastEnd = 0
   const finalized = rawBounds.map((s) => {
-    const startSec = Number(Math.max(lastEnd, Math.min(duration || s.startSec, s.startSec)).toFixed(3))
-    const endSec = Number(Math.max(startSec + 0.05, Math.min(duration || Math.max(startSec + 0.05, s.endSec), s.endSec)).toFixed(3))
-    lastEnd = startSec === endSec ? endSec : Math.min(duration || endSec, endSec)
+    const cap = duration > 0 ? duration : Infinity
+    const startSec = Number(Math.max(lastEnd, Math.min(cap, s.startSec)).toFixed(3))
+    const rawEnd = Math.max(startSec, Math.min(cap, s.endSec))
+    const endSec = Number((duration > 0 ? Math.min(cap, Math.max(startSec, rawEnd)) : Math.max(startSec + 0.05, rawEnd)).toFixed(3))
+    lastEnd = endSec
     return {
       index: s.index,
       startSec,
@@ -328,15 +332,16 @@ export function estimateSentencesTimeline(targetText, pauseInfo) {
     }
 
     const chosen = bestPause ? bestPause.midSec : Math.max(minPauseMid + 0.2, Math.min(speechEnd - 0.1, target))
-    boundaries.push(Number(chosen.toFixed(3)))
-    minPauseMid = chosen
+    const clamped = Math.min(speechEnd, Math.max(minPauseMid, chosen))
+    boundaries.push(Number(clamped.toFixed(3)))
+    minPauseMid = clamped
   }
   boundaries.push(Number(speechEnd.toFixed(3)))
 
   return sentences.map((s, idx) => ({
     index: s.index,
     startSec: boundaries[idx],
-    endSec: Math.max(boundaries[idx] + 0.05, boundaries[idx + 1]),
+    endSec: Number(Math.min(speechEnd, Math.max(boundaries[idx], boundaries[idx + 1])).toFixed(3)),
     raw: s.raw,
     text: s.text,
   }))

@@ -1,5 +1,5 @@
 /**
- * Authenticated same-origin HTTP route for the dsh-media-models sidebar UI.
+ * Authenticated same-origin HTTP route for the embedded dsh-media-models ASR settings panel.
  * Registered via `ctx.connection.fetch.register()`, which automatically enforces
  * DSH's Host/Origin trust checks and owner-only authentication (works identically
  * on localhost, LAN, Desktop, and behind reverse proxies with --trusted-host).
@@ -95,7 +95,10 @@ export function createMediaModelsRoutes({ service, logger }) {
             if (typeof body.credentialRef === 'string') payload.credentialRef = body.credentialRef
             if (typeof body.apiKey === 'string') {
               const trimmedKey = body.apiKey.trim()
-              if (trimmedKey && trimmedKey.length <= 4096) {
+              if (trimmedKey.length > 4096) {
+                throw Object.assign(new Error('apiKey exceeds maximum allowed length (4096)'), { status: 400 })
+              }
+              if (trimmedKey) {
                 draftApiKey = trimmedKey
                 payload.apiKey = trimmedKey
               }

@@ -2,7 +2,7 @@
 
 A DeepSeek Harness (DSH) suite bundle that provides a **single-sidebar audio/video transcription workbench** with built-in speech-recognition model settings and a deterministic local transcription orchestrator.
 
-- Version: `0.7.0` (`dsh-av-transcribe` `0.6.0` / `dsh-media-models` `0.4.1`, see [CHANGELOG.md](CHANGELOG.md))
+- Version: `0.8.5` (`dsh-av-transcribe` `0.7.5` / `dsh-media-models` `0.4.3`, see [CHANGELOG.md](CHANGELOG.md))
 - Verified environment: Linux (Node `v24.22.3`, DSH `0.3.0-rc.4`, `ffmpeg 9.1` static build; unit/integration tests and short-audio end-to-end run passed; 1h+ long audio and macOS/Windows not yet verified)
 
 ## Overview
@@ -18,7 +18,7 @@ Key capabilities:
 2. **One entry, unified model settings**: The left sidebar keeps only **Transcripts**; the settings dialog has **Text Models** and **Speech Recognition** tabs. Speech Recognition uses a two-level **Provider list → Edit Provider** flow: browse providers first, then edit the provider name, Base URL, credential, key and multiple models on a detail page; credentials remain write-only via DSH `remote.credentials`.
 3. **Built-in connection testing**: Free `GET /models` check plus an optional 0.5s silent-WAV `/audio/transcriptions` audio probe returning latency, HTTP status, and request ID.
 4. **Deterministic long-audio pipeline**: `ffmpeg` extraction (zero `ffprobe`), silence-aware chunking, overlap anchor deduplication, dynamic resplitting, dual exclusive locks with stale-lock recovery, and unowned background jobs.
-5. **Human proofreading, suspects & calibration lexicon**: Left-sidebar **Transcripts** panel uses a **single-ASR → conservative AI proofread (with review suspects) → human confirm** workflow, with a **New Task** dialog, **LLM default & cross-provider fallback settings**, HTTP Range audio streaming (speed & hotkeys), **lyric-sync sentence follow** (`verbose_json` segment timestamps with local silence-pause fallback), **click-to-listen suspects**, a persistent **Calibration Lexicon & Glossary** (active entries guide ASR & proofreading; auto-extracted AI/human replacements enter a pending candidate queue until approved; supports bulk glossary import), and one-click confirm + async Markdown formatting.
+5. **Human proofreading, imports & task management**: Left-sidebar **Transcripts** panel uses a **single-ASR → conservative AI proofread (with review suspects) → human confirm** workflow, with a **New Task** dialog (**Transcribe Media** / **Import Draft** tabs for SRT/WebVTT/LRC/timestamped text with optional streaming audio upload up to 512 MB), **zero-`ffprobe` embedded subtitle detection/backup/extraction**, **LLM default & cross-provider fallback settings**, HTTP Range audio streaming (speed & hotkeys), **lyric-sync sentence follow** (real ASR/subtitle timestamps with local silence-pause fallback), **click-to-listen suspects**, a persistent **Calibration Lexicon & Glossary**, **task rename (without touching source media) & safe delete (preserving source media)**, and one-click confirm + async Markdown formatting.
 
 ## Use Cases
 
@@ -76,7 +76,7 @@ dsh plugin --profile web remove dsh-av-suite
 - **ASR protocol only in v1**: Implements OpenAI-compatible `POST <baseURL>/audio/transcriptions`. TTS, image, and video are not implemented.
 - **Base URL is joined with fixed OpenAI-compatible paths**: trailing slashes are stripped, then `/audio/transcriptions` (transcription) and `/models` (connection test) are appended. The Base URL must include the version prefix (e.g. `https://api.example.com/v1`). This works only for OpenAI-compatible endpoints; vendors such as Azure OpenAI, Deepgram or other non-standard/private protocols need a compatibility gateway first.
 - **Local absolute paths only**: Rejects URLs, directories, special files, and missing paths.
-- **No media probing or downloading**: No downloads, platform metadata, official subtitles, diarization, translation, or summarization.
+- **No downloading or remote subtitle fetching**: Only detects and extracts **embedded text subtitle tracks from local media files** (bitmap tracks are flagged as requiring OCR). No downloads, platform metadata, diarization, translation, or summarization.
 - **Single active task**: `maxConcurrentTasks` is fixed to `1` in v1.
 - **Not yet live-tested**: 1h+ real audio multi-chunk runs, overlap-merge stress testing, and live browser clicking of the new **Transcripts** workbench page.
 
@@ -84,7 +84,7 @@ See [Instructions.en.md](Instructions.en.md) for architecture details, configura
 
 ## Performance and Security
 
-- Local test suite: `37/37` passing in `~2.1s` (including local `ffmpeg` extraction, FLAC encoding, workbench routes, HTTP Range 206/416, `verbose_json` fallback & cross-track timestamp projection, silence-pause detection, cross-provider LLM fallback on 401/402, `llm-options` caching/timeout isolation, proofread archive A/B diff, reopen confirmed task, new-task route, traversal protection, client registration checks for the single sidebar entry plus embedded ASR settings panel, the provider list/detail flow with editable provider name persistence, and settings modal pinned-tabs/mobile follow-default layout checks).
+- Local test suite: `55/55` passing (including local `ffmpeg` extraction, FLAC encoding, workbench routes, HTTP Range 206/416, draft/subtitle import & ReDoS safety, embedded subtitle probe/extract/backup, task rename/safe delete, lock atomicity & non-resurrection, draft credential origin guards, redaction order & auth-header coverage, `verbose_json` fallback, silence-pause detection, cross-provider LLM fallback, proofread archive A/B diff, reopen confirmed task, and client race/polling/i18n/a11y/CSS regressions).
 - Zero secrets stored in plugin config, logs, errors, or browser responses; the test route strictly whitelists request fields and ignores any injected raw key.
 - `POST /api/dsh-media-models/test-connection` and `/api/dsh-av-transcribe/*` are registered through `ctx.connection.fetch.register()`, automatically inheriting DSH Host/Origin trust checks and owner authentication (no loopback-only hacks; works behind `--trusted-host` proxies and Desktop).
 - Audio streaming validates `taskId`, rejects symlinks/path traversal, and streams byte ranges directly from disk via HTTP `Range` without buffering whole recordings in memory.

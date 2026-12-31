@@ -15,7 +15,10 @@ import { validateCredentialRef } from './config.js'
  */
 export async function describeCredentialSafe(credentialsService, ref, toCredentialRef = (v) => v) {
   const check = validateCredentialRef(ref)
-  if (!check.ok || !check.value) {
+  if (!check.ok) {
+    return { configured: false }
+  }
+  if (!check.value) {
     return { configured: true }
   }
   if (!credentialsService || typeof credentialsService.describe !== 'function') {

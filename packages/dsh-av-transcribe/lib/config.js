@@ -190,12 +190,16 @@ export function snapshotAvConfig(raw) {
   const asr = readVolatile(input.asr, {}) || {}
   const proofread = readVolatile(input.proofread, {}) || {}
   const format = readVolatile(input.format, {}) || {}
+  const numOr = (val, fallback) => {
+    if (val === undefined || val === null || (typeof val === 'string' && !val.trim())) return fallback
+    return typeof val === 'boolean' ? NaN : Number(val)
+  }
 
   return {
     outputRoot: String(readVolatile(input.outputRoot, DEFAULT_CONFIG.outputRoot) ?? '').trim(),
     ffmpegPath: String(readVolatile(input.ffmpegPath, DEFAULT_CONFIG.ffmpegPath) ?? 'ffmpeg').trim() || 'ffmpeg',
-    ffmpegThreads: Number(readVolatile(input.ffmpegThreads, DEFAULT_CONFIG.ffmpegThreads)),
-    minFreeDiskBytes: Number(readVolatile(input.minFreeDiskBytes, DEFAULT_CONFIG.minFreeDiskBytes)),
+    ffmpegThreads: numOr(readVolatile(input.ffmpegThreads, DEFAULT_CONFIG.ffmpegThreads), DEFAULT_CONFIG.ffmpegThreads),
+    minFreeDiskBytes: numOr(readVolatile(input.minFreeDiskBytes, DEFAULT_CONFIG.minFreeDiskBytes), DEFAULT_CONFIG.minFreeDiskBytes),
     timeZone: String(readVolatile(input.timeZone, DEFAULT_CONFIG.timeZone) ?? 'Asia/Shanghai').trim() || 'Asia/Shanghai',
     maxConcurrentTasks: 1,
     asr: {
@@ -203,14 +207,14 @@ export function snapshotAvConfig(raw) {
       fallbackProfiles: Array.isArray(asr.fallbackProfiles)
         ? asr.fallbackProfiles.map((x) => String(x).trim()).filter(Boolean)
         : [],
-      targetChunkSeconds: Number(asr.targetChunkSeconds ?? DEFAULT_CONFIG.asr.targetChunkSeconds),
-      overlapSeconds: Number(asr.overlapSeconds ?? DEFAULT_CONFIG.asr.overlapSeconds),
+      targetChunkSeconds: numOr(asr.targetChunkSeconds, DEFAULT_CONFIG.asr.targetChunkSeconds),
+      overlapSeconds: numOr(asr.overlapSeconds, DEFAULT_CONFIG.asr.overlapSeconds),
       uploadFormat: String(asr.uploadFormat ?? DEFAULT_CONFIG.asr.uploadFormat).trim().toLowerCase(),
       keepUploadChunks: Boolean(asr.keepUploadChunks ?? DEFAULT_CONFIG.asr.keepUploadChunks),
-      requestTimeoutMs: Number(asr.requestTimeoutMs ?? DEFAULT_CONFIG.asr.requestTimeoutMs),
-      maxAttemptsPerProfile: Number(asr.maxAttemptsPerProfile ?? DEFAULT_CONFIG.asr.maxAttemptsPerProfile),
-      retryBaseDelayMs: Number(asr.retryBaseDelayMs ?? DEFAULT_CONFIG.asr.retryBaseDelayMs),
-      retryMaxDelayMs: Number(asr.retryMaxDelayMs ?? DEFAULT_CONFIG.asr.retryMaxDelayMs),
+      requestTimeoutMs: numOr(asr.requestTimeoutMs, DEFAULT_CONFIG.asr.requestTimeoutMs),
+      maxAttemptsPerProfile: numOr(asr.maxAttemptsPerProfile, DEFAULT_CONFIG.asr.maxAttemptsPerProfile),
+      retryBaseDelayMs: numOr(asr.retryBaseDelayMs, DEFAULT_CONFIG.asr.retryBaseDelayMs),
+      retryMaxDelayMs: numOr(asr.retryMaxDelayMs, DEFAULT_CONFIG.asr.retryMaxDelayMs),
     },
     proofread: {
       enabled: Boolean(proofread.enabled ?? DEFAULT_CONFIG.proofread.enabled),
@@ -220,8 +224,8 @@ export function snapshotAvConfig(raw) {
       models: Array.isArray(proofread.models)
         ? proofread.models.map((x) => String(x).trim()).filter(Boolean)
         : [],
-      unitMaxChars: Number(proofread.unitMaxChars ?? DEFAULT_CONFIG.proofread.unitMaxChars),
-      maxAttemptsPerModel: Number(proofread.maxAttemptsPerModel ?? DEFAULT_CONFIG.proofread.maxAttemptsPerModel),
+      unitMaxChars: numOr(proofread.unitMaxChars, DEFAULT_CONFIG.proofread.unitMaxChars),
+      maxAttemptsPerModel: numOr(proofread.maxAttemptsPerModel, DEFAULT_CONFIG.proofread.maxAttemptsPerModel),
     },
     format: {
       enabled: Boolean(format.enabled ?? DEFAULT_CONFIG.format.enabled),
@@ -231,8 +235,8 @@ export function snapshotAvConfig(raw) {
       models: Array.isArray(format.models)
         ? format.models.map((x) => String(x).trim()).filter(Boolean)
         : [],
-      unitMaxChars: Number(format.unitMaxChars ?? DEFAULT_CONFIG.format.unitMaxChars),
-      maxAttemptsPerModel: Number(format.maxAttemptsPerModel ?? DEFAULT_CONFIG.format.maxAttemptsPerModel),
+      unitMaxChars: numOr(format.unitMaxChars, DEFAULT_CONFIG.format.unitMaxChars),
+      maxAttemptsPerModel: numOr(format.maxAttemptsPerModel, DEFAULT_CONFIG.format.maxAttemptsPerModel),
     },
   }
 }
@@ -286,24 +290,35 @@ export function validateStaticConfig(cfg, opts = {}) {
     seenFallbacks.add(fb)
   }
 
-  if (!Number.isFinite(cfg.asr.targetChunkSeconds) || cfg.asr.targetChunkSeconds <= 0) {
-    errors.push('asr.targetChunkSeconds: must be greater than 0')
+  if (!Number.isFinite(cfg.asr.targetChunkSeconds) || cfg.asr.targetChunkSeconds < 30 || cfg.asr.targetChunkSeconds > 3600) {
+    errors.push('asr.targetChunkSeconds: must be between 30 and 3600 seconds')
   }
   if (
     !Number.isFinite(cfg.asr.overlapSeconds) ||
     cfg.asr.overlapSeconds < 0 ||
+    cfg.asr.overlapSeconds > 60 ||
     cfg.asr.overlapSeconds >= cfg.asr.targetChunkSeconds
   ) {
-    errors.push('asr.overlapSeconds: must be >= 0 and < targetChunkSeconds')
+    errors.push('asr.overlapSeconds: must be between 0 and 60 and < targetChunkSeconds')
   }
   if (!UPLOAD_FORMATS.includes(cfg.asr.uploadFormat)) {
     errors.push(`asr.uploadFormat: must be one of ${UPLOAD_FORMATS.join(', ')}`)
   }
-  if (!Number.isInteger(cfg.asr.maxAttemptsPerProfile) || cfg.asr.maxAttemptsPerProfile < 1) {
-    errors.push('asr.maxAttemptsPerProfile: must be an integer >= 1')
+  if (!Number.isInteger(cfg.asr.maxAttemptsPerProfile) || cfg.asr.maxAttemptsPerProfile < 1 || cfg.asr.maxAttemptsPerProfile > 10) {
+    errors.push('asr.maxAttemptsPerProfile: must be an integer between 1 and 10')
   }
   if (!Number.isFinite(cfg.asr.requestTimeoutMs) || cfg.asr.requestTimeoutMs < 1000) {
     errors.push('asr.requestTimeoutMs: must be >= 1000 ms')
+  }
+  if (!Number.isFinite(cfg.asr.retryBaseDelayMs) || cfg.asr.retryBaseDelayMs < 0) {
+    errors.push('asr.retryBaseDelayMs: must be a non-negative number')
+  }
+  if (
+    !Number.isFinite(cfg.asr.retryMaxDelayMs) ||
+    cfg.asr.retryMaxDelayMs < 0 ||
+    cfg.asr.retryMaxDelayMs < cfg.asr.retryBaseDelayMs
+  ) {
+    errors.push('asr.retryMaxDelayMs: must be >= 0 and >= retryBaseDelayMs')
   }
 
   // Proofread & format checks
@@ -316,9 +331,9 @@ export function validateStaticConfig(cfg, opts = {}) {
         errors.push(`${key}.candidates[${i}]: both provider and model are required`)
         continue
       }
-      const ck = `${c.provider}/${c.model}`
+      const ck = JSON.stringify([c.provider, c.model])
       if (seenCandidates.has(ck)) {
-        errors.push(`${key}.candidates: duplicate candidate "${ck}"`)
+        errors.push(`${key}.candidates: duplicate candidate "${c.provider}/${c.model}"`)
       }
       seenCandidates.add(ck)
     }
@@ -333,15 +348,14 @@ export function validateStaticConfig(cfg, opts = {}) {
       const hasCandidates = (stage.candidates?.some((c) => c.provider && c.model)) ?? false
       const hasLegacy = Boolean(stage.provider) && stage.models.length > 0
       if (!stage.followDefault && !hasCandidates && !hasLegacy) {
-        if (!stage.provider) errors.push(`${key}.provider: required when ${key}.enabled is true`)
-        if (stage.models.length === 0) errors.push(`${key}.models: must contain at least one model when ${key}.enabled is true`)
+        errors.push(`${key}: configure candidates (or enable followDefault / legacy provider + models) when ${key}.enabled is true`)
       }
     }
     if (!Number.isInteger(stage.unitMaxChars) || stage.unitMaxChars < 200) {
       errors.push(`${key}.unitMaxChars: must be an integer >= 200`)
     }
-    if (!Number.isInteger(stage.maxAttemptsPerModel) || stage.maxAttemptsPerModel < 1) {
-      errors.push(`${key}.maxAttemptsPerModel: must be an integer >= 1`)
+    if (!Number.isInteger(stage.maxAttemptsPerModel) || stage.maxAttemptsPerModel < 1 || stage.maxAttemptsPerModel > 5) {
+      errors.push(`${key}.maxAttemptsPerModel: must be an integer between 1 and 5`)
     }
   }
 

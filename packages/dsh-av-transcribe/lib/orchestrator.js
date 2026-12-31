@@ -33,6 +33,7 @@ import {
   checkDirWritable,
   fileExists,
   getFreeDiskBytes,
+  isLockFileLive,
   isRegularFile,
   readJsonIfExists,
 } from './fs-utils.js'
@@ -722,7 +723,7 @@ export function createOrchestrator({
    * Ensure the upload file for a chunk exists in `chunks/upload/`.
    */
   async function ensureUploadFile({ paths, chunk, cfg, signal }) {
-    const ext = cfg.asr.uploadFormat === 'wav' ? 'wav' : cfg.asr.uploadFormat
+    const ext = cfg.asr.uploadFormat
     const wavTmp = join(paths.uploadDir, `${chunk.id}.src.wav`)
     const uploadPath = join(paths.uploadDir, `${chunk.id}.${ext}`)
     if (await fileExists(uploadPath)) {
@@ -943,6 +944,7 @@ export function createOrchestrator({
     const defaultModel = readDefaultLlmSelection()
     const resolved = resolveStageCandidates(cfg.proofread, { defaultModel, override: llmOverride })
     if (resolved.skipped) {
+      await atomicWriteJson(paths.proofreadSuspectsJson, { suspects: [], updatedAt: new Date().toISOString() }).catch(() => {})
       const report = {
         status: 'skipped',
         provider: null,
@@ -957,6 +959,7 @@ export function createOrchestrator({
       return report
     }
     if (resolved.candidates.length === 0) {
+      await atomicWriteJson(paths.proofreadSuspectsJson, { suspects: [], updatedAt: new Date().toISOString() }).catch(() => {})
       const reason = 'No proofreading LLM candidates available (configure a model or set DSH default model).'
       const report = {
         status: 'failed',
@@ -1278,6 +1281,14 @@ export function createOrchestrator({
       return { status: 'failed', detail: `format failed: ${task.format.reason}` }
     } catch (err) {
       if (err?.name === 'AbortError' || signal?.aborted) {
+        try {
+          const task = await loadTask(outputRoot, taskId)
+          if (task && task.proofread?.status === 'confirmed' && task.phase === 'formatting') {
+            task.format = { ...(task.format ?? {}), status: 'failed', reason: 'format cancelled' }
+            task.phase = 'done'
+            await saveTask(outputRoot, task)
+          }
+        } catch {}
         return { status: 'killed', detail: 'format cancelled' }
       }
       // Do not clobber task.phase/task.format when a concurrent reopenForEdit unlocked the task.
@@ -1669,6 +1680,10 @@ export function createOrchestrator({
       const existing = await loadTask(cfg.outputRoot, taskId)
       if (!existing) {
         throw makeError('AV_TASK_NOT_FOUND', `Task "${taskId}" not found under ${cfg.outputRoot}`)
+      }
+      const existingLock = join(taskPaths(cfg.outputRoot, taskId).dir, '.task.lock')
+      if (hasActiveLocalJob(taskId) || (await isLockFileLive(existingLock, lockOptions))) {
+        throw makeError('AV_TASK_BUSY', `Task "${taskId}" is currently running`)
       }
       if (existing.asr?.imported && existing.proofread?.status !== 'confirmed') {
         throw makeError(
@@ -2293,6 +2308,14 @@ export function createOrchestrator({
           }
         } catch (err) {
           if (err?.name === 'AbortError' || signal?.aborted) {
+            try {
+              const task = await loadTask(outputRoot, taskId)
+              if (task && task.proofread?.status !== 'confirmed') {
+                task.proofread = { ...(task.proofread ?? {}), status: 'failed', lastError: 'reproofread cancelled' }
+                task.phase = 'needs_review'
+                await saveTask(outputRoot, task)
+              }
+            } catch {}
             return { status: 'killed', detail: 'reproofread cancelled' }
           }
           try {
@@ -2387,6 +2410,9 @@ export function createOrchestrator({
         }
         selectedContent = await readFile(selectedPath, 'utf8')
       }
+      if (!selectedContent.trim()) {
+        throw makeError('AV_DRAFT_EMPTY', 'Selected transcript is empty and cannot be confirmed')
+      }
 
       // Check original source video — missing/moved source only warns and never blocks confirmation
       if (task.source && !(await isRegularFile(task.source))) {
@@ -2406,7 +2432,7 @@ export function createOrchestrator({
 
       // Backup current transcript.txt into history/
       await mkdir(paths.historyDir, { recursive: true })
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+      const stamp = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomBytes(2).toString('hex')}`
       if (await fileExists(paths.transcriptTxt)) {
         await copyFile(paths.transcriptTxt, join(paths.historyDir, `${stamp}-transcript.txt`))
       }
@@ -2669,8 +2695,10 @@ export function createOrchestrator({
       throw makeError('AV_CONFIG_INVALID', 'outputRoot must be configured as an absolute path')
     }
     await mkdir(cfg.outputRoot, { recursive: true })
-    if (!(await checkDirWritable(cfg.outputRoot))) {
-      throw makeError('AV_OUTPUT_UNWRITABLE', `outputRoot is not writable: ${cfg.outputRoot}`)
+    try {
+      await checkDirWritable(cfg.outputRoot)
+    } catch (err) {
+      throw makeError('AV_OUTPUT_UNWRITABLE', `outputRoot is not writable (${cfg.outputRoot}): ${err?.code ?? err?.message}`)
     }
 
     const parsed = parseImportedTranscript(String(text ?? ''), { filename, format })
@@ -2689,7 +2717,8 @@ export function createOrchestrator({
       if (!(await isRegularFile(cleanAudioSource))) {
         throw makeError('AV_INVALID_SOURCE', `audioSource file does not exist or is not a regular file: ${cleanAudioSource}`)
       }
-      const ff = await checkFfmpegCapabilities(cfg.ffmpegPath, cfg.asr.uploadFormat)
+      // Importing audio only extracts to 16kHz PCM16 WAV master.
+      const ff = await checkFfmpegCapabilities(cfg.ffmpegPath, 'wav')
       if (!ff.ok) {
         throw makeError('AV_FFMPEG_INVALID', ff.error)
       }
@@ -2875,6 +2904,14 @@ export function createOrchestrator({
             return { status: 'completed', detail: 'imported audio ready' }
           } catch (err) {
             if (err?.name === 'AbortError' || signal?.aborted) {
+              try {
+                const cur = await loadTask(outputRoot, newTaskId)
+                if (cur && cur.proofread?.status !== 'confirmed') {
+                  cur.phase = 'needs_review'
+                  cur.lastError = 'import cancelled'
+                  await saveTask(outputRoot, cur)
+                }
+              } catch {}
               return { status: 'killed', detail: 'import cancelled' }
             }
             try {
@@ -3030,7 +3067,8 @@ export function createOrchestrator({
     if (!safeDir) {
       throw makeError('AV_INVALID_TASK_ID', `Invalid task id "${taskId}"`)
     }
-    const ff = await checkFfmpegCapabilities(cfg.ffmpegPath, cfg.asr.uploadFormat)
+    // Attaching uploaded audio only extracts to 16kHz PCM16 WAV master.
+    const ff = await checkFfmpegCapabilities(cfg.ffmpegPath, 'wav')
     if (!ff.ok) {
       throw makeError('AV_FFMPEG_INVALID', ff.error)
     }
