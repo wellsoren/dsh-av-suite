@@ -6,6 +6,12 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.8.9 / `dsh-av-transcribe` 0.7.9 / `dsh-media-models` 0.4.3 (2026-12-31)
+- **Fixed Mobile Overflow on Cards, Error Banners, and Inline Model Selects (`client.js`)**:
+  - Added `width: 100%; max-width: 100%; min-width: 0; overflow-wrap: anywhere` on `.avw-banner` and `.avw-card` (plus `> * { min-width: 0; max-width: 100% }` and `word-break: break-word` on banners) so long format/proofread error messages wrap cleanly inside their borders.
+  - Added `min-width: 0` / `text-overflow: ellipsis` to `.avw-select` and `min-width: 0; max-width: 100%` to `.avw-inline-ctrl`; on `<= 768px`, forced `.avw-card .avw-select` and `.avw-banner .avw-select` to `width: 100%; max-width: 100%; min-width: 0` and `.avw-card .avw-inline-ctrl` / `.avw-banner .avw-inline-ctrl` to full-width flex wrapping, preventing long model names from pushing dropdowns past card/banner right borders.
+- **Tests**: Added regression test in `client-slots.test.mjs` verifying banner/card wrapping and bounded mobile selects (`59/59` passing).
+
 ## `dsh-av-suite` 0.8.8 / `dsh-av-transcribe` 0.7.8 / `dsh-media-models` 0.4.3 (2026-12-31)
 - **Fixed Mobile Lyric-Follow Duplicate Button & Confirm Box Overflow (`client.js`)**:
   - Removed the redundant centered **回当前句** pill rendered inside the mobile transcript follow pane (keeping the one inside the compact mobile audio player bar).

@@ -1174,6 +1174,15 @@ window.__ModuleLoader__.load({
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.avw-banner > * {
+  min-width: 0;
+  max-width: 100%;
 }
 .avw-banner-ok {
   border-color: rgba(22,163,74,0.45);
@@ -1447,6 +1456,14 @@ window.__ModuleLoader__.load({
   display: flex;
   flex-direction: column;
   gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.avw-card > * {
+  min-width: 0;
+  max-width: 100%;
 }
 .avw-empty {
   padding: 40px 24px;
@@ -1573,6 +1590,7 @@ window.__ModuleLoader__.load({
 .avw-select {
   height: 26px;
   max-width: 190px;
+  min-width: 0;
   padding: 0 8px;
   border-radius: 6px;
   border: 1px solid var(--dsw-alias-border-l3, rgba(128,128,128,0.28));
@@ -1580,6 +1598,7 @@ window.__ModuleLoader__.load({
   color: inherit;
   font: inherit;
   font-size: 12px;
+  text-overflow: ellipsis;
 }
 .avw-diff-nav {
   display: inline-flex;
@@ -1630,6 +1649,8 @@ window.__ModuleLoader__.load({
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 .avw-modal-backdrop {
   position: fixed;
@@ -2218,6 +2239,29 @@ window.__ModuleLoader__.load({
   .avw-select {
     height: 36px;
     max-width: 100%;
+    min-width: 0;
+  }
+  .avw-card .avw-inline-ctrl,
+  .avw-banner .avw-inline-ctrl {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .avw-card .avw-select,
+  .avw-banner .avw-select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .avw-card,
+  .avw-banner {
+    overflow: hidden;
+  }
+  .avw-banner .avw-hint,
+  .avw-card .avw-hint {
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .avw-input {
     height: 38px;
@@ -6208,7 +6252,7 @@ window.__ModuleLoader__.load({
                         { className: 'avw-banner avw-banner-err', style: { flexDirection: 'column', alignItems: 'stretch', gap: '8px' } },
                         h(
                           'div',
-                          null,
+                          { style: { minWidth: 0, maxWidth: '100%', overflowWrap: 'anywhere', wordBreak: 'break-word' } },
                           h('div', null, `${t('status.formatFailed')}: ${fmt.reason || ''} — ${t('label.formatFailedHint')}`),
                           fmtFailed
                             ? h('div', { className: 'avw-hint avw-mono', style: { marginTop: '4px' } }, `${t('llm.failedTarget')}: ${fmtFailed.provider}/${fmtFailed.model}${fmtFailed.httpStatus ? ` (HTTP ${fmtFailed.httpStatus})` : ''}`)
