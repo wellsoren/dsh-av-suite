@@ -6,6 +6,14 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.8.7 / `dsh-av-transcribe` 0.7.7 / `dsh-media-models` 0.4.3 (2026-12-31)
+- **ASR Repetition Loop Detection & Automatic Resplit (`lib/text-guard.js`, `lib/orchestrator.js`)**:
+  - Added `detectAsrRepetition(text, durationSec)` to detect severe autoregressive repetition loops (high-frequency 12-char n-gram loops and abnormal high-CPS repetition) without false-positiving normal spoken catchphrases.
+  - In `processChunkTrack()`, detected loops automatically trigger dynamic binary resplitting (`planResplitChunk` / `childrenByParent`, up to `maxResplitDepth` and `chunk.durationSec >= 90`) without persisting the corrupted parent checkpoint. If the minimum split still repeats, the chunk is kept with `repetitionWarning`, recorded in `asr/report.json`, and surfaced in `task.warnings`.
+- **Proofread Unit Progress Persistence (`lib/orchestrator.js`)**:
+  - Persists `task.proofread.progress = { completed, total, currentUnit }` before and after each proofreading unit so long-running tasks expose real-time progress via `task.json` and `av_status`.
+- **Tests**: Added unit test coverage for `detectAsrRepetition` (`57/57` passing).
+
 ## `dsh-av-suite` 0.8.6 / `dsh-av-transcribe` 0.7.6 / `dsh-media-models` 0.4.3 (2026-12-31)
 - **Fixed Per-Request LLM Timeout Being Misclassified as Task Cancellation (`lib/llm-runner.js`)**:
   - During a real 2-hour (`02:00:54`) live transcription test, a 180s per-request `AbortSignal.timeout()` caused `ctx.llm.stream()` to report `finish { reason: 'aborted' }`. Because `finishReason === 'aborted'` was checked *before* `timeoutSignal?.aborted` (and `for await` had no `try/catch`), `callStreamOnce` threw `AbortError` instead of retryable `TIMEOUT`, causing the orchestrator to cancel the entire task (`phase: 'cancelled'`, `lastError: null`).

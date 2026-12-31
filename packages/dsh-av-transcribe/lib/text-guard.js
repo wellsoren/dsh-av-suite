@@ -50,6 +50,58 @@ export function parseProofreadOutput(rawOutput) {
 }
 
 /**
+ * Detect severe autoregressive ASR repetition loops (e.g. a sentence repeated dozens of times
+ * inside an 8-minute chunk). Conservative thresholds avoid flagging ordinary spoken catchphrases.
+ * @param {string} text
+ * @param {number} [durationSec]
+ * @returns {{ repeated: boolean, reason?: string, maxCount?: number, phrase?: string, cps?: number, normChars?: number }}
+ */
+export function detectAsrRepetition(text, durationSec = 0) {
+  const norm = String(text ?? '').replace(/[\s\p{P}\p{S}]+/gu, '').toLowerCase()
+  const normChars = norm.length
+  const dur = Number(durationSec)
+  const cps = Number.isFinite(dur) && dur >= 30 ? Number((normChars / dur).toFixed(2)) : 0
+  if (normChars < 100) {
+    return { repeated: false, maxCount: 0, cps, normChars }
+  }
+  const win = 12
+  const counts = new Map()
+  let maxCount = 0
+  let maxPhrase = ''
+  for (let i = 0; i <= normChars - win; i += 1) {
+    const gram = norm.slice(i, i + win)
+    const next = (counts.get(gram) ?? 0) + 1
+    counts.set(gram, next)
+    if (next > maxCount) {
+      maxCount = next
+      maxPhrase = gram
+    }
+  }
+  const coverage = maxCount * win
+  if (maxCount >= 12 || (maxCount >= 6 && coverage >= Math.max(72, Math.floor(normChars * 0.25)))) {
+    return {
+      repeated: true,
+      reason: 'ngram_loop',
+      maxCount,
+      phrase: maxPhrase,
+      cps,
+      normChars,
+    }
+  }
+  if (Number.isFinite(dur) && dur >= 30 && normChars >= 600 && cps >= 9 && maxCount >= 4) {
+    return {
+      repeated: true,
+      reason: 'high_cps_repetition',
+      maxCount,
+      phrase: maxPhrase,
+      cps,
+      normChars,
+    }
+  }
+  return { repeated: false, maxCount, cps, normChars }
+}
+
+/**
  * Compute Levenshtein edit distance normalized to [0, 1] over strings up to reasonable size.
  * Uses a two-row DP array for O(min(m, n)) memory. For very long strings, falls back to
  * a chunked ratio estimate to keep CPU bounded.

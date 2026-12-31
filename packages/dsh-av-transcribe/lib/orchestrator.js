@@ -63,6 +63,7 @@ import {
 } from './state.js'
 import {
   buildTextDiffMd,
+  detectAsrRepetition,
   guardFormatOutput,
   guardProofreadOutput,
   parseProofreadOutput,
@@ -843,6 +844,31 @@ export function createOrchestrator({
 
       if (res.ok) {
         const cleaned = cleanAsrText(res.result.text)
+        const rep = detectAsrRepetition(cleaned.text, chunk.durationSec)
+        if (rep.repeated) {
+          attemptLog.push({
+            chunkId: chunk.id,
+            profileId: pid,
+            attempt: 1,
+            ok: false,
+            repetitionDetected: true,
+            reason: rep.reason,
+            maxCount: rep.maxCount,
+            cps: rep.cps,
+            phrase: String(rep.phrase ?? '').slice(0, 40),
+            durationMs: res.result.durationMs,
+            requestId: res.result.requestId ?? null,
+            message:
+              depth < maxResplitDepth && chunk.durationSec >= 90
+                ? `ASR repetition loop detected (${rep.reason}, maxCount=${rep.maxCount}, cps=${rep.cps}); resplitting chunk`
+                : `ASR repetition loop detected (${rep.reason}, maxCount=${rep.maxCount}, cps=${rep.cps}); min split reached`,
+          })
+          if (depth < maxResplitDepth && chunk.durationSec >= 90) {
+            needsResplit = true
+            resplitTargetSec = Math.max(45, Math.floor(chunk.durationSec / 2))
+            break
+          }
+        }
         const record = {
           chunkId: chunk.id,
           parentChunkId: chunk.parentChunkId ?? null,
@@ -855,6 +881,7 @@ export function createOrchestrator({
           durationMs: res.result.durationMs,
           rawText: res.result.text,
           cleanedText: cleaned.text,
+          ...(rep.repeated ? { repetitionWarning: rep } : {}),
           ...(Array.isArray(res.result.segments) && res.result.segments.length > 0
             ? { segments: res.result.segments }
             : {}),
@@ -996,6 +1023,14 @@ export function createOrchestrator({
     for (let i = 0; i < units.length; i += 1) {
       job?.updateProgress?.(`proofread ${i + 1}/${units.length}`)
       const unitId = String(i + 1).padStart(4, '0')
+      if (outputRoot) {
+        task.proofread = {
+          ...(task.proofread ?? {}),
+          status: 'running',
+          progress: { completed: i, total: units.length, currentUnit: unitId },
+        }
+        await saveTask(outputRoot, task).catch(() => {})
+      }
       const unitText = units[i]
       const promptParts = ['【待校对文本】', unitText]
       const lexiconHint = buildLexiconHintForUnit(unitText, lexiconEntries)
@@ -1075,6 +1110,14 @@ export function createOrchestrator({
           reason: res.error,
         })
         if (res.authFailed) break
+      }
+      if (outputRoot) {
+        task.proofread = {
+          ...(task.proofread ?? {}),
+          status: 'running',
+          progress: { completed: i + 1, total: units.length, currentUnit: unitId },
+        }
+        await saveTask(outputRoot, task).catch(() => {})
       }
     }
 
@@ -1459,10 +1502,24 @@ export function createOrchestrator({
         fallbackProfiles,
         primaryChunksOk: primaryRecords.length,
         primaryBoundaries: primaryMerged.boundaries,
+        repetitionResplits: attemptLog.filter((a) => a.repetitionDetected && /resplitting/.test(String(a.message ?? ''))).length,
+        repetitionWarnings: primaryRecords
+          .filter((r) => r.repetitionWarning?.repeated)
+          .map((r) => ({ chunkId: r.chunkId, ...r.repetitionWarning })),
         attempts: attemptLog,
         updatedAt: new Date().toISOString(),
       }
       await atomicWriteJson(paths.asrReportJson, asrReport)
+
+      if (asrReport.repetitionWarnings.length > 0) {
+        const warnSet = new Set(Array.isArray(task.warnings) ? task.warnings : [])
+        for (const w of asrReport.repetitionWarnings) {
+          warnSet.add(
+            `ASR 分块 ${w.chunkId} 仍检测到疑似复读循环（${w.reason}，重复 ${w.maxCount} 次，字速 ${w.cps} 字/秒），建议人工重点回听。`,
+          )
+        }
+        task.warnings = [...warnSet]
+      }
 
       task.asr = { ...(task.asr ?? {}), status: asrReport.asrStatus }
 
