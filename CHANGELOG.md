@@ -6,6 +6,13 @@ Version scheme (SemVer, pre-1.0 independent package versions):
 - `dsh-av-suite` tracks the latest suite release milestone.
 - `dsh-media-models` and `dsh-av-transcribe` bump independently according to their own changes.
 
+## `dsh-av-suite` 0.8.8 / `dsh-av-transcribe` 0.7.8 / `dsh-media-models` 0.4.3 (2026-12-31)
+- **Fixed Mobile Lyric-Follow Duplicate Button & Confirm Box Overflow (`client.js`)**:
+  - Removed the redundant centered **回当前句** pill rendered inside the mobile transcript follow pane (keeping the one inside the compact mobile audio player bar).
+  - Fixed `.avw-confirm-box` overflowing past the right edge of mobile viewports by adding `.avw-confirm-info` (`min-width: 0; overflow-wrap: anywhere`), `.avw-confirm-actions` (`flex-wrap: wrap; min-width: 0; max-width: 100%`), full-width `.avw-select` stacking, and a 2-column `.avw-confirm-btns` grid on `<= 768px` (plus `width/max-width: 100%` on `.avw-footer`). Previously, the un-wrapped actions row pushed **取消** and **确认执行定稿** off-screen, making the bottom **确认定稿** button appear unresponsive once the box was opened.
+  - Changed the mobile bottom **确认定稿** button to toggle the `editor` confirm panel cleanly (`prev === 'editor' ? null : 'editor'`).
+- **Tests**: Added regression test in `client-slots.test.mjs` verifying a single `follow.backShort` trigger and responsive confirm box classes (`58/58` passing).
+
 ## `dsh-av-suite` 0.8.7 / `dsh-av-transcribe` 0.7.7 / `dsh-media-models` 0.4.3 (2026-12-31)
 - **ASR Repetition Loop Detection & Automatic Resplit (`lib/text-guard.js`, `lib/orchestrator.js`)**:
   - Added `detectAsrRepetition(text, durationSec)` to detect severe autoregressive repetition loops (high-frequency 12-char n-gram loops and abnormal high-CPS repetition) without false-positiving normal spoken catchphrases.

@@ -1,6 +1,6 @@
 {
   "name": "dsh-av-suite",
-  "version": "0.8.7",
+  "version": "0.8.8",
   "description": "Suite bundle for DeepSeek Harness: one audio/video transcription workbench (dsh-av-transcribe) with embedded speech-recognition profile settings and ASR capability layer (dsh-media-models).",
   "type": "module",
   "files": [

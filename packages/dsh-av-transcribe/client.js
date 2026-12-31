@@ -1390,6 +1390,9 @@ window.__ModuleLoader__.load({
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 .avw-footer-row {
   display: flex;
@@ -1397,6 +1400,8 @@ window.__ModuleLoader__.load({
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 .avw-confirm-box {
   border: 1px solid rgba(22,163,74,0.4);
@@ -1409,6 +1414,29 @@ window.__ModuleLoader__.load({
   gap: 12px;
   flex-wrap: wrap;
   font-size: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+.avw-confirm-info {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.avw-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.avw-confirm-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .avw-card {
   flex-shrink: 0;
@@ -2224,6 +2252,40 @@ window.__ModuleLoader__.load({
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
+    overflow: hidden;
+  }
+  .avw-confirm-info {
+    flex: 0 0 auto;
+  }
+  .avw-confirm-actions {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+  .avw-confirm-actions .avw-inline-ctrl {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+    gap: 4px;
+  }
+  .avw-confirm-actions .avw-select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .avw-confirm-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  .avw-confirm-btns .avw-btn {
+    width: 100%;
+    height: 38px;
+    justify-content: center;
+    font-size: 13.5px;
   }
   .avw-modal-backdrop {
     align-items: flex-end;
@@ -4037,25 +4099,7 @@ window.__ModuleLoader__.load({
                     h('button', { type: 'button', className: 'avw-speed-btn', onClick: () => setTimeOffset((v) => Number((v + 0.5).toFixed(1))) }, '+0.5s'),
                   ),
                 )
-              : followPausedByScroll
-                ? h(
-                    'div',
-                    { style: { display: 'flex', justifyContent: 'center', padding: '5px 8px 0', flexShrink: 0 } },
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'avw-mplayer-pill is-dark',
-                        onClick: () => {
-                          setFollowPausedByScroll(false)
-                          setAutoFollow(true)
-                          scrollToActiveSentence(activeSentIdx, 'smooth')
-                        },
-                      },
-                      t('follow.backShort'),
-                    ),
-                  )
-                : null,
+              : null,
             timingSource === 'estimated'
               ? h('div', { className: 'avw-hint avw-estimated-hint', style: { padding: '6px 12px 0' } }, t('timing.estimatedHint'))
               : null,
@@ -6784,7 +6828,7 @@ window.__ModuleLoader__.load({
                         { className: 'avw-confirm-box' },
                         h(
                           'div',
-                          null,
+                          { className: 'avw-confirm-info' },
                           h(
                             'strong',
                             null,
@@ -6796,7 +6840,7 @@ window.__ModuleLoader__.load({
                         ),
                         h(
                           'div',
-                          { style: { display: 'flex', gap: '8px' } },
+                          { className: 'avw-confirm-actions' },
                           h(
                             'div',
                             { className: 'avw-inline-ctrl' },
@@ -6804,14 +6848,18 @@ window.__ModuleLoader__.load({
                             renderLlmSelect({ value: confirmFormatChoice, onChange: setConfirmFormatChoice, allowSkip: true, ariaLabel: t('llm.formatLabel'), disabled: confirming }),
                           ),
                           h(
-                            'button',
-                            { className: 'avw-btn avw-btn-sm', type: 'button', disabled: confirming, onClick: () => setPendingConfirm(null) },
-                            t('action.cancel'),
-                          ),
-                          h(
-                            'button',
-                            { className: 'avw-btn avw-btn-ok', type: 'button', disabled: confirming || (pendingConfirm === 'editor' && !editorText.trim()), onClick: () => void handleConfirm(pendingConfirm) },
-                            confirming ? t('action.confirming') : t('action.confirmExecute'),
+                            'div',
+                            { className: 'avw-confirm-btns' },
+                            h(
+                              'button',
+                              { className: 'avw-btn avw-btn-sm', type: 'button', disabled: confirming, onClick: () => setPendingConfirm(null) },
+                              t('action.cancel'),
+                            ),
+                            h(
+                              'button',
+                              { className: 'avw-btn avw-btn-ok', type: 'button', disabled: confirming || (pendingConfirm === 'editor' && !editorText.trim()), onClick: () => void handleConfirm(pendingConfirm) },
+                              confirming ? t('action.confirming') : t('action.confirmExecute'),
+                            ),
                           ),
                         ),
                       )
@@ -6845,7 +6893,7 @@ window.__ModuleLoader__.load({
                                 className: 'avw-btn avw-btn-ok',
                                 type: 'button',
                                 disabled: confirming || !editorText.trim(),
-                                onClick: () => setPendingConfirm('editor'),
+                                onClick: () => setPendingConfirm((prev) => (prev === 'editor' ? null : 'editor')),
                               },
                               t('action.confirmShort'),
                             ),
